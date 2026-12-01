@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Field from "../../../components/forms/Field";
 import AiAutofillCard from "../components/AiAutofillCard";
+import { getFriendlyApiError } from "../../../lib/apiError";
 import { Button } from "@/components/ui/button";
 
 export default function RegistrationPage({
@@ -18,73 +19,97 @@ export default function RegistrationPage({
   setForm,
   onNavigate,
   embedded = false,
-  embeddedBackLabel = "Kembali ke Ringkasan Dashboard",
+  embeddedBackLabel = "",
+  editingStudentId = null,
+  onCancelEdit = null,
+  onSaved = null,
 }) {
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
+  const todayIso = new Date().toISOString().split("T")[0];
+  const isEditing = Boolean(editingStudentId);
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState("");
   const [photoFile, setPhotoFile] = React.useState(null);
   const [photoPreview, setPhotoPreview] = React.useState("");
   const [photoError, setPhotoError] = React.useState("");
   const [activeStep, setActiveStep] = React.useState(1);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const fileInputRef = React.useRef(null);
+
+  const resolvedPhotoPreview =
+    photoPreview ||
+    (form.photo_url
+      ? form.photo_url.startsWith("http")
+        ? form.photo_url
+        : `${apiUrl}${form.photo_url}`
+      : "");
+
+  React.useEffect(() => {
+    if (!confirmOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === "Escape" && !submitting) setConfirmOpen(false);
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [confirmOpen, submitting]);
 
   const hasText = (value) =>
     value !== undefined && value !== null && String(value).trim() !== "";
 
   const isStep1Complete = Boolean(
     hasText(form.full_name) &&
-      hasText(form.nickname) &&
-      hasText(form.gender) &&
-      hasText(form.birth_date) &&
-      hasText(form.birth_place) &&
-      hasText(form.religion) &&
-      (form.religion !== "Lainnya" || hasText(form.religion_other)) &&
-      (photoFile || hasText(form.photo_url)) &&
-      hasText(form.living_with) &&
-      (form.living_with !== "Lainnya" || hasText(form.living_with_other)) &&
-      hasText(form.blood_type) &&
-      hasText(form.height_cm) &&
-      hasText(form.weight_kg) &&
-      (form.hobbies || []).length > 0 &&
-      (!(form.hobbies || []).includes("Lainnya") || hasText(form.hobbies_other)),
+    hasText(form.nickname) &&
+    hasText(form.gender) &&
+    hasText(form.birth_date) &&
+    hasText(form.birth_place) &&
+    hasText(form.religion) &&
+    (form.religion !== "Lainnya" || hasText(form.religion_other)) &&
+    (photoFile || hasText(form.photo_url)) &&
+    hasText(form.living_with) &&
+    (form.living_with !== "Lainnya" || hasText(form.living_with_other)) &&
+    hasText(form.blood_type) &&
+    hasText(form.height_cm) &&
+    hasText(form.weight_kg) &&
+    (form.hobbies || []).length > 0 &&
+    (!(form.hobbies || []).includes("Lainnya") || hasText(form.hobbies_other)),
   );
 
   const isStep2Complete = Boolean(
     hasText(form.special_needs_diagnosis) &&
-      hasText(form.birth_history) &&
-      (form.birth_history !== "Lainnya" || hasText(form.birth_history_other)) &&
-      (hasText(form.health_notes_other) || (form.health_notes || []).length > 0) &&
-      (!form.is_allergic || hasText(form.allergy_detail)) &&
-      (!form.ever_hospitalized || hasText(form.hospitalized_detail)) &&
-      (!(form.health_aids || []).includes("Lainnya") ||
-        hasText(form.health_aids_other)),
+    hasText(form.birth_history) &&
+    (form.birth_history !== "Lainnya" || hasText(form.birth_history_other)) &&
+    (hasText(form.health_notes_other) || (form.health_notes || []).length > 0) &&
+    (!form.is_allergic || hasText(form.allergy_detail)) &&
+    (!form.ever_hospitalized || hasText(form.hospitalized_detail)) &&
+    (!(form.health_aids || []).includes("Lainnya") ||
+      hasText(form.health_aids_other)),
   );
 
   const isStep3Complete = Boolean(
     hasText(form.emergency_contact_1_phone) &&
-      hasText(form.emergency_contact_1_relation) &&
-      hasText(form.preferred_schedule),
+    hasText(form.emergency_contact_1_relation) &&
+    hasText(form.preferred_schedule),
   );
 
   const isStep4Complete = Boolean(
     (form.personality_traits || []).length > 0 &&
-      (!(form.personality_traits || []).includes("Lainnya") ||
-        hasText(form.personality_other)) &&
-      (form.emotional_expressions || []).length > 0 &&
-      (!(form.emotional_expressions || []).includes("Lainnya") ||
-        hasText(form.emotional_other)) &&
-      hasText(form.social_frequency) &&
-      hasText(form.tv_hours_per_day) &&
-      hasText(form.gadget_hours_per_day) &&
-      hasText(form.independence_eating) &&
-      hasText(form.independence_toilet) &&
-      hasText(form.independence_wakeup) &&
-      hasText(form.independence_dressing) &&
-      hasText(form.independence_school_prep) &&
-      hasText(form.independence_belongings) &&
-      (form.family_activities || []).length > 0 &&
-      (!(form.family_activities || []).includes("Lainnya") ||
-        hasText(form.family_activities_other)),
+    (!(form.personality_traits || []).includes("Lainnya") ||
+      hasText(form.personality_other)) &&
+    (form.emotional_expressions || []).length > 0 &&
+    (!(form.emotional_expressions || []).includes("Lainnya") ||
+      hasText(form.emotional_other)) &&
+    hasText(form.social_frequency) &&
+    hasText(form.tv_hours_per_day) &&
+    hasText(form.gadget_hours_per_day) &&
+    hasText(form.independence_eating) &&
+    hasText(form.independence_toilet) &&
+    hasText(form.independence_wakeup) &&
+    hasText(form.independence_dressing) &&
+    hasText(form.independence_school_prep) &&
+    hasText(form.independence_belongings) &&
+    (form.family_activities || []).length > 0 &&
+    (!(form.family_activities || []).includes("Lainnya") ||
+      hasText(form.family_activities_other)),
   );
 
   const stepperSteps = [
@@ -199,7 +224,69 @@ export default function RegistrationPage({
       };
     });
   };
-  const submit = async (event) => {
+  const validateFormClient = () => {
+    if (form.birth_date && form.birth_date > todayIso) {
+      return "Tanggal lahir tidak boleh di masa depan.";
+    }
+    if (form.religion === "Lainnya" && !hasText(form.religion_other)) {
+      return "Keterangan agama lainnya wajib diisi.";
+    }
+    if (form.living_with === "Lainnya" && !hasText(form.living_with_other)) {
+      return "Keterangan tinggal bersama lainnya wajib diisi.";
+    }
+    if ((form.hobbies || []).includes("Lainnya") && !hasText(form.hobbies_other)) {
+      return "Keterangan hobi lainnya wajib diisi.";
+    }
+    if ((form.health_aids || []).includes("Lainnya") && !hasText(form.health_aids_other)) {
+      return "Keterangan alat bantu lainnya wajib diisi.";
+    }
+    if ((form.health_notes || []).includes("Lainnya") && !hasText(form.health_notes_other)) {
+      return "Keterangan catatan diagnosis lainnya wajib diisi.";
+    }
+    if (form.is_allergic && !hasText(form.allergy_detail)) {
+      return "Detail alergi wajib diisi jika anak memiliki alergi.";
+    }
+    if (form.ever_hospitalized && !hasText(form.hospitalized_detail)) {
+      return "Detail riwayat rawat inap wajib diisi jika pernah dirawat.";
+    }
+    if (form.birth_history === "Lainnya" && !hasText(form.birth_history_other)) {
+      return "Keterangan riwayat kelahiran lainnya wajib diisi.";
+    }
+    if (hasText(form.height_cm)) {
+      const h = Number(form.height_cm);
+      if (Number.isNaN(h) || h < 30 || h > 250) {
+        return "Tinggi badan harus antara 30 hingga 250 cm.";
+      }
+    }
+    if (hasText(form.weight_kg)) {
+      const w = Number(form.weight_kg);
+      if (Number.isNaN(w) || w < 2 || w > 200) {
+        return "Berat badan harus antara 2 hingga 200 kg.";
+      }
+    }
+    const phonePattern = /^[0-9+() -]{9,20}$/;
+    for (const key of [
+      "emergency_contact_1_phone",
+      "emergency_contact_2_phone",
+      "emergency_contact_3_phone",
+    ]) {
+      if (hasText(form[key]) && !phonePattern.test(String(form[key]).trim())) {
+        return "Format nomor telepon kontak darurat tidak valid (9–20 digit/karakter).";
+      }
+    }
+    if ((form.personality_traits || []).includes("Lainnya") && !hasText(form.personality_other)) {
+      return "Keterangan sifat lainnya wajib diisi.";
+    }
+    if ((form.emotional_expressions || []).includes("Lainnya") && !hasText(form.emotional_other)) {
+      return "Keterangan ekspresi emosi lainnya wajib diisi.";
+    }
+    if ((form.family_activities || []).includes("Lainnya") && !hasText(form.family_activities_other)) {
+      return "Keterangan kegiatan bersama keluarga lainnya wajib diisi.";
+    }
+    return "";
+  };
+
+  const handleSubmitRequest = (event) => {
     event.preventDefault();
     setSubmitError("");
 
@@ -213,11 +300,38 @@ export default function RegistrationPage({
       return;
     }
 
+    const clientValidationError = validateFormClient();
+    if (clientValidationError) {
+      setSubmitError(clientValidationError);
+      return;
+    }
+
+    setConfirmOpen(true);
+  };
+
+  const executeSubmit = async () => {
+    setSubmitError("");
+
+    const token =
+      localStorage.getItem("token") || localStorage.getItem("parent_token");
+
+    if (!token) {
+      setConfirmOpen(false);
+      setSubmitError(
+        "Silakan masuk sebagai orang tua sebelum mengirim pendaftaran.",
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     const diagnosis = form.special_needs_diagnosis;
+    const validUriPhotoUrl =
+      form.photo_url && /^https?:\/\//i.test(form.photo_url)
+        ? form.photo_url
+        : null;
     const payload = {
-      photo_url: form.photo_url || null,
+      ...(isEditing && !validUriPhotoUrl ? {} : { photo_url: validUriPhotoUrl }),
       full_name: form.full_name,
       nickname: form.nickname || null,
       gender: form.gender,
@@ -272,21 +386,26 @@ export default function RegistrationPage({
     };
 
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
-      const response = await axios.post(
-        `${apiUrl}/api/students/register`,
-        payload,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+      const response = isEditing
+        ? await axios.put(
+            `${apiUrl}/api/students/${editingStudentId}`,
+            payload,
+            { headers: { Authorization: `Bearer ${token}` } },
+          )
+        : await axios.post(
+            `${apiUrl}/api/students/register`,
+            payload,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
 
-      const createdStudent = response.data.data;
-      let uploadedPhotoUrl = createdStudent.photo_url || "";
+      const savedStudent = response.data.data;
+      let uploadedPhotoUrl = savedStudent.photo_url || "";
 
       if (photoFile) {
         const photoData = new FormData();
         photoData.append("photo", photoFile);
         const photoResponse = await axios.post(
-          `${apiUrl}/api/students/${createdStudent.id}/photo`,
+          `${apiUrl}/api/students/${savedStudent.id}/photo`,
           photoData,
           { headers: { Authorization: `Bearer ${token}` } },
         );
@@ -296,20 +415,24 @@ export default function RegistrationPage({
 
       setForm((current) => ({
         ...current,
-        student_id: createdStudent.id,
+        student_id: savedStudent.id,
         photo_url: uploadedPhotoUrl,
       }));
-      onNavigate("schedule");
-    } catch (error) {
-      const details = error.response?.data?.details;
-      if (Array.isArray(details) && details.length > 0) {
-        setSubmitError(details.map((detail) => detail.message).join(" "));
+      setPhotoFile(null);
+      setConfirmOpen(false);
+      if (isEditing && onSaved) {
+        onSaved({ ...savedStudent, photo_url: uploadedPhotoUrl });
       } else {
-        setSubmitError(
-          error.response?.data?.message ||
-            "Pendaftaran gagal dikirim. Periksa koneksi dan coba lagi.",
-        );
+        onNavigate("schedule");
       }
+    } catch (error) {
+      setConfirmOpen(false);
+      setSubmitError(
+        getFriendlyApiError(
+          error,
+          "Pendaftaran gagal dikirim. Silakan periksa kembali data Anda.",
+        ),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -324,48 +447,64 @@ export default function RegistrationPage({
     <Wrapper className={wrapperClass}>
       <section className={innerClass}>
         <div className={containerClass}>
-          <Button
-            variant="ghost"
-            className="back-link h-auto p-0 text-[#524480] hover:text-[#3B325E] hover:bg-transparent font-medium inline-flex items-center gap-1.5"
-            onClick={() => onNavigate(embedded ? "dashboard" : "home")}
-          >
-            <ArrowLeft size={13} /> {embedded ? embeddedBackLabel : "Kembali ke beranda"}
-          </Button>
-          <div className="form-heading">
-            <div>
-              <span className="form-headline">FORMULIR PENDAFTARAN</span>
-              <h1>Pendaftaran Anak Baru</h1>
-              <p>
-                Lengkapi data diri, riwayat kesehatan, dan kontak orang tua.{" "}
-                <b>* Wajib diisi.</b>
-              </p>
+          <div className="rounded-2xl border border-[#DCE8F5] bg-white p-5 sm:p-6 shadow-[0_12px_32px_rgba(45,34,88,0.06)] mb-5">
+            <div className="form-heading flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+                  {isEditing ? `Edit Formulir · ${editingStudentId}` : "Formulir Pendaftaran"}
+                </span>
+                <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-[#2A2345]">
+                  {isEditing ? "Perbarui Data Siswa" : "Pendaftaran Anak Baru"}
+                </h1>
+                <p className="mt-1 text-xs sm:text-sm text-[#665D82]">
+                  {isEditing
+                    ? "Perbarui data yang diperlukan lalu simpan untuk diverifikasi ulang oleh admin."
+                    : "Lengkapi data diri, riwayat kesehatan, dan kontak orang tua."}{" "}
+                  <b className="text-[#2A2345]">* Wajib diisi.</b>
+                </p>
+              </div>
+              {isEditing && onCancelEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onCancelEdit}
+                  className="rounded-full text-xs font-bold"
+                >
+                  Batalkan Edit
+                </Button>
+              )}
+            </div>
+            {isEditing && form.status === "rejected" && form.rejection_note && (
+              <div className="mt-4 rounded-xl border border-[#FAD7D7] bg-[#FDF2F2] px-4 py-3 text-xs text-[#B33939]">
+                <strong>Catatan Penolakan Admin:</strong> {form.rejection_note}
+              </div>
+            )}
+            <div className="registration-stepper !mt-5 !mb-0" role="navigation" aria-label="Tahapan formulir pendaftaran">
+              {stepperSteps.map((step, index) => (
+                <React.Fragment key={step.id}>
+                  {index > 0 && (
+                    <i className={stepperSteps[index - 1].completed ? "completed" : ""} />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => scrollToStep(step)}
+                    className={`registration-step border-0 bg-transparent p-0 text-left cursor-pointer transition-opacity hover:opacity-85 ${step.completed
+                        ? "completed"
+                        : activeStep === step.id
+                          ? "active"
+                          : ""
+                      }`}
+                  >
+                    <span>{step.completed ? <Check size={14} /> : step.id}</span>
+                    <h2>{step.label}</h2>
+                  </button>
+                </React.Fragment>
+              ))}
             </div>
           </div>
-          <div className="registration-stepper" role="navigation" aria-label="Tahapan formulir pendaftaran">
-            {stepperSteps.map((step, index) => (
-              <React.Fragment key={step.id}>
-                {index > 0 && (
-                  <i className={stepperSteps[index - 1].completed ? "completed" : ""} />
-                )}
-                <button
-                  type="button"
-                  onClick={() => scrollToStep(step)}
-                  className={`registration-step border-0 bg-transparent p-0 text-left cursor-pointer transition-opacity hover:opacity-85 ${
-                    step.completed
-                      ? "completed"
-                      : activeStep === step.id
-                      ? "active"
-                      : ""
-                  }`}
-                >
-                  <span>{step.completed ? <Check size={14} /> : step.id}</span>
-                  <h2>{step.label}</h2>
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
           <div className="registration-layout">
-            <form className="registration-form" onSubmit={submit}>
+            <form className="registration-form" onSubmit={handleSubmitRequest}>
               <AiAutofillCard
                 onApplyParsed={(patch) =>
                   setForm((current) => ({ ...current, ...patch }))
@@ -397,7 +536,7 @@ export default function RegistrationPage({
                       placeholder="Nama yang biasa dipanggil"
                     />
                   </Field>
-                  <Field label="Jenis kelamin" required>
+                  <Field label="Jenis kelamin" required as="div">
                     <div className="gender-options">
                       <label className="gender-option">
                         <input
@@ -426,6 +565,7 @@ export default function RegistrationPage({
                     <input
                       required
                       type="date"
+                      max={todayIso}
                       value={form.birth_date}
                       onChange={update("birth_date")}
                     />
@@ -473,9 +613,9 @@ export default function RegistrationPage({
                         style={{ display: "none" }}
                       />
                       <div className="h-14 w-11 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-400">
-                        {photoPreview || form.photo_url ? (
+                        {resolvedPhotoPreview ? (
                           <img
-                            src={photoPreview || form.photo_url}
+                            src={resolvedPhotoPreview}
                             alt="Preview foto siswa"
                             className="h-full w-full object-cover"
                           />
@@ -570,7 +710,7 @@ export default function RegistrationPage({
                   <Field label="Berat badan (kg)">
                     <input type="number" min="1" step="0.01" value={form.weight_kg} onChange={update("weight_kg")} placeholder="Contoh: 17.5" />
                   </Field>
-                  <Field label="Hobi">
+                  <Field label="Hobi" as="div">
                     <div className="choice-grid">
                       {["Membaca", "Menggambar", "Olahraga", "Musik", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -623,7 +763,7 @@ export default function RegistrationPage({
                   <Field label="Catatan kesehatan">
                     <input value={form.health_notes_other} onChange={update("health_notes_other")} placeholder="Tuliskan kondisi atau catatan kesehatan" />
                   </Field>
-                  <Field label="Alergi">
+                  <Field label="Alergi" as="div">
                     <label className="choice-check">
                       <input type="checkbox" checked={form.is_allergic} onChange={updateBoolean("is_allergic")} />
                       Anak memiliki riwayat alergi
@@ -634,7 +774,7 @@ export default function RegistrationPage({
                       <input value={form.allergy_detail} onChange={update("allergy_detail")} placeholder="Misalnya dingin, debu, atau makanan" />
                     </Field>
                   )}
-                  <Field label="Rawat inap">
+                  <Field label="Rawat inap" as="div">
                     <label className="choice-check">
                       <input type="checkbox" checked={form.ever_hospitalized} onChange={updateBoolean("ever_hospitalized")} />
                       Pernah dirawat inap
@@ -645,7 +785,7 @@ export default function RegistrationPage({
                       <input value={form.hospitalized_detail} onChange={update("hospitalized_detail")} placeholder="Tanggal atau alasan rawat inap" />
                     </Field>
                   )}
-                  <Field label="Alat bantu kesehatan">
+                  <Field label="Alat bantu kesehatan" as="div">
                     <div className="choice-grid">
                       {["Kacamata", "Alat bantu dengar", "Tongkat", "Kursi roda", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -660,7 +800,7 @@ export default function RegistrationPage({
                       <input value={form.health_aids_other} onChange={update("health_aids_other")} placeholder="Tulis alat bantu lain" />
                     </Field>
                   )}
-                  <Field label="Catatan diagnosis kesehatan">
+                  <Field label="Catatan diagnosis kesehatan" as="div">
                     <div className="choice-grid">
                       {["ADD/ADHD", "Autism", "Speech Delay", "CP", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -728,7 +868,7 @@ export default function RegistrationPage({
                   </div>
                 </div>
                 <div className="form-grid">
-                  <Field label="Sifat kepribadian">
+                  <Field label="Sifat kepribadian" as="div">
                     <div className="choice-grid">
                       {["Pendiam", "Aktif", "Pemalu", "Cepat marah", "Ramah", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -743,7 +883,7 @@ export default function RegistrationPage({
                       <input value={form.personality_other} onChange={update("personality_other")} placeholder="Tulis sifat lain" />
                     </Field>
                   )}
-                  <Field label="Ekspresi emosi">
+                  <Field label="Ekspresi emosi" as="div">
                     <div className="choice-grid">
                       {["Senang", "Sedih", "Marah", "Cemas", "Sulit mengekspresikan", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -809,7 +949,7 @@ export default function RegistrationPage({
                       </div>
                     </Field>
                   ))}
-                  <Field label="Kegiatan bersama keluarga">
+                  <Field label="Kegiatan bersama keluarga" as="div">
                     <div className="choice-grid">
                       {["Makan bersama", "Bermain", "Berolahraga", "Beribadah", "Belajar", "Lainnya"].map((choice) => (
                         <label className="choice-check" key={choice}>
@@ -841,14 +981,20 @@ export default function RegistrationPage({
                   type="submit"
                   disabled={submitting}
                 >
-                  {submitting ? "Mengirim..." : "Lanjut pilih jadwal"}
+                  {submitting
+                    ? "Menyimpan..."
+                    : isEditing
+                      ? "Simpan Perubahan"
+                      : "Lanjut pilih jadwal"}
                   {!submitting && <ArrowRight size={17} />}
                 </Button>
               </div>
             </form>
             <aside className="registration-help">
               <div className="help-icon">
-                <Check size={15} />
+                <span className="help-badge-icon">
+                  <Check size={15} />
+                </span>
                 <h2 className="help-title">Langkah Selanjutnya</h2>
               </div>
               <p>
@@ -865,6 +1011,142 @@ export default function RegistrationPage({
           </div>
         </div>
       </section>
+
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4"
+          role="presentation"
+          onClick={() => {
+            if (!submitting) setConfirmOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registration-confirm-title"
+            className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (!submitting) setConfirmOpen(false);
+              }}
+              disabled={submitting}
+              aria-label="Tutup konfirmasi pendaftaran"
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors disabled:opacity-40"
+            >
+              <X size={16} />
+            </button>
+
+            <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+              Konfirmasi Pendaftaran Siswa
+            </span>
+
+            <h2
+              id="registration-confirm-title"
+              className="mt-2.5 font-display text-lg font-bold text-[#2D2258]"
+            >
+              {isEditing
+                ? "Apakah perubahan data sudah sesuai?"
+                : "Apakah data pendaftaran sudah sesuai?"}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#6E6888]">
+              {isEditing
+                ? "Periksa kembali ringkasan data siswa sebelum disimpan untuk verifikasi ulang oleh admin."
+                : "Periksa kembali ringkasan data calon siswa di bawah ini sebelum dikirim untuk proses verifikasi admin."}
+            </p>
+
+            <div className="mt-4 rounded-xl bg-[#FAF8FE] border border-[#ECE7F6] p-3.5 space-y-3">
+              <div className="flex items-center gap-3">
+                {resolvedPhotoPreview ? (
+                  <img
+                    src={resolvedPhotoPreview}
+                    alt={form.full_name || "Foto siswa"}
+                    className="w-12 h-14 rounded-lg object-cover border border-[#DCE8F5] shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-14 rounded-lg bg-[#524480] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                    {(form.full_name || "AN").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#2A2345] truncate">
+                    {form.full_name || "-"}
+                  </p>
+                  <p className="text-[11px] text-[#78718E] truncate">
+                    {form.nickname ? `Panggilan: ${form.nickname} · ` : ""}
+                    {form.gender === "L"
+                      ? "Laki-laki"
+                      : form.gender === "P"
+                        ? "Perempuan"
+                        : "Belum dipilih"}
+                  </p>
+                  <p className="text-[11px] text-[#78718E] truncate">
+                    Lahir:{" "}
+                    {form.birth_place ? `${form.birth_place}, ` : ""}
+                    {form.birth_date || "-"}
+                  </p>
+                </div>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#ECE7F6] pt-3 text-[11px]">
+                <div>
+                  <dt className="text-[#78718E]">Diagnosis / ABK</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {form.special_needs_diagnosis || "Tidak diisi"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#78718E]">Riwayat Alergi</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {form.is_allergic ? form.allergy_detail || "Ada" : "Tidak ada"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#78718E]">Kontak Darurat 1</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {form.emergency_contact_1_phone || "Tidak diisi"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#78718E]">Preferensi Jadwal</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {form.preferred_schedule || "Belum dipilih"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={() => setConfirmOpen(false)}
+                className="rounded-full text-xs font-bold"
+              >
+                Periksa Kembali
+              </Button>
+              <Button
+                type="button"
+                disabled={submitting}
+                onClick={executeSubmit}
+                className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5"
+              >
+                <Check size={14} />
+                <span>
+                  {submitting
+                    ? "Menyimpan..."
+                    : isEditing
+                      ? "Ya, Simpan Perubahan"
+                      : "Ya, Data Sesuai & Kirim"}
+                </span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </Wrapper>
   );
 }

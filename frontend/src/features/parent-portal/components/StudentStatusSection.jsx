@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, RefreshCw, UserRound } from "lucide-react";
+import { CheckCircle2, Plus, RefreshCw, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ChildStatusCard from "./ChildStatusCard";
 
@@ -7,9 +7,14 @@ export default function StudentStatusSection({
   students,
   loading,
   fetchError,
+  actionNotice = "",
+  onDismissNotice,
+  editingLoadingId = null,
   apiUrl,
   onRefresh,
   onRegisterNew,
+  onEditChild,
+  onDeleteChild,
   onSelectSchedule,
 }) {
   return (
@@ -35,6 +40,25 @@ export default function StudentStatusSection({
           <span>Muat Ulang</span>
         </Button>
       </div>
+
+      {actionNotice && (
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-[#BCEAD0] bg-[#E9F9EF] px-4 py-2.5 text-xs font-semibold text-[#1E974B]">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 size={15} className="shrink-0" />
+            <span>{actionNotice}</span>
+          </span>
+          {onDismissNotice && (
+            <button
+              type="button"
+              onClick={onDismissNotice}
+              aria-label="Tutup pesan"
+              className="text-[#1E974B]/70 hover:text-[#1E974B]"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <div className="py-12 text-center text-xs font-semibold text-[#78718E]">
@@ -90,6 +114,9 @@ export default function StudentStatusSection({
               key={child.id}
               child={child}
               apiUrl={apiUrl}
+              editingLoading={editingLoadingId === child.id}
+              onEdit={onEditChild}
+              onDelete={onDeleteChild}
               onSelectSchedule={onSelectSchedule}
             />
           ))}

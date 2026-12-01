@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getFriendlyApiError } from "../../../lib/apiError";
 
 const STATUS_BADGE = {
   pending_verification: {
@@ -85,8 +86,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err.response?.data?.message ||
-              "Gagal memuat detail formulir siswa.",
+            getFriendlyApiError(err, "Gagal memuat detail formulir siswa."),
           );
         }
       } finally {
@@ -143,15 +143,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
       onVerified?.(res.data?.data);
       onClose();
     } catch (err) {
-      const details = err.response?.data?.details;
-      if (Array.isArray(details) && details.length > 0) {
-        setError(details.map((d) => d.message).join(" "));
-      } else {
-        setError(
-          err.response?.data?.message ||
-            "Gagal memproses verifikasi siswa.",
-        );
-      }
+      setError(getFriendlyApiError(err, "Gagal memproses verifikasi siswa."));
     } finally {
       setSubmitting(false);
     }

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const FILTER_TABS = [
@@ -48,6 +48,7 @@ export default function StudentTableSection({
   onRefresh,
   onAddRegistration,
   onOpenVerify,
+  onDeleteStudent,
   onOpenSchedule,
 }) {
   const totalPages = usingFallback ? 1 : Math.max(1, meta.totalPages);
@@ -200,21 +201,36 @@ export default function StudentTableSection({
                       </span>
                     </td>
                     <td className="py-3.5 px-3 text-right">
-                      <div className="inline-flex items-center gap-3">
+                      <div className="inline-flex items-center gap-2.5">
                         {!s.isSample && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenVerify(s.id)}
-                            className={`h-7 rounded-full px-3 text-[11px] font-bold ${
-                              s.status === "pending_verification"
-                                ? "border-[#F5BE1A] bg-[#FFFCEE] text-[#9A6E00] hover:bg-[#FFF3C4]"
-                                : "border-[#E5E7F1] text-[#0077B6] hover:bg-[#F0F7FF]"
-                            }`}
-                          >
-                            {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onOpenVerify(s.id)}
+                              className={`h-7 rounded-full px-3 text-[11px] font-bold ${
+                                s.status === "pending_verification"
+                                  ? "border-[#F5BE1A] bg-[#FFFCEE] text-[#9A6E00] hover:bg-[#FFF3C4]"
+                                  : "border-[#E5E7F1] text-[#0077B6] hover:bg-[#F0F7FF]"
+                              }`}
+                            >
+                              {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
+                            </Button>
+                            {onDeleteStudent && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => onDeleteStudent(s)}
+                                aria-label={`Hapus ${s.full_name}`}
+                                title="Hapus siswa"
+                                className="h-7 w-7 rounded-full border-[#FAD7D7] text-[#B33939] hover:bg-[#FDF2F2]"
+                              >
+                                <Trash2 size={12} />
+                              </Button>
+                            )}
+                          </>
                         )}
                         <Button
                           type="button"

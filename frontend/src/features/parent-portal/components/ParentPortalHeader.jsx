@@ -37,7 +37,7 @@ export default function ParentPortalHeader({
         <Button
           type="button"
           onClick={onAddChild}
-          className="inline-flex items-center gap-2 rounded-full bg-[#2EC300] hover:bg-[#37FA00] px-5 py-2.5 h-auto text-xs font-bold text-slate-900 shadow-sm self-start md:self-center"
+          className="inline-flex items-center gap-2 rounded-full bg-[#22B559] hover:bg-[#1C9E4C] px-5 py-2.5 h-auto text-xs font-bold text-white shadow-sm self-start md:self-center"
         >
           <Plus size={15} />
           <span>Daftarkan Anak Baru</span>

@@ -6,7 +6,7 @@ export default function SchedulePage({
   form,
   onNavigate,
   embedded = false,
-  embeddedBackLabel = "Kembali ke Ringkasan Dashboard",
+  embeddedBackLabel = "",
   embeddedModalButtonLabel = "Kembali ke Dashboard",
 }) {
   const [selected, setSelected] = useState({ day: "Sen", date: "16", time: "09.00–10.00 WIB" });
@@ -39,7 +39,7 @@ export default function SchedulePage({
   return (
     <Wrapper className={wrapperClass}>
       <div className={containerClass}>
-        {embedded && (
+        {embedded && embeddedBackLabel && (
           <Button
             variant="ghost"
             className="back-link h-auto p-0 mb-3 text-[#524480] hover:text-[#3B325E] hover:bg-transparent font-medium inline-flex items-center gap-1.5"
@@ -48,15 +48,42 @@ export default function SchedulePage({
             <ArrowLeft size={13} /> {embeddedBackLabel}
           </Button>
         )}
-        <p className="schedule-breadcrumb">Pendaftaran / Profil anak / Pilih jadwal</p>
-        <div className="schedule-title">
-          <h1>Pilih waktu terbaik untuk si kecil</h1>
-          <p>Pilih terapis, tanggal, dan satu slot terapi. Seluruh waktu ditampilkan dalam WIB.</p>
+        <div className="rounded-2xl border border-[#DCE8F5] bg-white p-5 sm:p-6 shadow-[0_12px_32px_rgba(45,34,88,0.06)] mb-5">
+          <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+            Jadwal Terapi
+          </span>
+          <div className="schedule-title">
+            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-[#2A2345]">
+              Pilih waktu terbaik untuk si kecil
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[#665D82]">
+              Pilih terapis, tanggal, dan satu slot terapi. Seluruh waktu ditampilkan dalam WIB.
+            </p>
+          </div>
         </div>
         <section className="child-profile">
-          <span className="profile-avatar"><UserRound size={16} /></span>
-          <div><strong>{form.full_name || "Nara Putri"}</strong><small>Speech Delay · 5 tahun · Data contoh</small></div>
-          <span className="verified-badge"><Check size={12} /> Profil terverifikasi</span>
+          {form.photo_url ? (
+            <img
+              src={form.photo_url}
+              alt={form.full_name || "Profil anak"}
+              className="h-10 w-10 rounded-full object-cover border border-[#DCE8F5] shrink-0"
+            />
+          ) : (
+            <span className="profile-avatar"><UserRound size={16} /></span>
+          )}
+          <div className="min-w-0">
+            <strong className="text-sm font-bold text-[#2A2345] truncate">
+              {form.full_name || "Nara Putri"}
+            </strong>
+            <small>
+              {form.student_id
+                ? `ID Siswa: ${form.student_id} · Siap dijadwalkan`
+                : "Speech Delay · 5 tahun · Data contoh"}
+            </small>
+          </div>
+          <span className="verified-badge shrink-0">
+            <Check size={12} /> {form.student_id ? "Terpilih dari Portal" : "Profil terverifikasi"}
+          </span>
         </section>
         <div className="schedule-layout">
           <aside className="schedule-filter">
@@ -80,8 +107,8 @@ export default function SchedulePage({
                   variant={date.date === selected.date ? "default" : "outline"}
                   className={`h-auto flex flex-col py-2 px-2.5 rounded-xl border transition-all ${
                     date.date === selected.date
-                      ? "bg-[#524480] text-white border-[#524480] hover:bg-[#43376B]"
-                      : "bg-white text-[#524480] border-[#ECE7F6] hover:bg-[#FAF8FE]"
+                      ? "bg-[#0077B6] text-white border-[#0077B6] hover:bg-[#006399] hover:text-white"
+                      : "bg-white text-slate-700 border-[#DCE8F5] hover:border-[#0077B6] hover:bg-[#F0F8FF]"
                   }`}
                   onClick={() => setSelected({ ...date, time: selected.time })}
                 >
@@ -93,7 +120,23 @@ export default function SchedulePage({
             <p className="filter-note"><Clock3 size={13} /> Sabtu–Minggu tidak tersedia. Pilih tanggal lain untuk melihat slot terapi.</p>
           </aside>
           <section className="availability-card">
-            <div className="availability-heading"><div><h2>Jadwal mingguan · 16–20 November</h2><p>Slot sesi 60 menit · Terapis wicara</p></div><div className="availability-legend"><span><i className="dot available" /> Tersedia</span><span><i className="dot selected-dot" /> Dipilih</span><span><i className="dot unavailable" /> Tidak tersedia</span></div></div>
+            <div className="availability-heading">
+              <div>
+                <h2>Jadwal mingguan · 16–20 November</h2>
+                <p>Slot sesi 60 menit · Terapis wicara</p>
+              </div>
+              <div className="availability-legend">
+                <span className="inline-flex items-center">
+                  <i className="dot available" /> Tersedia
+                </span>
+                <span className="inline-flex items-center">
+                  <i className="dot selected-dot" /> Dipilih
+                </span>
+                <span className="inline-flex items-center">
+                  <i className="dot unavailable" /> Tidak tersedia
+                </span>
+              </div>
+            </div>
             <div className="slot-grid">{dates.map((date, dateIndex) => slots[dateIndex].map((time, slotIndex) => {
               const isSelected = selected.date === date.date && selected.time.startsWith(time);
               const available = !(dateIndex === 0 && slotIndex === 2) && !(dateIndex === 1 && slotIndex === 1) && !(dateIndex === 2 && slotIndex !== 1) && !(dateIndex === 4 && slotIndex === 1);
@@ -103,17 +146,25 @@ export default function SchedulePage({
                   variant={isSelected ? "default" : available ? "outline" : "ghost"}
                   className={`slot h-auto flex flex-col p-3 rounded-xl border text-left items-start transition-all ${
                     isSelected
-                      ? "bg-[#524480] text-white border-[#524480] shadow-sm hover:bg-[#43376B]"
+                      ? "bg-[#0077B6] text-white border-[#0077B6] shadow-md hover:bg-[#006399] hover:text-white"
                       : available
-                      ? "bg-white text-slate-700 border-[#ECE7F6] hover:border-[#524480] hover:bg-[#FAF8FE]"
-                      : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60"
+                      ? "bg-[#ECFDF5] text-slate-800 border-[#A7F3D0] hover:bg-[#D1FAE5] hover:border-[#34D399] hover:text-slate-900"
+                      : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-80"
                   }`}
                   disabled={!available}
                   onClick={() => selectSlot(date, time, available)}
                 >
                   <strong className="text-xs">{date.day} {date.date}</strong>
                   <b className="text-sm">{time}</b>
-                  <small className="text-[10px] mt-1 flex items-center gap-1">
+                  <small
+                    className={`text-[10px] mt-1 flex items-center gap-1 font-semibold ${
+                      isSelected
+                        ? "text-white/90"
+                        : available
+                        ? "text-emerald-700"
+                        : "text-slate-400 font-medium"
+                    }`}
+                  >
                     {available ? (isSelected ? "✓ Dipilih" : "Tersedia") : <><LockKeyhole size={10} /> Terisi</>}
                   </small>
                 </Button>
@@ -130,13 +181,13 @@ export default function SchedulePage({
             >
               Konfirmasi Jadwal
             </Button>
-            <p className="summary-note">Periksa kembali sebelum melanjutkan. Jadwal pilihan Anda 09.00–10.00 WIB.</p>
+            <p className="summary-note">Periksa kembali sebelum melanjutkan. Jadwal pilihan Anda {selected.time}.</p>
           </aside>
         </div>
-        <p className="schedule-disclaimer"><Check size={14} /> Ketersediaan terapi dan ruang diperiksa saat konfirmasi. Tampilan ini adalah contoh data pendaftaran, bukan pemesanan nyata.</p>
+        <p className="schedule-disclaimer"><Check size={14} /> Ketersediaan jadwal diperiksa saat konfirmasi.</p>
       </div>
-      {confirmed && <div className="booking-modal-backdrop" role="presentation">
-        <section className="booking-modal" role="dialog" aria-modal="true" aria-labelledby="booking-confirmation-title">
+      {confirmed && <div className="booking-modal-backdrop" role="presentation" onClick={() => setConfirmed(false)}>
+        <section className="booking-modal" role="dialog" aria-modal="true" aria-labelledby="booking-confirmation-title" onClick={(e) => e.stopPropagation()}>
           <Button
             variant="ghost"
             size="icon"
@@ -149,7 +200,7 @@ export default function SchedulePage({
           <span className="modal-overline">KONFIRMASI PENDAFTARAN & JADWAL</span>
           <span className="confirmation-icon"><Check size={20} /></span>
           <h2 id="booking-confirmation-title">Pendaftaran & jadwal berhasil<br />dikonfirmasi</h2>
-          <p className="modal-intro">Profil Nara Putri telah tercatat dan jadwal terapi telah dikunci. Simpan ringkasan berikut sebagai pengingat.</p>
+          <p className="modal-intro">Profil {form.full_name || "Nara Putri"} telah tercatat dan jadwal terapi telah dikunci. Simpan ringkasan berikut sebagai pengingat.</p>
           <div className="booking-ticket">
             <div className="ticket-code"><span>Kode booking</span><strong>LN-581126-024</strong></div>
             <h3>{form.full_name || "Nara Putri"}</h3>

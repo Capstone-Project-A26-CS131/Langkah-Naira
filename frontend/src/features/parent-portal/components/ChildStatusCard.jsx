@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarDays, UserRound } from "lucide-react";
+import { CalendarDays, Pencil, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   formatBirthDate,
@@ -7,12 +7,21 @@ import {
   STUDENT_STATUS_META,
 } from "../data/parentPortalData";
 
-export default function ChildStatusCard({ child, apiUrl, onSelectSchedule }) {
+export default function ChildStatusCard({
+  child,
+  apiUrl,
+  editingLoading = false,
+  onEdit,
+  onDelete,
+  onSelectSchedule,
+}) {
   const statusInfo =
     STUDENT_STATUS_META[child.status] ||
     STUDENT_STATUS_META.pending_verification;
   const StatusIcon = statusInfo.icon;
   const photoSrc = resolvePhotoSrc(child.photo_url, apiUrl);
+  const canModify =
+    child.status === "pending_verification" || child.status === "rejected";
 
   return (
     <article className="flex flex-col justify-between gap-4 rounded-2xl border border-[#ECE7F6] bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
@@ -57,6 +66,31 @@ export default function ChildStatusCard({ child, apiUrl, onSelectSchedule }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F4F1FA] pt-3">
+        {canModify && onDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onDelete(child)}
+            className="h-8 rounded-full border-[#FAD7D7] px-3 text-xs font-bold text-[#B33939] hover:bg-[#FDF2F2]"
+          >
+            <Trash2 size={13} className="mr-1" />
+            <span>Hapus</span>
+          </Button>
+        )}
+        {canModify && onEdit && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={editingLoading}
+            onClick={() => onEdit(child)}
+            className="h-8 rounded-full border-[#BCE0F5] px-3.5 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
+          >
+            <Pencil size={13} className="mr-1.5" />
+            <span>{editingLoading ? "Memuat..." : "Edit Formulir"}</span>
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

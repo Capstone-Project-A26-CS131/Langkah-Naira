@@ -11,7 +11,7 @@ export default function SiteFooter() {
   return (
     <footer className="text-white pt-14 pb-10 px-5 relative font-sans">
       <div className="max-w-[1100px] mx-auto">
-        <div className="flex items-center justify-between border-b border-white/10 pb-8 mb-10">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-5">
           <div className="flex items-center gap-3">
             <img
               src={logoImage}
@@ -40,7 +40,7 @@ export default function SiteFooter() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-5">
           <div className="md:col-span-5 space-y-3 text-xs leading-relaxed text-white/80">
             <p className="flex items-start gap-2.5">
               <MapPin size={16} className="shrink-0 text-[#FFE58F] mt-0.5" />
@@ -65,8 +65,8 @@ export default function SiteFooter() {
                   rel="noreferrer"
                   className="inline-flex min-w-0 items-center gap-2.5 text-left"
                 >
-                  <Phone size={14} className="text-slate-900" />
-                  <span className="min-w-0 break-words text-slate-900">
+                  <Phone size={14} className="text-white" />
+                  <span className="min-w-0 break-words text-white">
                     +62 811-1020-417 (WhatsApp)
                   </span>
                 </a>
@@ -110,7 +110,7 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 text-[11px] text-white/60">
+        <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 text-[11px] text-white/60">
           <div className="flex flex-col items-start gap-2">
             <p>Langkah Naira • LK Naira Kencana</p>
             <p>Terapi & Pendidikan Khusus</p>

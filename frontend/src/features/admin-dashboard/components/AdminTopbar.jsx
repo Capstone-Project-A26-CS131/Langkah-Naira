@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 
 export default function AdminTopbar({
   adminName = "Admin Naira",
-  initials = "AN",
   sidebarOpen,
   onToggleMobileSidebar,
   query,
   onSearchChange,
+  onSearchSubmit,
   onQuickRegister,
   onQuickSchedule,
 }) {
@@ -31,22 +31,39 @@ export default function AdminTopbar({
         </span>
       </div>
 
-      <div className="hidden md:flex items-center w-full max-w-sm bg-[#F4F5FA] rounded-full p-1 pl-4 border border-[#EBEDF5]">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSearchSubmit?.();
+        }}
+        className="hidden md:flex items-center gap-1 w-full max-w-sm bg-[#F4F5FA] rounded-full p-1 pl-4 border border-[#EBEDF5] focus-within:border-[#5B4B9A]/40 focus-within:bg-white transition-colors"
+      >
         <input
           type="text"
-          placeholder="Cari siswa, diagnosis, atau terapis..."
+          placeholder="Cari nama siswa atau terapis..."
           value={query}
           onChange={(e) => onSearchChange(e.target.value)}
           className="w-full bg-transparent text-xs text-[#2D2258] placeholder-[#948FB0] focus:outline-none"
         />
+        {query && (
+          <button
+            type="button"
+            onClick={() => onSearchChange("")}
+            aria-label="Hapus pencarian"
+            title="Hapus pencarian"
+            className="w-6 h-6 rounded-full text-[#7B7696] hover:text-[#2D2258] hover:bg-[#EAE8F5] flex items-center justify-center shrink-0 transition-colors"
+          >
+            <X size={13} />
+          </button>
+        )}
         <button
-          type="button"
+          type="submit"
           aria-label="Cari"
           className="w-8 h-8 rounded-full bg-[#5B4B9A] hover:bg-[#493B80] text-white flex items-center justify-center shrink-0 transition-colors"
         >
           <Search size={14} />
         </button>
-      </div>
+      </form>
 
       <div className="flex items-center gap-2.5 shrink-0">
         <Button
@@ -76,10 +93,6 @@ export default function AdminTopbar({
           <Bell size={16} />
           <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[#EE726F]" />
         </button>
-
-        <div className="w-9 h-9 rounded-full bg-[#5B4B9A] text-white flex items-center justify-center text-xs font-bold shadow-sm">
-          {initials}
-        </div>
       </div>
     </header>
   );

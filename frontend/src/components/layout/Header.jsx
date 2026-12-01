@@ -228,18 +228,32 @@ export default function Header({ page, user, onNavigate, onLogout }) {
           ))}
 
           {menuOpen && (
-            <div className="lg:hidden mt-4 pt-4 border-t border-[#ECE7F6] space-y-2 w-full">
+            <div className="lg:hidden mt-4 pt-4 border-t border-white/20 space-y-2.5 w-full">
               {user ? (
                 <>
-                  <div className="px-3 py-2 bg-[#FAF8FE] rounded-xl mb-2">
-                    <span className="text-xs font-bold text-[#2A2345] block">{user.name}</span>
-                    <span className="text-[10px] text-[#78718E] block">{user.email}</span>
+                  <div className="flex flex-col items-center text-center gap-2 px-4 py-3.5 bg-[#FAF8FE] rounded-2xl shadow-sm">
+                    <div className="w-10 h-10 rounded-full bg-[#524480] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      {getUserInitials()}
+                    </div>
+                    <div className="min-w-0 w-full">
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        <span className="text-xs font-bold text-[#2A2345] truncate">
+                          {user.name || "Pengguna Terdaftar"}
+                        </span>
+                        <span className="bg-[#FFF6D6] text-[#7A610A] border border-[#FBEEC2] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                          {user.role === "admin" ? "Admin Naira" : "Orang Tua"}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[#78718E] block truncate mt-0.5">
+                        {user.email || "Orang Tua Siswa"}
+                      </span>
+                    </div>
                   </div>
                   {user.role === "admin" ? (
                     <Button
-                      variant="ghost"
+                      type="button"
                       onClick={() => navigate("dashboard")}
-                      className="w-full justify-start gap-2 text-xs font-bold text-white hover:bg-white/10 hover:text-[#2EC300]"
+                      className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                     >
                       <Activity size={15} />
                       Dashboard Admin
@@ -247,25 +261,25 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                   ) : (
                     <>
                       <Button
-                        variant="ghost"
+                        type="button"
                         onClick={() => navigate("portal")}
-                        className="w-full justify-start gap-2 text-xs font-bold text-[#524480]"
+                        className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                       >
                         <ClipboardList size={15} />
                         Status &amp; Anak Saya
                       </Button>
                       <Button
-                        variant="ghost"
+                        type="button"
                         onClick={() => navigate("register")}
-                        className="w-full justify-start gap-2 text-xs font-bold text-[#524480]"
+                        className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                       >
                         <FileText size={15} />
                         Data Formulir Siswa
                       </Button>
                       <Button
-                        variant="ghost"
+                        type="button"
                         onClick={() => navigate("schedule")}
-                        className="w-full justify-start gap-2 text-xs font-bold text-[#3B6998]"
+                        className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                       >
                         <CalendarDays size={15} />
                         Jadwal Terapi
@@ -273,12 +287,12 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                     </>
                   )}
                   <Button
-                    variant="ghost"
+                    type="button"
                     onClick={() => {
                       setMenuOpen(false);
                       onLogout();
                     }}
-                    className="w-full justify-start gap-2 text-xs font-bold text-red-600 hover:text-[#2EC300]"
+                    className="mobile-logout-btn w-full justify-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] py-2.5 text-xs font-bold text-white shadow-sm mt-2"
                   >
                     <LogOut size={15} />
                     Keluar Akun
@@ -287,7 +301,7 @@ export default function Header({ page, user, onNavigate, onLogout }) {
               ) : (
                 <Button
                   onClick={() => navigate("auth")}
-                  className="theme-action bg-[#2EC300] hover:bg-[#37FA00] text-black w-full rounded-full py-2.5 text-xs font-bold shadow-sm"
+                  className="theme-action bg-[#22B559] hover:bg-[#1C9E4C] text-white w-full rounded-full py-2.5 text-xs font-bold shadow-sm"
                 >
                   <UserRound size={16} className="mr-2" />
                   Masuk / Daftar
@@ -323,7 +337,7 @@ export default function Header({ page, user, onNavigate, onLogout }) {
 
               {profileOpen && (
                 <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#ECE7F6] p-2 z-50 animate-in fade-in zoom-in-95">
-                  <div className="px-3 py-2.5 bg-[#FAF8FE] rounded-xl border border-[#ECE7F6] mb-1.5">
+                  <div className="px-3 py-2.5 bg-[#FAF8FE] rounded-xl border border-[#ECE7F6] mb-1.5 text-center">
                     <span className="text-xs font-bold text-[#2A2345] block truncate">
                       {user.name || "Pengguna Terdaftar"}
                     </span>
@@ -394,7 +408,7 @@ export default function Header({ page, user, onNavigate, onLogout }) {
           ) : (
             <Button
               onClick={() => navigate("auth")}
-              className="theme-action bg-[#2EC300] hover:bg-[#37FA00] text-black hidden rounded-full px-5 py-2.5 text-sm font-bold shadow-sm transition-all gap-2 lg:inline-flex"
+              className="theme-action bg-[#22B559] hover:bg-[#1C9E4C] text-white hidden rounded-full px-5 py-2.5 text-sm font-bold shadow-sm transition-all gap-2 lg:inline-flex"
             >
               <UserRound size={14} />
               <span>Masuk / Daftar</span>
@@ -404,7 +418,7 @@ export default function Header({ page, user, onNavigate, onLogout }) {
           <Button
             variant="ghost"
             size="icon"
-            className="p-1.5 text-[#524480] hover:bg-[#F3EEFA] rounded-lg lg:hidden h-9 w-9"
+            className="p-1.5 text-white hover:text-white hover:bg-white/15 rounded-lg lg:hidden h-9 w-9"
             onClick={() => setMenuOpen((value) => !value)}
             aria-label="Buka menu"
           >

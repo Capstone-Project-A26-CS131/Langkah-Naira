@@ -57,7 +57,7 @@
   .schedule-breadcrumb,
   .summary-overline,
   .modal-overline {
-    @apply text-[14px] font-medium tracking-wider text-[#524480];
+    @apply text-[14px] font-semibold tracking-wider text-[#524480];
   }
   .registration-stepper {
     @apply my-6 flex flex-wrap items-center gap-3;
@@ -97,7 +97,7 @@
   .availability-card,
   .schedule-filter,
   .booking-summary {
-    @apply mb-5 rounded-xl border border-[#524480] bg-white p-7 shadow-sm;
+    @apply mb-5 rounded-2xl border border-[#DCE8F5] bg-white p-6 shadow-[0_12px_32px_rgba(45,34,88,0.06)];
   }
   .form-card-title {
     @apply mb-6 flex items-center gap-3;
@@ -112,7 +112,7 @@
     @apply mt-1 text-xs text-slate-400;
   }
   .number {
-    @apply grid h-9 w-9 place-items-center rounded-full bg-emerald-50 text-[15px] font-bold text-brand-500;
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EEFA] text-[14px] font-bold text-[#524480];
   }
   .form-grid {
     @apply grid grid-cols-2 items-start gap-5 max-md:grid-cols-1 text-slate-600;
@@ -144,11 +144,11 @@
   .gender-option span {
     @apply flex h-[46px] items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 transition;
   }
-  .gender-option input:hover + span {
-    @apply border-brand-100 bg-brand-50;
+  .gender-option:hover span {
+    @apply bg-[#0077B6] border-[#0077B6] text-white;
   }
   .gender-option input:checked + span {
-    @apply border-brand-500 bg-brand-50 text-brand-600;
+    @apply bg-[#0077B6] border-[#0077B6] text-white;
   }
   .gender-option input:focus-visible + span {
     @apply ring-2 ring-brand-500/20 ring-offset-1;
@@ -242,55 +242,58 @@
   .example-note,
   .filter-note,
   .schedule-disclaimer {
-    @apply flex items-center gap-2 text-xs text-slate-400;
+    @apply flex items-center justify-center gap-2 text-xs text-slate-400;
   }
   .primary-button {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border-0 bg-[#524480] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-brand-500/20 hover:bg-brand-600;
   }
   .registration-help {
-    @apply relative bg-emerald-50;
+    @apply static top-6 bg-white max-lg:static;
   }
-  .help-icon,
+  .help-icon {
+    @apply flex items-center gap-3;
+  }
+  .help-badge-icon,
   .profile-avatar,
   .confirmation-icon {
-    @apply grid h-9 w-9 place-items-center rounded-full bg-[#C8DFDB] text-[#524480];
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EEFA] text-[#524480];
   }
   .help-title {
-    @apply absolute left-[70px] text-[#524480];
+    @apply text-[#2A2345];
   }
   .registration-help p {
     @apply mt-3 text-xs leading-6 text-slate-500;
   }
   .example-note {
-    @apply mt-5 border-t border-[#C8DFDB] pt-4 text-[#524480];
+    @apply mt-5 border-t border-[#ECE7F6] pt-4 text-[#524480];
   }
   .example-note p {
     @apply mt-1 text-xs text-slate-400;
   }
   .schedule-breadcrumb {
-    @apply mb-5 text-slate-400;
+    @apply mb-2 text-xs font-bold uppercase tracking-wider text-[#0077B6];
   }
   .schedule-title {
-    @apply mb-7;
+    @apply mb-0;
   }
   .child-profile {
-    @apply mb-5 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4;
+    @apply mb-5 flex items-center gap-3 rounded-2xl border border-[#DCE8F5] bg-white p-4 sm:p-5 shadow-[0_8px_24px_rgba(45,34,88,0.05)];
   }
   .child-profile strong,
   .child-profile small {
     @apply block;
   }
   .child-profile small {
-    @apply mt-1 text-xs text-slate-400;
+    @apply mt-0.5 text-xs text-slate-500;
   }
   .verified-badge {
-    @apply ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-brand-500;
+    @apply ml-auto inline-flex items-center gap-1 rounded-full border border-[#BCEAD0] bg-[#E9F9EF] px-3 py-1 text-[11px] font-bold text-[#1E974B];
   }
   .schedule-layout {
-    @apply grid grid-cols-[240px_1fr_240px] items-start gap-5 max-xl:grid-cols-2 max-md:grid-cols-1;
+    @apply grid grid-cols-[260px_1fr_260px] items-start gap-5 max-xl:grid-cols-2 max-md:grid-cols-1;
   }
   .schedule-filter h2 {
-    @apply mb-5;
+    @apply mb-4;
   }
   .schedule-filter label,
   .filter-caption {
@@ -300,27 +303,10 @@
     @apply mt-3 font-normal text-slate-400;
   }
   .month-picker {
-    @apply my-5 flex items-center justify-between text-xs;
-  }
-  .month-picker button,
-  .mini-days button {
-    @apply border-0 bg-transparent text-slate-500;
+    @apply my-4 flex items-center justify-between text-xs;
   }
   .mini-days {
-    @apply grid grid-cols-5 gap-1;
-  }
-  .mini-days button {
-    @apply rounded-lg p-2 text-center;
-  }
-  .mini-days button.active {
-    @apply bg-emerald-50 text-brand-500;
-  }
-  .mini-days b,
-  .mini-days strong {
-    @apply block;
-  }
-  .mini-days strong {
-    @apply mt-1 text-lg;
+    @apply grid grid-cols-5 gap-1.5;
   }
   .filter-note {
     @apply mt-6 items-start leading-5;
@@ -332,25 +318,22 @@
     @apply mt-1 text-xs text-slate-400;
   }
   .availability-legend {
-    @apply flex gap-3 text-[10px] text-slate-400;
+    @apply flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600;
   }
   .dot {
-    @apply mr-1 inline-block h-2 w-2 rounded-full bg-brand-500;
+    @apply mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-emerald-500;
   }
   .selected-dot {
-    @apply bg-amber-400;
+    @apply bg-[#0077B6];
   }
-  .unavailable {
-    @apply bg-slate-100 text-slate-300;
+  .dot.unavailable {
+    @apply bg-slate-300;
   }
   .slot-grid {
     @apply mt-6 grid grid-cols-3 gap-3 max-md:grid-cols-2;
   }
   .slot {
-    @apply rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-left text-xs text-brand-900;
-  }
-  .slot.selected {
-    @apply border-brand-500 bg-brand-500 text-white;
+    @apply rounded-xl border p-3 text-left text-xs;
   }
   .slot strong,
   .slot b,
@@ -364,7 +347,7 @@
     @apply mt-5 text-xs text-slate-400;
   }
   .booking-summary {
-    @apply sticky top-5;
+    @apply static top-5;
   }
   .booking-summary dl {
     @apply mt-5;

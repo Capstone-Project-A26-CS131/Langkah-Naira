@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
   Activity,
-  ArrowLeft,
   CalendarDays,
   FileText,
   HeartHandshake,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import DeleteStudentModal from "../../../components/common/DeleteStudentModal";
+import LogoutConfirmModal from "../../../components/common/LogoutConfirmModal";
+import { getFriendlyApiError } from "../../../lib/apiError";
 import { initialForm } from "../../../data/appData";
 import RegistrationPage from "../../registration/pages/RegistrationPage";
 import SchedulePage from "../../booking/pages/SchedulePage";
@@ -36,6 +37,7 @@ import logoImage from "../../../assets/images/logo-naira-kencana.webp";
 
 export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(false);
@@ -51,10 +53,42 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   const [usingFallback, setUsingFallback] = useState(false);
   const [verifyTargetId, setVerifyTargetId] = useState(null);
   const [verifyNotice, setVerifyNotice] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingStudent, setDeletingStudent] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  const adminIdentity = useMemo(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("user") || "null");
+      const name = parsed?.name?.trim() || "Admin Naira";
+      const email = parsed?.email?.trim() || "admin@lknaira.id";
+      const words = name.split(/\s+/).filter(Boolean);
+      const initials =
+        words.length >= 2
+          ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+          : name.slice(0, 2).toUpperCase();
+      return { name, email, initials };
+    } catch {
+      return { name: "Admin Naira", email: "admin@lknaira.id", initials: "AN" };
+    }
+  }, []);
 
   const activeForm = form ?? localForm;
   const updateForm = setForm ?? setLocalForm;
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setDebouncedQuery("");
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const fetchStudents = useCallback(async () => {
     const token =
@@ -68,7 +102,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     try {
       const params = { page: currentPage, limit: 8 };
       if (selectedFilter !== "all") params.status = selectedFilter;
-      if (query.trim()) params.search = query.trim();
+      if (debouncedQuery) params.search = debouncedQuery;
 
       const [listRes, totalRes, pendingRes] = await Promise.all([
         axios.get(`${apiUrl}/api/students`, {
@@ -87,11 +121,14 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
       setApiStudents(listRes.data?.data || []);
       setStudentsMeta(
-        listRes.data?.meta || { page: currentPage, total: 0, totalPages: 1 },
+        listRes.data?.pagination ||
+          listRes.data?.meta || { page: currentPage, total: 0, totalPages: 1 },
       );
       setKpiTotals({
-        totalStudents: totalRes.data?.meta?.total ?? 0,
-        pendingVerify: pendingRes.data?.meta?.total ?? 0,
+        totalStudents:
+          totalRes.data?.pagination?.total ?? totalRes.data?.meta?.total ?? 0,
+        pendingVerify:
+          pendingRes.data?.pagination?.total ?? pendingRes.data?.meta?.total ?? 0,
       });
       setUsingFallback(false);
     } catch {
@@ -99,7 +136,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     } finally {
       setStudentsLoading(false);
     }
-  }, [apiUrl, currentPage, selectedFilter, query]);
+  }, [apiUrl, currentPage, selectedFilter, debouncedQuery]);
 
   useEffect(() => {
     if (activeTab === "overview" || activeTab === "students") {
@@ -202,7 +239,13 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     onNavigate(target);
   };
 
-  const handleSidebarLogout = () => {
+  const handleRequestLogout = () => {
+    setSidebarOpen(false);
+    setLogoutConfirmOpen(true);
+  };
+
+  const handleConfirmLogout = () => {
+    setLogoutConfirmOpen(false);
     setSidebarOpen(false);
     localStorage.removeItem("token");
     localStorage.removeItem("parent_token");
@@ -212,6 +255,31 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       return;
     }
     onNavigate("home");
+  };
+
+  const handleConfirmDeleteStudent = async () => {
+    if (!deleteTarget) return;
+    const token =
+      localStorage.getItem("token") || localStorage.getItem("parent_token");
+    if (!token) return;
+
+    setDeletingStudent(true);
+    setDeleteError("");
+    try {
+      await axios.delete(`${apiUrl}/api/students/${deleteTarget.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const deletedName = deleteTarget.full_name;
+      setDeleteTarget(null);
+      setVerifyNotice(`Data siswa ${deletedName} berhasil dihapus.`);
+      await fetchStudents();
+    } catch (error) {
+      setDeleteError(
+        getFriendlyApiError(error, "Gagal menghapus data siswa."),
+      );
+    } finally {
+      setDeletingStudent(false);
+    }
   };
 
   return (
@@ -225,6 +293,9 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
       <AdminSidebar
         logoSrc={logoImage}
+        adminName={adminIdentity.name}
+        adminEmail={adminIdentity.email}
+        initials={adminIdentity.initials}
         navigation={navigation}
         activeNavId={activeNavId}
         sidebarOpen={sidebarOpen}
@@ -232,18 +303,27 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         desktopSidebarOpen={desktopSidebarOpen}
         setDesktopSidebarOpen={setDesktopSidebarOpen}
         onSelectMenu={handleMenuSelect}
-        onLogout={handleSidebarLogout}
+        onLogout={handleRequestLogout}
       />
 
       <section className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen">
         <AdminTopbar
+          adminName={adminIdentity.name}
           sidebarOpen={sidebarOpen}
           onToggleMobileSidebar={() => setSidebarOpen((prev) => !prev)}
           query={query}
           onSearchChange={(nextQuery) => {
             setQuery(nextQuery);
             setCurrentPage(1);
-            if (activeTab !== "overview" && activeTab !== "students" && activeTab !== "therapists") {
+            if (nextQuery.trim() && activeTab !== "students" && activeTab !== "therapists") {
+              setActiveTab("students");
+              setActiveNavId("students");
+            }
+          }}
+          onSearchSubmit={() => {
+            setDebouncedQuery(query.trim());
+            setCurrentPage(1);
+            if (activeTab !== "students" && activeTab !== "therapists") {
               setActiveTab("students");
               setActiveNavId("students");
             }
@@ -269,14 +349,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
           ) : activeTab === "students" ? (
             <div className="space-y-5">
               <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)]">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => handleEmbeddedNavigate("overview")}
-                  className="h-auto p-0 mb-2 text-xs font-semibold text-[#0077B6] hover:bg-transparent hover:underline inline-flex items-center gap-1.5"
-                >
-                  <ArrowLeft size={14} /> Kembali ke Ringkasan Dashboard
-                </Button>
                 <h1 className="font-display text-xl sm:text-2xl font-bold text-[#2D2258]">
                   Data Siswa ABK
                 </h1>
@@ -304,6 +376,10 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 onRefresh={fetchStudents}
                 onAddRegistration={() => handleEmbeddedNavigate("register")}
                 onOpenVerify={(id) => setVerifyTargetId(id)}
+                onDeleteStudent={(student) => {
+                  setDeleteError("");
+                  setDeleteTarget(student);
+                }}
                 onOpenSchedule={(student) => {
                   updateForm((prev) => ({
                     ...prev,
@@ -319,7 +395,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               <TherapistsQuotaSection
                 therapists={therapistsQuota}
                 query={query}
-                onBackDashboard={() => handleEmbeddedNavigate("overview")}
                 onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
               />
               <ProgramPerformanceCard programs={programPerformance} />
@@ -361,6 +436,28 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
           );
           fetchStudents();
         }}
+      />
+
+      <DeleteStudentModal
+        student={deleteTarget}
+        deleting={deletingStudent}
+        error={deleteError}
+        onClose={() => {
+          if (!deletingStudent) setDeleteTarget(null);
+        }}
+        onConfirm={handleConfirmDeleteStudent}
+        description="Data siswa yang dihapus tidak akan lagi tampil di daftar aktif."
+      />
+
+      <LogoutConfirmModal
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleConfirmLogout}
+        userName={adminIdentity.name}
+        userEmail={adminIdentity.email}
+        roleLabel="Admin Naira"
+        title="Keluar dari Admin Portal?"
+        description="Pastikan seluruh perubahan atau verifikasi data siswa sudah tersimpan sebelum mengakhiri sesi admin."
       />
     </main>
   );
