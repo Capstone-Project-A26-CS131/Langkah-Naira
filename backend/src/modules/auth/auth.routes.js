@@ -2,12 +2,14 @@ const express = require('express');
 const router = express.Router();
 
 const authController = require('./auth.controller');
-const { registerSchema, loginSchema } = require('./auth.schema');
+const { registerSchema, createUserByAdminSchema, loginSchema } = require('./auth.schema');
 const validate = require('../../middleware/validate');
-const { verifyToken } = require('../../middleware/auth');
+const { verifyToken, authorize } = require('../../middleware/auth');
+const { loginLimiter, registerLimiter } = require('../../middleware/rateLimiter');
 
-router.post('/register', validate(registerSchema), authController.register);
-router.post('/login', validate(loginSchema), authController.login);
+router.post('/register', registerLimiter, validate(registerSchema), authController.register);
+router.post('/login', loginLimiter, validate(loginSchema), authController.login);
 router.get('/me', verifyToken, authController.getMe);
+router.post('/users', verifyToken, authorize('admin'), validate(createUserByAdminSchema), authController.createUserByAdmin);
 
 module.exports = router;

@@ -1,112 +1,284 @@
 const Joi = require('joi');
 
-const registerStudentSchema = Joi.object({
-  photo_url: Joi.string().uri().allow(null, '').messages({
-    'string.uri': 'Format photo_url harus berupa URL valid.',
-  }),
+// Coerces empty strings to null so optional enum/nullable fields do not violate Postgres CHECK constraints
+const customJoi = Joi.extend((joi) => ({
+  type: 'nullableString',
+  base: joi.string().trim().allow(null),
+  coerce: {
+    from: 'string',
+    method(value) {
+      if (value.trim() === '') {
+        return { value: null };
+      }
+      return { value };
+    },
+  },
+}));
 
-  full_name: Joi.string().trim().max(150).required().messages({
-    'string.empty': 'Nama lengkap anak tidak boleh kosong.',
-    'any.required': 'Nama lengkap anak wajib diisi.',
-  }),
-  nickname: Joi.string().trim().max(80).allow(null, ''),
-  gender: Joi.string().valid('L', 'P').required().messages({
-    'any.only': 'Jenis kelamin harus L (Laki-laki) atau P (Perempuan).',
-    'any.required': 'Jenis kelamin wajib dipilih.',
-  }),
-  religion: Joi.string()
-    .valid('Islam', 'Katolik', 'Protestan', 'Budha', 'Hindu', 'Lainnya')
-    .allow(null, ''),
-  religion_other: Joi.string().trim().max(100).allow(null, ''),
+const requiredText = (max, messages) => {
+  let schema = Joi.string().trim().min(1);
+  if (max) schema = schema.max(max);
+  return schema.required().messages(messages);
+};
 
-  birth_place: Joi.string().trim().max(100).allow(null, ''),
-  birth_date: Joi.date().iso().required().messages({
-    'date.base': 'Tanggal lahir harus berformat YYYY-MM-DD.',
-    'any.required': 'Tanggal lahir wajib diisi.',
-  }),
-
-  living_with: Joi.string()
-    .valid(
-      'Kedua orang tua',
-      'Ayah',
-      'Ibu',
-      'Paman',
-      'Bibi',
-      'Kakek',
-      'Nenek',
-      'Saudara kandung',
-      'Kerabat jauh',
-      'Orang tua angkat',
-      'Lainnya'
-    )
-    .allow(null, ''),
-  living_with_other: Joi.string().trim().max(100).allow(null, ''),
-
-  hobbies: Joi.array().items(Joi.string().trim()).default([]),
-  hobbies_other: Joi.string().trim().max(200).allow(null, ''),
-
-  sibling_older: Joi.number().integer().min(0).default(0),
-  sibling_younger: Joi.number().integer().min(0).default(0),
-
-  blood_type: Joi.string().valid('A', 'B', 'AB', 'O').allow(null, ''),
-
-  health_aids: Joi.array().items(Joi.string().trim()).default([]),
-  health_aids_other: Joi.string().trim().max(200).allow(null, ''),
-
-  health_notes: Joi.array().items(Joi.string().trim()).default([]),
-  health_notes_other: Joi.string().trim().max(200).allow(null, ''),
-
-  is_allergic: Joi.boolean().default(false),
-  allergy_detail: Joi.string().trim().allow(null, ''),
-
-  ever_hospitalized: Joi.boolean().default(false),
-  hospitalized_detail: Joi.string().trim().allow(null, ''),
-
-  is_special_needs: Joi.boolean().default(false),
-  special_needs_diagnosis: Joi.string().trim().allow(null, ''),
-
-  birth_history: Joi.string().valid('Normal', 'Cesar', 'Vakum', 'Lainnya').allow(null, ''),
-  birth_history_other: Joi.string().trim().max(100).allow(null, ''),
-
-  height_cm: Joi.number().positive().precision(1).allow(null),
-  weight_kg: Joi.number().positive().precision(2).allow(null),
-
-  emergency_contact_1_phone: Joi.string().trim().max(20).allow(null, ''),
-  emergency_contact_1_relation: Joi.string().trim().max(50).allow(null, ''),
-  emergency_contact_2_phone: Joi.string().trim().max(20).allow(null, ''),
-  emergency_contact_2_relation: Joi.string().trim().max(50).allow(null, ''),
-  emergency_contact_3_phone: Joi.string().trim().max(20).allow(null, ''),
-  emergency_contact_3_relation: Joi.string().trim().max(50).allow(null, ''),
-
-  personality_traits: Joi.array().items(Joi.string().trim()).default([]),
-  personality_other: Joi.string().trim().max(200).allow(null, ''),
-
-  emotional_expressions: Joi.array().items(Joi.string().trim()).default([]),
-  emotional_other: Joi.string().trim().max(200).allow(null, ''),
-
-  social_frequency: Joi.string().valid('Sering', 'Jarang', 'Tidak pernah').allow(null, ''),
-  tv_hours_per_day: Joi.string().valid('0 jam', '<1 jam', '1-2 jam', '2-3 jam', '>3 jam').allow(null, ''),
-  gadget_hours_per_day: Joi.string().valid('0 jam', '<1 jam', '1-2 jam', '2-3 jam', '>3 jam').allow(null, ''),
-  other_habits: Joi.string().trim().allow(null, ''),
-
-  // Kemandirian: A = dibantu, B = sendiri.
-  independence_eating: Joi.string().valid('A', 'B').allow(null, ''),
-  independence_toilet: Joi.string().valid('A', 'B').allow(null, ''),
-  independence_wakeup: Joi.string().valid('A', 'B').allow(null, ''),
-  independence_dressing: Joi.string().valid('A', 'B').allow(null, ''),
-  independence_school_prep: Joi.string().valid('A', 'B').allow(null, ''),
-  independence_belongings: Joi.string().valid('A', 'B').allow(null, ''),
-
-  family_activities: Joi.array().items(Joi.string().trim()).default([]),
-  family_activities_other: Joi.string().trim().max(200).allow(null, ''),
-
-  preferred_schedule: Joi.string().valid('Pagi', 'Siang', 'Sore').allow(null, ''),
+const emergencyPhoneSchema = customJoi.nullableString().pattern(/^[0-9+() -]{9,20}$/).messages({
+  'string.pattern.base': 'Format nomor telepon kontak darurat tidak valid.',
 });
 
-const updateStudentSchema = registerStudentSchema.fork(
-  ['full_name', 'gender', 'birth_date'],
-  (schema) => schema.optional()
-);
+const stringArraySchema = Joi.array().items(Joi.string().trim().min(1));
+
+const buildStudentFields = ({ withDefaults }) => {
+  const arr = (base = stringArraySchema) => (withDefaults ? base.default([]) : base);
+  const bool = () => (withDefaults ? Joi.boolean().default(false) : Joi.boolean());
+  const siblingCount = () =>
+    (withDefaults
+      ? Joi.number().integer().min(0).max(20).default(0)
+      : Joi.number().integer().min(0).max(20)
+    ).messages({
+      'number.min': 'Jumlah saudara tidak boleh kurang dari 0.',
+      'number.max': 'Jumlah saudara maksimal 20.',
+      'number.integer': 'Jumlah saudara harus berupa bilangan bulat.',
+    });
+
+  return {
+    photo_url: customJoi.nullableString().uri().max(255).messages({
+      'string.uri': 'Format photo_url harus berupa URL valid.',
+    }),
+
+    full_name: Joi.string().trim().min(1).max(150).messages({
+      'string.empty': 'Nama lengkap anak tidak boleh kosong.',
+      'any.required': 'Nama lengkap anak wajib diisi.',
+    }),
+    nickname: customJoi.nullableString().max(80),
+    gender: Joi.string().valid('L', 'P').messages({
+      'any.only': 'Jenis kelamin harus L (Laki-laki) atau P (Perempuan).',
+      'any.required': 'Jenis kelamin wajib dipilih.',
+    }),
+    religion: customJoi
+      .nullableString()
+      .valid('Islam', 'Katolik', 'Protestan', 'Budha', 'Hindu', 'Lainnya')
+      .messages({
+        'any.only': 'Agama harus salah satu dari: Islam, Katolik, Protestan, Budha, Hindu, Lainnya.',
+      }),
+    religion_other: customJoi.when('religion', {
+      is: 'Lainnya',
+      then: requiredText(100, {
+        'string.base': 'Keterangan agama lainnya wajib diisi.',
+        'string.empty': 'Keterangan agama lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan agama lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(100),
+    }),
+
+    birth_place: customJoi.nullableString().max(100),
+    birth_date: Joi.date().iso().max('now').messages({
+      'date.base': 'Tanggal lahir harus berformat YYYY-MM-DD.',
+      'date.max': 'Tanggal lahir tidak boleh di masa depan.',
+      'any.required': 'Tanggal lahir wajib diisi.',
+    }),
+
+    living_with: customJoi
+      .nullableString()
+      .valid(
+        'Kedua orang tua',
+        'Ayah',
+        'Ibu',
+        'Paman',
+        'Bibi',
+        'Kakek',
+        'Nenek',
+        'Saudara kandung',
+        'Kerabat jauh',
+        'Orang tua angkat',
+        'Lainnya'
+      )
+      .messages({
+        'any.only': 'Pilihan tinggal bersama tidak valid.',
+      }),
+    living_with_other: customJoi.when('living_with', {
+      is: 'Lainnya',
+      then: requiredText(100, {
+        'string.base': 'Keterangan tinggal bersama lainnya wajib diisi.',
+        'string.empty': 'Keterangan tinggal bersama lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan tinggal bersama lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(100),
+    }),
+
+    hobbies: arr(),
+    hobbies_other: customJoi.when('hobbies', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan hobi lainnya wajib diisi.',
+        'string.empty': 'Keterangan hobi lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan hobi lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    sibling_older: siblingCount(),
+    sibling_younger: siblingCount(),
+
+    blood_type: customJoi.nullableString().valid('A', 'B', 'AB', 'O').messages({
+      'any.only': 'Golongan darah harus salah satu dari: A, B, AB, O.',
+    }),
+
+    health_aids: arr(),
+    health_aids_other: customJoi.when('health_aids', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan alat bantu lainnya wajib diisi.',
+        'string.empty': 'Keterangan alat bantu lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan alat bantu lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    health_notes: arr(),
+    health_notes_other: customJoi.when('health_notes', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan catatan kesehatan lainnya wajib diisi.',
+        'string.empty': 'Keterangan catatan kesehatan lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan catatan kesehatan lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    is_allergic: bool(),
+    allergy_detail: customJoi.when('is_allergic', {
+      is: true,
+      then: requiredText(null, {
+        'string.base': 'Detail alergi wajib diisi jika anak memiliki alergi.',
+        'string.empty': 'Detail alergi tidak boleh kosong.',
+        'any.required': 'Detail alergi wajib diisi jika anak memiliki alergi.',
+      }),
+      otherwise: customJoi.nullableString(),
+    }),
+
+    ever_hospitalized: bool(),
+    hospitalized_detail: customJoi.when('ever_hospitalized', {
+      is: true,
+      then: requiredText(null, {
+        'string.base': 'Detail riwayat rawat inap wajib diisi jika pernah dirawat.',
+        'string.empty': 'Detail riwayat rawat inap tidak boleh kosong.',
+        'any.required': 'Detail riwayat rawat inap wajib diisi jika pernah dirawat.',
+      }),
+      otherwise: customJoi.nullableString(),
+    }),
+
+    is_special_needs: bool(),
+    special_needs_diagnosis: customJoi.when('is_special_needs', {
+      is: true,
+      then: requiredText(null, {
+        'string.base': 'Diagnosa kebutuhan khusus wajib diisi jika anak berkebutuhan khusus.',
+        'string.empty': 'Diagnosa kebutuhan khusus tidak boleh kosong.',
+        'any.required': 'Diagnosa kebutuhan khusus wajib diisi jika anak berkebutuhan khusus.',
+      }),
+      otherwise: customJoi.nullableString(),
+    }),
+
+    birth_history: customJoi.nullableString().valid('Normal', 'Cesar', 'Vakum', 'Lainnya').messages({
+      'any.only': 'Riwayat kelahiran harus salah satu dari: Normal, Cesar, Vakum, Lainnya.',
+    }),
+    birth_history_other: customJoi.when('birth_history', {
+      is: 'Lainnya',
+      then: requiredText(100, {
+        'string.base': 'Keterangan riwayat kelahiran lainnya wajib diisi.',
+        'string.empty': 'Keterangan riwayat kelahiran lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan riwayat kelahiran lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(100),
+    }),
+
+    height_cm: Joi.number().min(30).max(250).precision(1).allow(null).messages({
+      'number.min': 'Tinggi badan minimal 30 cm.',
+      'number.max': 'Tinggi badan maksimal 250 cm.',
+    }),
+    weight_kg: Joi.number().min(2).max(200).precision(2).allow(null).messages({
+      'number.min': 'Berat badan minimal 2 kg.',
+      'number.max': 'Berat badan maksimal 200 kg.',
+    }),
+
+    emergency_contact_1_phone: emergencyPhoneSchema,
+    emergency_contact_1_relation: customJoi.nullableString().max(50),
+    emergency_contact_2_phone: emergencyPhoneSchema,
+    emergency_contact_2_relation: customJoi.nullableString().max(50),
+    emergency_contact_3_phone: emergencyPhoneSchema,
+    emergency_contact_3_relation: customJoi.nullableString().max(50),
+
+    personality_traits: arr(),
+    personality_other: customJoi.when('personality_traits', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan sikap lainnya wajib diisi.',
+        'string.empty': 'Keterangan sikap lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan sikap lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    emotional_expressions: arr(),
+    emotional_other: customJoi.when('emotional_expressions', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan ekspresi emosi lainnya wajib diisi.',
+        'string.empty': 'Keterangan ekspresi emosi lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan ekspresi emosi lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    social_frequency: customJoi.nullableString().valid('Sering', 'Jarang', 'Tidak pernah').messages({
+      'any.only': 'Frekuensi sosial harus salah satu dari: Sering, Jarang, Tidak pernah.',
+    }),
+    tv_hours_per_day: customJoi.nullableString().valid('0 jam', '<1 jam', '1-2 jam', '2-3 jam', '>3 jam').messages({
+      'any.only': 'Durasi menonton TV tidak valid.',
+    }),
+    gadget_hours_per_day: customJoi.nullableString().valid('0 jam', '<1 jam', '1-2 jam', '2-3 jam', '>3 jam').messages({
+      'any.only': 'Durasi penggunaan gadget tidak valid.',
+    }),
+    other_habits: customJoi.nullableString(),
+
+    // Kemandirian: A = dibantu, B = sendiri.
+    independence_eating: customJoi.nullableString().valid('A', 'B'),
+    independence_toilet: customJoi.nullableString().valid('A', 'B'),
+    independence_wakeup: customJoi.nullableString().valid('A', 'B'),
+    independence_dressing: customJoi.nullableString().valid('A', 'B'),
+    independence_school_prep: customJoi.nullableString().valid('A', 'B'),
+    independence_belongings: customJoi.nullableString().valid('A', 'B'),
+
+    family_activities: arr(),
+    family_activities_other: customJoi.when('family_activities', {
+      is: Joi.array().has('Lainnya').required(),
+      then: requiredText(200, {
+        'string.base': 'Keterangan kegiatan bersama orang tua lainnya wajib diisi.',
+        'string.empty': 'Keterangan kegiatan bersama orang tua lainnya tidak boleh kosong.',
+        'any.required': 'Keterangan kegiatan bersama orang tua lainnya wajib diisi.',
+      }),
+      otherwise: customJoi.nullableString().max(200),
+    }),
+
+    preferred_schedule: customJoi.nullableString().valid('Pagi', 'Siang', 'Sore').messages({
+      'any.only': 'Preferensi jadwal harus salah satu dari: Pagi, Siang, Sore.',
+    }),
+  };
+};
+
+const registerFields = buildStudentFields({ withDefaults: true });
+const registerStudentSchema = Joi.object({
+  ...registerFields,
+  full_name: registerFields.full_name.required(),
+  gender: registerFields.gender.required(),
+  birth_date: registerFields.birth_date.required(),
+});
+
+// Separate schema without defaults prevents partial updates from overwriting omitted fields
+const updateStudentSchema = Joi.object(buildStudentFields({ withDefaults: false }))
+  .min(1)
+  .messages({
+    'object.min': 'Minimal satu field harus dikirim untuk diperbarui.',
+  });
 
 const verifyStudentSchema = Joi.object({
   status: Joi.string().valid('approved', 'rejected').required().messages({
@@ -120,7 +292,39 @@ const verifyStudentSchema = Joi.object({
       'string.empty': 'Alasan penolakan tidak boleh kosong.',
       'string.min': 'Alasan penolakan minimal 5 karakter.',
     }),
-    otherwise: Joi.string().trim().allow(null, ''),
+    otherwise: customJoi.nullableString(),
+  }),
+});
+
+const studentIdParamSchema = Joi.object({
+  id: Joi.string()
+    .trim()
+    .pattern(/^STU-\d{4}-\d{3,}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Format ID siswa tidak valid (contoh: STU-2026-001).',
+      'any.required': 'ID siswa wajib diisi.',
+    }),
+});
+
+const getAllStudentsQuerySchema = Joi.object({
+  status: Joi.string()
+    .valid('pending_verification', 'approved', 'rejected', 'active')
+    .empty('')
+    .messages({
+      'any.only': 'Filter status harus salah satu dari: pending_verification, approved, rejected, active.',
+    }),
+  search: Joi.string().trim().max(150).allow('').optional(),
+  page: Joi.number().integer().min(1).default(1).messages({
+    'number.base': 'Parameter page harus berupa angka.',
+    'number.integer': 'Parameter page harus berupa bilangan bulat.',
+    'number.min': 'Parameter page minimal 1.',
+  }),
+  limit: Joi.number().integer().min(1).max(100).default(10).messages({
+    'number.base': 'Parameter limit harus berupa angka.',
+    'number.integer': 'Parameter limit harus berupa bilangan bulat.',
+    'number.min': 'Parameter limit minimal 1.',
+    'number.max': 'Parameter limit maksimal 100.',
   }),
 });
 
@@ -128,4 +332,6 @@ module.exports = {
   registerStudentSchema,
   updateStudentSchema,
   verifyStudentSchema,
+  studentIdParamSchema,
+  getAllStudentsQuerySchema,
 };

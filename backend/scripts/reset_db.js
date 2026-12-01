@@ -26,10 +26,17 @@ const runReset = async () => {
     `);
     console.log('✅ Tabel lama berhasil dibersihkan.');
 
-    console.log('🏗️  Menjalankan migrasi DDL (001_init.sql)...');
-    const migrationPath = path.join(__dirname, '../migrations/001_init.sql');
-    const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
-    await client.query(migrationSql);
+    const migrationsDir = path.join(__dirname, '../migrations');
+    const migrationFiles = fs
+      .readdirSync(migrationsDir)
+      .filter((file) => file.endsWith('.sql'))
+      .sort();
+
+    for (const file of migrationFiles) {
+      console.log(`🏗️  Menjalankan migrasi DDL (${file})...`);
+      const migrationSql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
+      await client.query(migrationSql);
+    }
     console.log('✅ Tabel users dan students berhasil dibuat ulang.');
 
     console.log('🌱 Memasukkan seed akun awal (seed_admin.sql)...');

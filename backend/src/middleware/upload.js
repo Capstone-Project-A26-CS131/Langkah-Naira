@@ -8,7 +8,11 @@ const fileFilter = (req, file, cb) => {
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Format file tidak didukung. Harap upload gambar dengan format JPG, JPEG, PNG, atau WEBP.'), false);
+    const err = new Error('Format file tidak didukung. Harap upload gambar dengan format JPG, JPEG, PNG, atau WEBP.');
+    err.statusCode = 400;
+    err.errorCode = 'INVALID_FILE_TYPE';
+    err.isOperational = true;
+    cb(err, false);
   }
 };
 
