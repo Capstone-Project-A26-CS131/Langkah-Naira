@@ -1,0 +1,71 @@
+const Joi = require('joi');
+
+// Validasi tambah data terapis baru
+const createTherapistSchema = Joi.object({
+  user_id: Joi.string().uuid().allow(null, ''),
+  name: Joi.string().trim().min(3).max(150).required().messages({
+    'string.empty': 'Nama terapis tidak boleh kosong.',
+    'any.required': 'Nama terapis wajib diisi.',
+  }),
+  specialty: Joi.string().trim().min(2).max(100).required().messages({
+    'string.empty': 'Spesialisasi terapis tidak boleh kosong.',
+    'any.required': 'Spesialisasi terapis wajib diisi.',
+  }),
+  room: Joi.string().trim().min(2).max(100).required().messages({
+    'string.empty': 'Nama ruangan tidak boleh kosong.',
+    'any.required': 'Ruangan terapi wajib diisi.',
+  }),
+  schedule_days: Joi.string().trim().min(3).max(150).required().messages({
+    'string.empty': 'Hari dan jam kerja wajib diisi.',
+    'any.required': 'Jadwal hari kerja terapis wajib diisi.',
+  }),
+  default_max_slots: Joi.number().integer().min(1).max(50).default(10),
+});
+
+// Validasi update data terapis
+const updateTherapistSchema = createTherapistSchema.fork(
+  ['name', 'specialty', 'room', 'schedule_days'],
+  (schema) => schema.optional()
+);
+
+// Validasi pengaturan slot & kuota harian terapis
+const createSlotSchema = Joi.object({
+  therapist_id: Joi.string().uuid().required().messages({
+    'string.guid': 'Format ID terapis tidak valid (harus UUID).',
+    'any.required': 'Terapis wajib dipilih.',
+  }),
+  slot_date: Joi.date().iso().required().messages({
+    'date.base': 'Tanggal slot harus berformat YYYY-MM-DD (contoh: 2026-12-05).',
+    'any.required': 'Tanggal jadwal wajib diisi.',
+  }),
+  start_time: Joi.string()
+    .pattern(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Format jam mulai harus HH:MM (contoh: 09:00).',
+      'any.required': 'Jam mulai wajib diisi.',
+    }),
+  end_time: Joi.string()
+    .pattern(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Format jam selesai harus HH:MM (contoh: 10:00).',
+      'any.required': 'Jam selesai wajib diisi.',
+    }),
+  max_quota: Joi.number().integer().min(1).max(20).default(1).messages({
+    'number.min': 'Kuota maksimal minimal 1 sesi.',
+  }),
+});
+
+// Validasi update kuota atau status slot (misal admin menutup slot)
+const updateSlotSchema = Joi.object({
+  max_quota: Joi.number().integer().min(1).max(20),
+  status: Joi.string().valid('available', 'full', 'closed'),
+}).min(1);
+
+module.exports = {
+  createTherapistSchema,
+  updateTherapistSchema,
+  createSlotSchema,
+  updateSlotSchema,
+};
