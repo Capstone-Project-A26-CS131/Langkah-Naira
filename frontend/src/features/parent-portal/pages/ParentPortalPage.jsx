@@ -1,10 +1,19 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { CalendarDays } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import DeleteStudentModal from "../../../components/common/DeleteStudentModal";
 import { getFriendlyApiError } from "../../../lib/apiError";
 import { initialForm } from "../../../data/appData";
 import RegistrationPage from "../../registration/pages/RegistrationPage";
 import SchedulePage from "../../booking/pages/SchedulePage";
+import BookingHistoryList from "../../booking/components/BookingHistoryList";
+import {
+  ensureDemoBookingsForStudents,
+  getEffectiveBookingStatus,
+  useBookings,
+} from "../../booking/lib/bookingStorage";
+import ChildDetailModal from "../components/ChildDetailModal";
 import ParentPortalHeader from "../components/ParentPortalHeader";
 import StudentStatusSection from "../components/StudentStatusSection";
 import { PARENT_PORTAL_TABS } from "../data/parentPortalData";
@@ -14,7 +23,7 @@ export default function ParentPortalPage({
   form,
   setForm,
   onNavigate,
-  activeTab = "status",
+  activeTab = "students",
   onTabChange,
 }) {
   const [students, setStudents] = useState([]);
@@ -26,6 +35,10 @@ export default function ParentPortalPage({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+  const [detailStudentId, setDetailStudentId] = useState(null);
+  const hasLoadedStudentsOnce = useRef(false);
+  const hasAutoSelectedTab = useRef(false);
+  const { bookings, cancelBooking, resetDemoBookings } = useBookings();
 
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
@@ -44,6 +57,7 @@ export default function ParentPortalPage({
       const response = await axios.get(`${apiUrl}/api/students/my-students`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      hasLoadedStudentsOnce.current = true;
       setStudents(response.data?.data || []);
     } catch (error) {
       setFetchError(
@@ -58,10 +72,78 @@ export default function ParentPortalPage({
   }, [apiUrl]);
 
   useEffect(() => {
-    if (activeTab === "status") {
+    if (
+      activeTab === "students" ||
+      activeTab === "status" ||
+      activeTab === "history"
+    ) {
       fetchMyStudents();
     }
   }, [activeTab, fetchMyStudents]);
+
+  const registeredStudents = useMemo(
+    () =>
+      students.filter((s) => s.status === "approved" || s.status === "active"),
+    [students],
+  );
+
+  const pendingSubmissions = useMemo(
+    () =>
+      students.filter((s) => s.status !== "approved" && s.status !== "active"),
+    [students],
+  );
+
+  useEffect(() => {
+    if (registeredStudents.length > 0) {
+      ensureDemoBookingsForStudents(registeredStudents);
+    }
+  }, [registeredStudents]);
+
+  const myBookings = useMemo(() => {
+    const studentIds = new Set(students.map((s) => s.id));
+    return bookings.filter((b) => studentIds.has(b.student_id));
+  }, [bookings, students]);
+
+  const tabCounts = useMemo(
+    () => ({
+      students: registeredStudents.length,
+      status: pendingSubmissions.length,
+      history: myBookings.filter((b) => getEffectiveBookingStatus(b) === "booked").length,
+    }),
+    [registeredStudents.length, pendingSubmissions.length, myBookings],
+  );
+
+  const visibleTabs = useMemo(
+    () =>
+      PARENT_PORTAL_TABS.filter(
+        (tab) => tab.id !== "status" || pendingSubmissions.length > 0,
+      ),
+    [pendingSubmissions.length],
+  );
+
+  useEffect(() => {
+    if (loading || !hasLoadedStudentsOnce.current) return;
+    if (!hasAutoSelectedTab.current) {
+      hasAutoSelectedTab.current = true;
+      if (
+        activeTab === "students" &&
+        registeredStudents.length === 0 &&
+        pendingSubmissions.length > 0
+      ) {
+        onTabChange?.("status");
+        return;
+      }
+    }
+    if (activeTab === "status" && pendingSubmissions.length === 0) {
+      onTabChange?.("students");
+    }
+  }, [
+    loading,
+    activeTab,
+    registeredStudents.length,
+    pendingSubmissions.length,
+    onTabChange,
+  ]);
 
   const switchTab = (nextTab) => {
     if (nextTab !== "register") {
@@ -197,11 +279,17 @@ export default function ParentPortalPage({
   };
 
   const handlePortalNavigate = (target) => {
-    if (target === "dashboard" || target === "portal" || target === "status") {
-      switchTab("status");
+    if (target === "dashboard" || target === "portal") {
+      switchTab("students");
       return;
     }
-    if (target === "register" || target === "schedule") {
+    if (
+      target === "students" ||
+      target === "status" ||
+      target === "history" ||
+      target === "register" ||
+      target === "schedule"
+    ) {
       switchTab(target);
       return;
     }
@@ -217,8 +305,9 @@ export default function ParentPortalPage({
       <div className="relative z-10 mx-auto w-[min(1120px,100%)] space-y-6">
         <ParentPortalHeader
           userName={user?.name}
-          tabs={PARENT_PORTAL_TABS}
+          tabs={visibleTabs}
           activeTab={activeTab}
+          tabCounts={tabCounts}
           onSelectTab={switchTab}
           onBackHome={() => onNavigate("home")}
           onAddChild={startNewRegistration}
@@ -230,17 +319,26 @@ export default function ParentPortalPage({
             setForm={setForm}
             onNavigate={handlePortalNavigate}
             embedded
+            embeddedBackLabel={
+              editingStudentId
+                ? "Kembali ke Status Pendaftaran"
+                : "Kembali ke Data Siswa"
+            }
             editingStudentId={editingStudentId}
             onCancelEdit={() => {
+              const targetTab = editingStudentId ? "status" : "students";
               setEditingStudentId(null);
               setForm(initialForm);
-              switchTab("status");
+              switchTab(targetTab);
             }}
             onSaved={(savedStudent) => {
+              const wasEditing = Boolean(editingStudentId);
               setEditingStudentId(null);
               setForm(initialForm);
               setActionNotice(
-                `Perubahan formulir ${savedStudent?.full_name || "siswa"} berhasil disimpan dan siap diverifikasi ulang.`,
+                wasEditing
+                  ? `Perubahan formulir ${savedStudent?.full_name || "siswa"} berhasil disimpan dan siap diverifikasi ulang.`
+                  : `Pendaftaran ${savedStudent?.full_name || "siswa"} berhasil dikirim dan menunggu verifikasi admin.`,
               );
               switchTab("status");
               fetchMyStudents();
@@ -251,10 +349,60 @@ export default function ParentPortalPage({
             form={form}
             onNavigate={handlePortalNavigate}
             embedded
-            embeddedModalButtonLabel="Lihat Status Pendaftaran"
+            hideHistory
+            embeddedBackLabel="Kembali ke Data Siswa"
+            embeddedBackTarget="students"
+            embeddedModalButtonLabel="Lihat Riwayat Jadwal"
+            embeddedModalTarget="history"
+          />
+        ) : activeTab === "history" ? (
+          <BookingHistoryList
+            bookings={myBookings}
+            title="Riwayat Jadwal Terapi"
+            emptyText="Belum ada jadwal terapi yang dibooking untuk siswa terdaftar Anda."
+            showStatusFilter
+            onCancelBooking={(bookingId) => cancelBooking(bookingId)}
+            actionSlot={
+              <div className="flex flex-wrap items-center gap-2">
+                {registeredStudents.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (registeredStudents.length === 1) {
+                        const onlyChild = registeredStudents[0];
+                        setForm((current) => ({
+                          ...current,
+                          student_id: onlyChild.id,
+                          full_name: onlyChild.full_name,
+                          photo_url: onlyChild.photo_url || "",
+                        }));
+                        switchTab("schedule");
+                        return;
+                      }
+                      switchTab("students");
+                    }}
+                    className="h-7 rounded-full bg-[#524480] hover:bg-[#3E3263] px-3 text-[11px] font-bold text-white gap-1.5"
+                  >
+                    <CalendarDays size={12} />
+                    <span>Booking Jadwal</span>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resetDemoBookings(registeredStudents)}
+                  className="h-7 rounded-full border-[#DCE8F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
+                >
+                  Reset Dummy
+                </Button>
+              </div>
+            }
           />
         ) : (
           <StudentStatusSection
+            mode={activeTab === "status" ? "status" : "students"}
             students={students}
             loading={loading}
             fetchError={fetchError}
@@ -264,6 +412,8 @@ export default function ParentPortalPage({
             apiUrl={apiUrl}
             onRefresh={fetchMyStudents}
             onRegisterNew={startNewRegistration}
+            onGoToStatus={() => switchTab("status")}
+            onViewDetail={(child) => setDetailStudentId(child.id)}
             onEditChild={handleEditChild}
             onDeleteChild={(child) => {
               setDeleteError("");
@@ -281,6 +431,22 @@ export default function ParentPortalPage({
           />
         )}
       </div>
+
+      <ChildDetailModal
+        studentId={detailStudentId}
+        apiUrl={apiUrl}
+        onClose={() => setDetailStudentId(null)}
+        onEdit={handleEditChild}
+        onSelectSchedule={(child) => {
+          setForm((current) => ({
+            ...current,
+            student_id: child.id,
+            full_name: child.full_name,
+            photo_url: child.photo_url || "",
+          }));
+          switchTab("schedule");
+        }}
+      />
 
       <DeleteStudentModal
         student={deleteTarget}

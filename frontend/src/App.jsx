@@ -16,7 +16,18 @@ import SchedulePage from "./features/booking/pages/SchedulePage";
 import ParentPortalPage from "./features/parent-portal/pages/ParentPortalPage";
 import AuthPage from "./features/auth/pages/AuthPage";
 
-const VALID_PAGES = new Set(["home", "auth", "portal", "register", "schedule", "dashboard"]);
+const VALID_PAGES = new Set([
+  "home",
+  "auth",
+  "portal",
+  "students",
+  "status",
+  "history",
+  "register",
+  "schedule",
+  "dashboard",
+]);
+const PORTAL_TAB_ROUTES = new Set(["students", "status", "history", "register", "schedule"]);
 const MAX_TIMEOUT_MS = 2147483647;
 
 const getPageFromHash = () => {
@@ -30,30 +41,28 @@ const resolveRoute = (requestedPage) => {
   const { hasToken, activeUser } = readValidSession();
 
   if (
-    (requestedPage === "portal" ||
-      requestedPage === "register" ||
-      requestedPage === "schedule") &&
+    (requestedPage === "portal" || PORTAL_TAB_ROUTES.has(requestedPage)) &&
     !hasToken
   ) {
-    return { page: "auth", portalTab: "status", hashRoute: "auth" };
+    return { page: "auth", portalTab: "students", hashRoute: "auth" };
   }
 
   if (
     requestedPage === "dashboard" &&
     (!hasToken || activeUser?.role !== "admin")
   ) {
-    return { page: "auth", portalTab: "status", hashRoute: "auth" };
+    return { page: "auth", portalTab: "students", hashRoute: "auth" };
   }
 
-  if (requestedPage === "portal") {
-    return { page: "portal", portalTab: "status", hashRoute: "portal" };
+  if (requestedPage === "portal" || requestedPage === "students") {
+    return { page: "portal", portalTab: "students", hashRoute: "portal" };
   }
 
-  if (requestedPage === "register" || requestedPage === "schedule") {
+  if (PORTAL_TAB_ROUTES.has(requestedPage)) {
     return { page: "portal", portalTab: requestedPage, hashRoute: requestedPage };
   }
 
-  return { page: requestedPage, portalTab: "status", hashRoute: requestedPage };
+  return { page: requestedPage, portalTab: "students", hashRoute: requestedPage };
 };
 
 export default function App() {
@@ -108,7 +117,7 @@ export default function App() {
       setLogoutConfirmOpen(false);
       clearAuthSession();
       setSessionNotice(noticeMessage);
-      setPortalTab("status");
+      setPortalTab("students");
       setPage("auth");
       syncHash("auth", true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -201,14 +210,14 @@ export default function App() {
 
   const handlePortalTabChange = (nextTab) => {
     setPortalTab(nextTab);
-    const routeName = nextTab === "status" ? "portal" : nextTab;
+    const routeName = nextTab === "students" ? "portal" : nextTab;
     syncHash(routeName);
   };
 
   const handleLogout = () => {
     setLogoutConfirmOpen(false);
     clearAuthSession();
-    setPortalTab("status");
+    setPortalTab("students");
     setPage("home");
     syncHash("home");
     window.scrollTo({ top: 0, behavior: "smooth" });

@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarDays, Pencil, Trash2, UserRound } from "lucide-react";
+import { CalendarDays, Eye, Pencil, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   formatBirthDate,
@@ -11,6 +11,8 @@ export default function ChildStatusCard({
   child,
   apiUrl,
   editingLoading = false,
+  bookedSchedules = [],
+  onViewDetail,
   onEdit,
   onDelete,
   onSelectSchedule,
@@ -20,6 +22,7 @@ export default function ChildStatusCard({
     STUDENT_STATUS_META.pending_verification;
   const StatusIcon = statusInfo.icon;
   const photoSrc = resolvePhotoSrc(child.photo_url, apiUrl);
+  const isApproved = child.status === "approved" || child.status === "active";
   const canModify =
     child.status === "pending_verification" || child.status === "rejected";
 
@@ -43,12 +46,15 @@ export default function ChildStatusCard({
             <span className="font-mono text-[11px] font-bold text-[#524480]">
               {child.id}
             </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusInfo.badgeClass}`}
+            <button
+              type="button"
+              onClick={() => onViewDetail?.(child)}
+              title="Lihat detail status pendaftaran"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition-opacity hover:opacity-85 ${statusInfo.badgeClass}`}
             >
               <StatusIcon size={11} />
               <span>{statusInfo.label}</span>
-            </span>
+            </button>
           </div>
 
           <h3 className="mt-1 font-display text-base font-bold text-[#2A2345] truncate">
@@ -62,10 +68,32 @@ export default function ChildStatusCard({
           <p className="mt-1.5 text-[11px] font-semibold text-[#3B6998]">
             Preferensi Jadwal: {child.preferred_schedule || "Belum dipilih"}
           </p>
+          {isApproved && bookedSchedules.length > 0 && (
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#E9F9EF] border border-[#BCEAD0] px-2 py-0.5 text-[11px] font-semibold text-[#1E974B]">
+              <span>
+                Terbooking: {bookedSchedules[0].day}, {bookedSchedules[0].short_label || `${bookedSchedules[0].date} ${bookedSchedules[0].month_label || ""}`} · {bookedSchedules[0].time}
+              </span>
+              {bookedSchedules.length > 1 && (
+                <span>(+{bookedSchedules.length - 1} jadwal lain)</span>
+              )}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F4F1FA] pt-3">
+        {onViewDetail && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onViewDetail(child)}
+            className="h-8 rounded-full border-[#DCE8F5] px-3.5 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
+          >
+            <Eye size={13} className="mr-1.5" />
+            <span>Detail</span>
+          </Button>
+        )}
         {canModify && onDelete && (
           <Button
             type="button"
@@ -91,16 +119,18 @@ export default function ChildStatusCard({
             <span>{editingLoading ? "Memuat..." : "Edit Formulir"}</span>
           </Button>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => onSelectSchedule(child)}
-          className="h-8 rounded-full border-[#DDD3F0] px-4 text-xs font-bold text-[#524480] hover:bg-[#F3EEFA]"
-        >
-          <CalendarDays size={13} className="mr-1.5" />
-          <span>Pilih / Lihat Jadwal</span>
-        </Button>
+        {isApproved && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onSelectSchedule(child)}
+            className="h-8 rounded-full border-[#DDD3F0] px-4 text-xs font-bold text-[#524480] hover:bg-[#F3EEFA]"
+          >
+            <CalendarDays size={13} className="mr-1.5" />
+            <span>Booking Jadwal</span>
+          </Button>
+        )}
       </div>
     </article>
   );

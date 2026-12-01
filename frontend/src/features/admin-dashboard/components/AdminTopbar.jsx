@@ -40,7 +40,7 @@ export default function AdminTopbar({
       >
         <input
           type="text"
-          placeholder="Cari nama siswa atau terapis..."
+          placeholder="Cari nama siswa, karyawan, atau terapis..."
           value={query}
           onChange={(e) => onSearchChange(e.target.value)}
           className="w-full bg-transparent text-xs text-[#2D2258] placeholder-[#948FB0] focus:outline-none"

@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StudentDetailSkeleton } from "@/components/ui/skeleton";
 import { getFriendlyApiError } from "../../../lib/apiError";
 
 const STATUS_BADGE = {
@@ -189,10 +190,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-14 text-xs font-semibold text-[#7B7696]">
-            <Loader2 size={16} className="animate-spin text-[#0077B6]" />
-            <span>Memuat detail data siswa...</span>
-          </div>
+          <StudentDetailSkeleton />
         ) : student ? (
           <div className="mt-5 space-y-5 text-xs text-[#4A4268]">
             <div className="flex flex-wrap items-start gap-4 rounded-2xl border border-[#EEF0F7] bg-[#F8F9FD] p-4">

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
-  CalendarDays,
   ChevronDown,
-  ClipboardList,
-  FileText,
+  History,
   LogOut,
   Menu,
   UserRound,
+  Users,
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -262,27 +261,19 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                     <>
                       <Button
                         type="button"
-                        onClick={() => navigate("portal")}
+                        onClick={() => navigate("students")}
                         className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                       >
-                        <ClipboardList size={15} />
-                        Status &amp; Anak Saya
+                        <Users size={15} />
+                        Data Siswa
                       </Button>
                       <Button
                         type="button"
-                        onClick={() => navigate("register")}
+                        onClick={() => navigate("history")}
                         className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
                       >
-                        <FileText size={15} />
-                        Data Formulir Siswa
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => navigate("schedule")}
-                        className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
-                      >
-                        <CalendarDays size={15} />
-                        Jadwal Terapi
+                        <History size={15} />
+                        Riwayat Jadwal
                       </Button>
                     </>
                   )}
@@ -363,27 +354,19 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                       <>
                         <Button
                           variant="ghost"
-                          onClick={() => navigate("portal")}
+                          onClick={() => navigate("students")}
                           className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#F3EEFA] transition-colors h-auto"
                         >
-                          <ClipboardList size={15} className="text-[#524480]" />
-                          <span>Status &amp; Anak Saya</span>
+                          <Users size={15} className="text-[#524480]" />
+                          <span>Data Siswa</span>
                         </Button>
                         <Button
                           variant="ghost"
-                          onClick={() => navigate("register")}
-                          className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#F3EEFA] transition-colors h-auto"
-                        >
-                          <FileText size={15} className="text-[#524480]" />
-                          <span>Data Formulir Siswa</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => navigate("schedule")}
+                          onClick={() => navigate("history")}
                           className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#DDEBFA] transition-colors h-auto"
                         >
-                          <CalendarDays size={15} className="text-[#3B6998]" />
-                          <span>Jadwal Terapi</span>
+                          <History size={15} className="text-[#3B6998]" />
+                          <span>Riwayat Jadwal</span>
                         </Button>
                       </>
                     )}

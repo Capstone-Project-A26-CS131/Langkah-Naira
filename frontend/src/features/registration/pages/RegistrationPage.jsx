@@ -79,6 +79,8 @@ export default function RegistrationPage({
     hasText(form.birth_history) &&
     (form.birth_history !== "Lainnya" || hasText(form.birth_history_other)) &&
     (hasText(form.health_notes_other) || (form.health_notes || []).length > 0) &&
+    (!(form.health_notes || []).includes("Lainnya") ||
+      hasText(form.health_notes_other)) &&
     (!form.is_allergic || hasText(form.allergy_detail)) &&
     (!form.ever_hospitalized || hasText(form.hospitalized_detail)) &&
     (!(form.health_aids || []).includes("Lainnya") ||
@@ -420,7 +422,7 @@ export default function RegistrationPage({
       }));
       setPhotoFile(null);
       setConfirmOpen(false);
-      if (isEditing && onSaved) {
+      if (onSaved) {
         onSaved({ ...savedStudent, photo_url: uploadedPhotoUrl });
       } else {
         onNavigate("schedule");
@@ -447,20 +449,37 @@ export default function RegistrationPage({
     <Wrapper className={wrapperClass}>
       <section className={innerClass}>
         <div className={containerClass}>
+          {embedded && embeddedBackLabel && onCancelEdit && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="back-link h-auto p-0 mb-3 text-[#524480] hover:text-[#3B325E] hover:bg-transparent font-medium inline-flex items-center gap-1.5"
+              onClick={onCancelEdit}
+            >
+              <ArrowLeft size={13} /> {embeddedBackLabel}
+            </Button>
+          )}
           <div className="rounded-2xl border border-[#DCE8F5] bg-white p-5 sm:p-6 shadow-[0_12px_32px_rgba(45,34,88,0.06)] mb-5">
             <div className="form-heading flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
                   {isEditing ? `Edit Formulir · ${editingStudentId}` : "Formulir Pendaftaran"}
                 </span>
                 <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-[#2A2345]">
                   {isEditing ? "Perbarui Data Siswa" : "Pendaftaran Anak Baru"}
                 </h1>
-                <p className="mt-1 text-xs sm:text-sm text-[#665D82]">
+                <p className="mt-1 !max-w-none text-xs sm:text-sm text-[#665D82]">
                   {isEditing
                     ? "Perbarui data yang diperlukan lalu simpan untuk diverifikasi ulang oleh admin."
-                    : "Lengkapi data diri, riwayat kesehatan, dan kontak orang tua."}{" "}
-                  <b className="text-[#2A2345]">* Wajib diisi.</b>
+                    : "Lengkapi data diri, riwayat kesehatan, dan kontak orang tua."}
+                </p>
+                <p className="mt-1.5 !max-w-none text-xs text-[#665D82]">
+                  Kolom bertanda{" "}
+                  <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
+                    * Wajib diisi
+                  </span>{" "}
+                  harus dilengkapi sebelum menyimpan. Kolom lain bersifat opsional kecuali opsi{" "}
+                  <b className="text-[#2A2345]">Lainnya / Ya</b> dicentang.
                 </p>
               </div>
               {isEditing && onCancelEdit && (
@@ -595,8 +614,9 @@ export default function RegistrationPage({
                     </div>
                   </Field>
                   {form.religion === "Lainnya" && (
-                    <Field label="Agama (lainnya)">
+                    <Field label="Agama (lainnya)" required>
                       <input
+                        required
                         value={form.religion_other}
                         onChange={update("religion_other")}
                         placeholder="Tulis agama"
@@ -681,8 +701,9 @@ export default function RegistrationPage({
                     </div>
                   </Field>
                   {form.living_with === "Lainnya" && (
-                    <Field label="Tinggal bersama (lainnya)">
+                    <Field label="Tinggal bersama (lainnya)" required>
                       <input
+                        required
                         value={form.living_with_other}
                         onChange={update("living_with_other")}
                         placeholder="Tulis keterangan"
@@ -721,8 +742,8 @@ export default function RegistrationPage({
                     </div>
                   </Field>
                   {form.hobbies.includes("Lainnya") && (
-                    <Field label="Hobi (lainnya)">
-                      <input value={form.hobbies_other} onChange={update("hobbies_other")} placeholder="Tulis hobi lain" />
+                    <Field label="Hobi (lainnya)" required>
+                      <input required value={form.hobbies_other} onChange={update("hobbies_other")} placeholder="Tulis hobi lain" />
                     </Field>
                   )}
                 </div>
@@ -756,13 +777,10 @@ export default function RegistrationPage({
                     </div>
                   </Field>
                   {form.birth_history === "Lainnya" && (
-                    <Field label="Riwayat kelahiran (lainnya)">
-                      <input value={form.birth_history_other} onChange={update("birth_history_other")} placeholder="Tulis keterangan" />
+                    <Field label="Riwayat kelahiran (lainnya)" required>
+                      <input required value={form.birth_history_other} onChange={update("birth_history_other")} placeholder="Tulis keterangan" />
                     </Field>
                   )}
-                  <Field label="Catatan kesehatan">
-                    <input value={form.health_notes_other} onChange={update("health_notes_other")} placeholder="Tuliskan kondisi atau catatan kesehatan" />
-                  </Field>
                   <Field label="Alergi" as="div">
                     <label className="choice-check">
                       <input type="checkbox" checked={form.is_allergic} onChange={updateBoolean("is_allergic")} />
@@ -770,8 +788,8 @@ export default function RegistrationPage({
                     </label>
                   </Field>
                   {form.is_allergic && (
-                    <Field label="Detail alergi">
-                      <input value={form.allergy_detail} onChange={update("allergy_detail")} placeholder="Misalnya dingin, debu, atau makanan" />
+                    <Field label="Detail alergi" required>
+                      <input required value={form.allergy_detail} onChange={update("allergy_detail")} placeholder="Misalnya dingin, debu, atau makanan" />
                     </Field>
                   )}
                   <Field label="Rawat inap" as="div">
@@ -781,8 +799,8 @@ export default function RegistrationPage({
                     </label>
                   </Field>
                   {form.ever_hospitalized && (
-                    <Field label="Detail rawat inap">
-                      <input value={form.hospitalized_detail} onChange={update("hospitalized_detail")} placeholder="Tanggal atau alasan rawat inap" />
+                    <Field label="Detail rawat inap" required>
+                      <input required value={form.hospitalized_detail} onChange={update("hospitalized_detail")} placeholder="Tanggal atau alasan rawat inap" />
                     </Field>
                   )}
                   <Field label="Alat bantu kesehatan" as="div">
@@ -795,9 +813,9 @@ export default function RegistrationPage({
                       ))}
                     </div>
                   </Field>
-                  {form.health_aids.includes("Lainnya") && (
-                    <Field label="Alat bantu (lainnya)">
-                      <input value={form.health_aids_other} onChange={update("health_aids_other")} placeholder="Tulis alat bantu lain" />
+                  {(form.health_aids || []).includes("Lainnya") && (
+                    <Field label="Alat bantu (lainnya)" required>
+                      <input required value={form.health_aids_other} onChange={update("health_aids_other")} placeholder="Tulis alat bantu lain" />
                     </Field>
                   )}
                   <Field label="Catatan diagnosis kesehatan" as="div">
@@ -809,6 +827,25 @@ export default function RegistrationPage({
                         </label>
                       ))}
                     </div>
+                  </Field>
+                  <Field
+                    label={
+                      (form.health_notes || []).includes("Lainnya")
+                        ? "Catatan diagnosis kesehatan (lainnya)"
+                        : "Catatan kesehatan tambahan"
+                    }
+                    required={(form.health_notes || []).includes("Lainnya")}
+                  >
+                    <input
+                      required={(form.health_notes || []).includes("Lainnya")}
+                      value={form.health_notes_other}
+                      onChange={update("health_notes_other")}
+                      placeholder={
+                        (form.health_notes || []).includes("Lainnya")
+                          ? "Tuliskan catatan diagnosis lainnya"
+                          : "Tuliskan kondisi atau catatan kesehatan (opsional)"
+                      }
+                    />
                   </Field>
                 </div>
               </section>
@@ -878,9 +915,9 @@ export default function RegistrationPage({
                       ))}
                     </div>
                   </Field>
-                  {form.personality_traits.includes("Lainnya") && (
-                    <Field label="Sifat (lainnya)">
-                      <input value={form.personality_other} onChange={update("personality_other")} placeholder="Tulis sifat lain" />
+                  {(form.personality_traits || []).includes("Lainnya") && (
+                    <Field label="Sifat (lainnya)" required>
+                      <input required value={form.personality_other} onChange={update("personality_other")} placeholder="Tulis sifat lain" />
                     </Field>
                   )}
                   <Field label="Ekspresi emosi" as="div">
@@ -893,9 +930,9 @@ export default function RegistrationPage({
                       ))}
                     </div>
                   </Field>
-                  {form.emotional_expressions.includes("Lainnya") && (
-                    <Field label="Ekspresi emosi (lainnya)">
-                      <input value={form.emotional_other} onChange={update("emotional_other")} placeholder="Tulis ekspresi lain" />
+                  {(form.emotional_expressions || []).includes("Lainnya") && (
+                    <Field label="Ekspresi emosi (lainnya)" required>
+                      <input required value={form.emotional_other} onChange={update("emotional_other")} placeholder="Tulis ekspresi lain" />
                     </Field>
                   )}
                   <Field label="Frekuensi sosialisasi">
@@ -959,9 +996,9 @@ export default function RegistrationPage({
                       ))}
                     </div>
                   </Field>
-                  {form.family_activities.includes("Lainnya") && (
-                    <Field label="Kegiatan keluarga (lainnya)">
-                      <input value={form.family_activities_other} onChange={update("family_activities_other")} placeholder="Tulis kegiatan lain" />
+                  {(form.family_activities || []).includes("Lainnya") && (
+                    <Field label="Kegiatan keluarga (lainnya)" required>
+                      <input required value={form.family_activities_other} onChange={update("family_activities_other")} placeholder="Tulis kegiatan lain" />
                     </Field>
                   )}
                 </div>
@@ -985,7 +1022,9 @@ export default function RegistrationPage({
                     ? "Menyimpan..."
                     : isEditing
                       ? "Simpan Perubahan"
-                      : "Lanjut pilih jadwal"}
+                      : onSaved
+                        ? "Kirim Pendaftaran"
+                        : "Lanjut pilih jadwal"}
                   {!submitting && <ArrowRight size={17} />}
                 </Button>
               </div>
