@@ -14,6 +14,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getFriendlyApiError } from "../../lib/apiError";
+import {
+  getOverrideForUser,
+  recordParentProfileUpdate,
+} from "../../lib/parentProfileSync";
 
 const ROLE_LABELS = {
   parent: "Orang Tua / Wali",
@@ -61,9 +65,10 @@ export default function ProfileModal({
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-    setName(user?.name || "");
+    const initialOverride = getOverrideForUser(user);
+    setName(initialOverride?.name || user?.name || "");
     setEmail(user?.email || "");
-    setPhone(user?.phone || "");
+    setPhone(initialOverride?.phone ?? user?.phone ?? "");
     setRole(user?.role || "parent");
 
     const token =
@@ -80,13 +85,21 @@ export default function ProfileModal({
         if (cancelled) return;
         const fresh = res.data?.data?.user;
         if (!fresh) return;
-        setName(fresh.name || "");
-        setEmail(fresh.email || "");
-        setPhone(fresh.phone || "");
-        setRole(fresh.role || "parent");
-        const nextUser = { ...(user || {}), ...fresh };
-        localStorage.setItem("user", JSON.stringify(nextUser));
-        onUserUpdated?.(nextUser);
+        const localOverride = getOverrideForUser(fresh);
+        const mergedUser = localOverride
+          ? {
+              ...(user || {}),
+              ...fresh,
+              name: localOverride.name || fresh.name,
+              phone: localOverride.phone || fresh.phone,
+            }
+          : { ...(user || {}), ...fresh };
+        setName(mergedUser.name || "");
+        setEmail(mergedUser.email || "");
+        setPhone(mergedUser.phone || "");
+        setRole(mergedUser.role || "parent");
+        localStorage.setItem("user", JSON.stringify(mergedUser));
+        onUserUpdated?.(mergedUser);
       })
       .catch(() => {
         // Fall back silently to local user object if /me fails
@@ -165,12 +178,18 @@ export default function ProfileModal({
         phone: trimmedPhone || null,
       };
       localStorage.setItem("user", JSON.stringify(updatedUser));
+      recordParentProfileUpdate({
+        user: updatedUser,
+        name: updatedUser.name || trimmedName,
+        phone: updatedUser.phone || trimmedPhone,
+        persistedOnServer: true,
+      });
       onUserUpdated?.(updatedUser);
       setChangePassword(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setNotice("Profil akun berhasil diperbarui.");
+      setNotice("Profil akun berhasil diperbarui dan tersinkron ke Admin Dashboard.");
     } catch (err) {
       if (err.response?.status === 404) {
         if (changePassword) {
@@ -184,9 +203,15 @@ export default function ProfileModal({
             phone: trimmedPhone || null,
           };
           localStorage.setItem("user", JSON.stringify(localUpdated));
+          recordParentProfileUpdate({
+            user: localUpdated,
+            name: trimmedName,
+            phone: trimmedPhone,
+            persistedOnServer: false,
+          });
           onUserUpdated?.(localUpdated);
           setNotice(
-            "Endpoint PUT /api/auth/me belum tersedia di server. Perubahan disimpan sementara di sesi browser ini.",
+            "Endpoint PUT /api/auth/me belum tersedia di server. Perubahan nama & kontak wali tetap tersinkron sementara ke Dashboard Admin di browser ini.",
           );
         }
       } else {

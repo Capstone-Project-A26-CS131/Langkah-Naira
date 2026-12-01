@@ -12,6 +12,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { StudentDetailSkeleton } from "@/components/ui/skeleton";
 import { getFriendlyApiError } from "../../../lib/apiError";
+import {
+  applyParentProfileOverride,
+  useParentProfileSync,
+} from "../../../lib/parentProfileSync";
 
 const STATUS_BADGE = {
   pending_verification: {
@@ -56,6 +60,11 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectionNote, setRejectionNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const { overrides: parentProfileOverrides } = useParentProfileSync();
+  const displayStudent = applyParentProfileOverride(
+    student,
+    parentProfileOverrides,
+  );
 
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
@@ -238,13 +247,13 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
                   Orang Tua &amp; Kontak
                 </h3>
                 <p>
-                  Wali: <b>{student.parent_name || "-"}</b>
+                  Wali: <b>{displayStudent?.parent_name || "-"}</b>
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Phone size={12} className="text-[#0077B6]" />
-                  <span>{student.parent_phone || "-"}</span>
+                  <span>{displayStudent?.parent_phone || "-"}</span>
                 </p>
-                <p>Email: {student.parent_email || "-"}</p>
+                <p>Email: {displayStudent?.parent_email || "-"}</p>
                 <p>
                   Darurat 1: <b>{student.emergency_contact_1_phone || "-"}</b>{" "}
                   {student.emergency_contact_1_relation

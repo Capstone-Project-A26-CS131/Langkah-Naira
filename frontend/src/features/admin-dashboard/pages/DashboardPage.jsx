@@ -18,6 +18,10 @@ import SchedulePage from "../../booking/pages/SchedulePage";
 import BookingHistoryList from "../../booking/components/BookingHistoryList";
 import { useBookings } from "../../booking/lib/bookingStorage";
 import { useEmployees } from "../lib/employeeStorage";
+import {
+  applyParentProfileOverride,
+  useParentProfileSync,
+} from "../../../lib/parentProfileSync";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import StatCardsGrid from "../components/StatCardsGrid";
@@ -75,6 +79,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     deleteEmployee,
     resetEmployees,
   } = useEmployees();
+  const { overrides: parentProfileOverrides, activities: parentActivities } =
+    useParentProfileSync();
 
   const adminIdentity = useMemo(() => {
     try {
@@ -192,22 +198,25 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
   const displayedStudents = useMemo(() => {
     if (usingFallback) return fallbackMapped;
-    return apiStudents.map((s) => ({
-      ...s,
-      registeredLabel: s.parent_name
-        ? `Wali: ${s.parent_name}`
-        : `Terdaftar ${new Date(s.created_at).toLocaleDateString("id-ID")}`,
-      diagnosis: s.nickname
-        ? `Panggilan: ${s.nickname}`
-        : s.gender === "P"
-          ? "Perempuan"
-          : "Laki-laki",
-      therapist: s.parent_phone || "-",
-      date: s.preferred_schedule ? `Sesi ${s.preferred_schedule}` : "Belum dipilih",
-      time: s.parent_email || "",
-      isSample: false,
-    }));
-  }, [usingFallback, fallbackMapped, apiStudents]);
+    return apiStudents.map((rawStudent) => {
+      const s = applyParentProfileOverride(rawStudent, parentProfileOverrides);
+      return {
+        ...s,
+        registeredLabel: s.parent_name
+          ? `Wali: ${s.parent_name}`
+          : `Terdaftar ${new Date(s.created_at).toLocaleDateString("id-ID")}`,
+        diagnosis: s.nickname
+          ? `Panggilan: ${s.nickname}`
+          : s.gender === "P"
+            ? "Perempuan"
+            : "Laki-laki",
+        therapist: s.parent_phone || "-",
+        date: s.preferred_schedule ? `Sesi ${s.preferred_schedule}` : "Belum dipilih",
+        time: s.parent_email || "",
+        isSample: false,
+      };
+    });
+  }, [usingFallback, fallbackMapped, apiStudents, parentProfileOverrides]);
 
   const resolvedStats = useMemo(() => {
     return dashboardStats.map((stat) => {
@@ -252,8 +261,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         date: `${b.day}, ${b.short_label || b.date} · ${b.time}`,
         desc: `Sesi ${b.service || "Terapi"} bersama ${b.therapist} (${b.room || "Ruang Terapi"}) telah dicatat (${b.id}).`,
       }));
-    return [...bookingActivities, ...recentActivities].slice(0, 5);
-  }, [activeBookings]);
+    return [...parentActivities, ...bookingActivities, ...recentActivities].slice(0, 5);
+  }, [activeBookings, parentActivities]);
 
   const filteredAdminBookings = useMemo(() => {
     const q = query.trim().toLowerCase();
