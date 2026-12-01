@@ -14,6 +14,9 @@ const { errorResponse, successResponse } = require('./utils/response');
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+// Required behind Vercel/Render reverse proxies so rate limiters read client IP accurately
+app.set('trust proxy', 1);
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }, // allow frontend origin to load uploaded images
 }));

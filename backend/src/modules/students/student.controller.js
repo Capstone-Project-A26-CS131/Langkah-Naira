@@ -1,10 +1,53 @@
-
 const fs = require('fs');
 const path = require('path');
 const pool = require('../../config/db');
 const { isS3Configured, uploadToS3 } = require('../../config/storage');
 const { generateStudentId } = require('../../utils/generateId');
-const { successResponse, errorResponse, paginatedResponse } = require('../../utils/response');
+const { successResponse, errorResponse, paginatedResponse, validationErrorResponse } = require('../../utils/response');
+
+const validateMergedConditionals = (merged) => {
+  const details = [];
+  const hasText = (val) => typeof val === 'string' && val.trim().length > 0;
+
+  if (merged.is_allergic && !hasText(merged.allergy_detail)) {
+    details.push({ field: 'allergy_detail', message: 'Detail alergi wajib diisi jika anak memiliki alergi.' });
+  }
+  if (merged.ever_hospitalized && !hasText(merged.hospitalized_detail)) {
+    details.push({ field: 'hospitalized_detail', message: 'Detail riwayat rawat inap wajib diisi jika pernah dirawat.' });
+  }
+  if (merged.is_special_needs && !hasText(merged.special_needs_diagnosis)) {
+    details.push({ field: 'special_needs_diagnosis', message: 'Diagnosa kebutuhan khusus wajib diisi jika anak berkebutuhan khusus.' });
+  }
+  if (merged.religion === 'Lainnya' && !hasText(merged.religion_other)) {
+    details.push({ field: 'religion_other', message: 'Keterangan agama lainnya wajib diisi.' });
+  }
+  if (merged.living_with === 'Lainnya' && !hasText(merged.living_with_other)) {
+    details.push({ field: 'living_with_other', message: 'Keterangan tinggal bersama lainnya wajib diisi.' });
+  }
+  if (merged.birth_history === 'Lainnya' && !hasText(merged.birth_history_other)) {
+    details.push({ field: 'birth_history_other', message: 'Keterangan riwayat kelahiran lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.hobbies) && merged.hobbies.includes('Lainnya') && !hasText(merged.hobbies_other)) {
+    details.push({ field: 'hobbies_other', message: 'Keterangan hobi lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.health_aids) && merged.health_aids.includes('Lainnya') && !hasText(merged.health_aids_other)) {
+    details.push({ field: 'health_aids_other', message: 'Keterangan alat bantu lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.health_notes) && merged.health_notes.includes('Lainnya') && !hasText(merged.health_notes_other)) {
+    details.push({ field: 'health_notes_other', message: 'Keterangan catatan kesehatan lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.personality_traits) && merged.personality_traits.includes('Lainnya') && !hasText(merged.personality_other)) {
+    details.push({ field: 'personality_other', message: 'Keterangan sikap lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.emotional_expressions) && merged.emotional_expressions.includes('Lainnya') && !hasText(merged.emotional_other)) {
+    details.push({ field: 'emotional_other', message: 'Keterangan ekspresi emosi lainnya wajib diisi.' });
+  }
+  if (Array.isArray(merged.family_activities) && merged.family_activities.includes('Lainnya') && !hasText(merged.family_activities_other)) {
+    details.push({ field: 'family_activities_other', message: 'Keterangan kegiatan bersama orang tua lainnya wajib diisi.' });
+  }
+
+  return details;
+};
 
 const registerStudent = async (req, res, next) => {
   try {
@@ -86,7 +129,7 @@ const getMyStudents = async (req, res, next) => {
     const query = `
       SELECT id, photo_url, full_name, nickname, gender, birth_date, status, preferred_schedule, created_at 
       FROM students 
-      WHERE parent_id = $1 
+      WHERE parent_id = $1 AND deleted_at IS NULL
       ORDER BY created_at DESC;
     `;
     const result = await pool.query(query, [parentId]);
@@ -107,9 +150,9 @@ const getAllStudents = async (req, res, next) => {
              s.created_at, u.name AS parent_name, u.phone AS parent_phone, u.email AS parent_email
       FROM students s
       LEFT JOIN users u ON s.parent_id = u.id
-      WHERE 1=1
+      WHERE s.deleted_at IS NULL
     `;
-    let countQuery = 'SELECT COUNT(*) FROM students s WHERE 1=1';
+    let countQuery = 'SELECT COUNT(*) FROM students s WHERE s.deleted_at IS NULL';
 
     const params = [];
     let paramIndex = 1;
@@ -158,7 +201,7 @@ const getStudentById = async (req, res, next) => {
       FROM students s
       LEFT JOIN users u ON s.parent_id = u.id
       LEFT JOIN users v ON s.verified_by = v.id
-      WHERE s.id = $1;
+      WHERE s.id = $1 AND s.deleted_at IS NULL;
     `;
     const result = await pool.query(query, [id]);
 
@@ -183,7 +226,7 @@ const updateStudent = async (req, res, next) => {
     const { id } = req.params;
     const data = req.body;
 
-    const checkQuery = 'SELECT parent_id, status FROM students WHERE id = $1';
+    const checkQuery = 'SELECT * FROM students WHERE id = $1 AND deleted_at IS NULL';
     const checkResult = await pool.query(checkQuery, [id]);
 
     if (checkResult.rows.length === 0) {
@@ -194,6 +237,15 @@ const updateStudent = async (req, res, next) => {
 
     if (req.user.role === 'parent' && existing.parent_id !== req.user.id) {
       return errorResponse(res, 'Akses terlarang. Anda tidak memiliki hak mengedit data formulir ini.', 'FORBIDDEN', 403);
+    }
+
+    if (req.user.role === 'parent' && ['approved', 'active'].includes(existing.status)) {
+      return errorResponse(res, 'Formulir yang sudah disetujui tidak dapat diubah oleh orang tua.', 'STUDENT_LOCKED', 403);
+    }
+
+    const conditionalDetails = validateMergedConditionals({ ...existing, ...data });
+    if (conditionalDetails.length > 0) {
+      return validationErrorResponse(res, conditionalDetails);
     }
 
     const allowedFields = [
@@ -230,13 +282,18 @@ const updateStudent = async (req, res, next) => {
       return errorResponse(res, 'Tidak ada field yang dikirim untuk diperbarui.', 'NO_DATA_TO_UPDATE', 400);
     }
 
-    updates.push(`updated_at = NOW()`);
+    // Resubmitting a rejected form returns it to the verification queue
+    if (req.user.role === 'parent' && existing.status === 'rejected') {
+      updates.push(`status = 'pending_verification'`, 'rejection_note = NULL', 'verified_by = NULL', 'verified_at = NULL');
+    }
+
+    updates.push('updated_at = NOW()');
     values.push(id);
 
     const updateQuery = `
       UPDATE students 
       SET ${updates.join(', ')} 
-      WHERE id = $${paramIndex} 
+      WHERE id = $${paramIndex} AND deleted_at IS NULL
       RETURNING *;
     `;
 
@@ -255,7 +312,7 @@ const uploadStudentPhoto = async (req, res, next) => {
       return errorResponse(res, 'File foto tidak ditemukan dalam request.', 'FILE_REQUIRED', 400);
     }
 
-    const checkQuery = 'SELECT parent_id FROM students WHERE id = $1';
+    const checkQuery = 'SELECT parent_id, status FROM students WHERE id = $1 AND deleted_at IS NULL';
     const checkResult = await pool.query(checkQuery, [id]);
 
     if (checkResult.rows.length === 0) {
@@ -266,6 +323,10 @@ const uploadStudentPhoto = async (req, res, next) => {
 
     if (req.user.role === 'parent' && existing.parent_id !== req.user.id) {
       return errorResponse(res, 'Akses terlarang. Anda tidak memiliki hak mengunggah foto siswa ini.', 'FORBIDDEN', 403);
+    }
+
+    if (req.user.role === 'parent' && ['approved', 'active'].includes(existing.status)) {
+      return errorResponse(res, 'Foto siswa yang sudah disetujui tidak dapat diubah oleh orang tua.', 'STUDENT_LOCKED', 403);
     }
 
     const ext = path.extname(req.file.originalname).toLowerCase() || '.jpg';
@@ -287,7 +348,7 @@ const uploadStudentPhoto = async (req, res, next) => {
     const updateQuery = `
       UPDATE students 
       SET photo_url = $1, updated_at = NOW() 
-      WHERE id = $2 
+      WHERE id = $2 AND deleted_at IS NULL
       RETURNING id, full_name, photo_url;
     `;
     const result = await pool.query(updateQuery, [finalPhotoUrl, id]);
@@ -308,7 +369,7 @@ const verifyStudent = async (req, res, next) => {
     const { status, rejection_note } = req.body;
     const adminId = req.user.id;
 
-    const checkQuery = 'SELECT id, status FROM students WHERE id = $1';
+    const checkQuery = 'SELECT id, status FROM students WHERE id = $1 AND deleted_at IS NULL';
     const checkResult = await pool.query(checkQuery, [id]);
 
     if (checkResult.rows.length === 0) {
@@ -322,7 +383,7 @@ const verifyStudent = async (req, res, next) => {
           verified_by = $3,
           verified_at = NOW(),
           updated_at = NOW()
-      WHERE id = $4
+      WHERE id = $4 AND deleted_at IS NULL
       RETURNING id, full_name, status, rejection_note, verified_by, verified_at;
     `;
 
@@ -335,11 +396,46 @@ const verifyStudent = async (req, res, next) => {
 
     const result = await pool.query(query, values);
 
-    const message = status === 'approved' 
+    const message = status === 'approved'
       ? 'Formulir pendaftaran siswa berhasil diverifikasi dan disetujui (Approved).'
       : 'Formulir pendaftaran siswa telah ditolak (Rejected) dengan catatan evaluasi.';
 
     return successResponse(res, message, result.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteStudent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const checkQuery = 'SELECT id, parent_id, status FROM students WHERE id = $1 AND deleted_at IS NULL';
+    const checkResult = await pool.query(checkQuery, [id]);
+
+    if (checkResult.rows.length === 0) {
+      return errorResponse(res, 'Data formulir siswa tidak ditemukan.', 'STUDENT_NOT_FOUND', 404);
+    }
+
+    const existing = checkResult.rows[0];
+
+    if (req.user.role === 'parent' && existing.parent_id !== req.user.id) {
+      return errorResponse(res, 'Akses terlarang. Anda tidak memiliki hak menghapus formulir ini.', 'FORBIDDEN', 403);
+    }
+
+    if (req.user.role === 'parent' && ['approved', 'active'].includes(existing.status)) {
+      return errorResponse(res, 'Formulir yang sudah disetujui tidak dapat dihapus oleh orang tua.', 'STUDENT_LOCKED', 403);
+    }
+
+    const deleteQuery = `
+      UPDATE students
+      SET deleted_at = NOW(), updated_at = NOW()
+      WHERE id = $1 AND deleted_at IS NULL
+      RETURNING id, full_name, deleted_at;
+    `;
+    const result = await pool.query(deleteQuery, [id]);
+
+    return successResponse(res, 'Pengajuan formulir siswa berhasil dihapus.', result.rows[0]);
   } catch (err) {
     next(err);
   }
@@ -353,4 +449,5 @@ module.exports = {
   updateStudent,
   uploadStudentPhoto,
   verifyStudent,
+  deleteStudent,
 };

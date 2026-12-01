@@ -1,6 +1,20 @@
 const Joi = require('joi');
 
-const registerSchema = Joi.object({
+// Synchronized with AuthPage.jsx password rules (min 6, max 50, upper + lower + number)
+const passwordSchema = Joi.string()
+  .min(6)
+  .max(50)
+  .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)
+  .required()
+  .messages({
+    'string.min': 'Password minimal 6 karakter.',
+    'string.max': 'Password maksimal 50 karakter.',
+    'string.pattern.base': 'Password harus mengandung huruf besar, huruf kecil, dan angka.',
+    'string.empty': 'Password tidak boleh kosong.',
+    'any.required': 'Password wajib diisi.',
+  });
+
+const baseAccountFields = {
   name: Joi.string().trim().min(3).max(150).required().messages({
     'string.base': 'Nama harus berupa teks.',
     'string.empty': 'Nama tidak boleh kosong.',
@@ -13,11 +27,7 @@ const registerSchema = Joi.object({
     'string.empty': 'Email tidak boleh kosong.',
     'any.required': 'Email wajib diisi.',
   }),
-  password: Joi.string().min(6).max(50).required().messages({
-    'string.min': 'Password minimal 6 karakter.',
-    'string.empty': 'Password tidak boleh kosong.',
-    'any.required': 'Password wajib diisi.',
-  }),
+  password: passwordSchema,
   phone: Joi.string()
     .trim()
     .pattern(/^[0-9+() -]{9,20}$/)
@@ -25,8 +35,19 @@ const registerSchema = Joi.object({
     .messages({
       'string.pattern.base': 'Format nomor telepon tidak valid.',
     }),
-  role: Joi.string().valid('parent', 'therapist').default('parent').messages({
-    'any.only': 'Role pendaftaran hanya diizinkan untuk parent atau therapist.',
+};
+
+const registerSchema = Joi.object({
+  ...baseAccountFields,
+  role: Joi.string().valid('parent').default('parent').messages({
+    'any.only': 'Registrasi publik hanya diizinkan untuk role parent.',
+  }),
+});
+
+const createUserByAdminSchema = Joi.object({
+  ...baseAccountFields,
+  role: Joi.string().valid('therapist', 'admin').default('therapist').messages({
+    'any.only': 'Role akun yang dibuat admin harus therapist atau admin.',
   }),
 });
 
@@ -44,5 +65,6 @@ const loginSchema = Joi.object({
 
 module.exports = {
   registerSchema,
+  createUserByAdminSchema,
   loginSchema,
 };

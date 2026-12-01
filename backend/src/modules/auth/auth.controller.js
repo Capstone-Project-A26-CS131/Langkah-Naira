@@ -20,7 +20,8 @@ const signToken = (user) => {
 
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, phone, role = 'parent' } = req.body;
+    const { name, email, password, phone } = req.body;
+    const role = 'parent';
 
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
     if (existing.rows.length > 0) {
@@ -47,6 +48,36 @@ const register = async (req, res, next) => {
         user: newUser,
         token,
       },
+      201
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+const createUserByAdmin = async (req, res, next) => {
+  try {
+    const { name, email, password, phone, role = 'therapist' } = req.body;
+
+    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (existing.rows.length > 0) {
+      return errorResponse(res, 'Email sudah terdaftar di sistem.', 'EMAIL_ALREADY_EXISTS', 409);
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const insertQuery = `
+      INSERT INTO users (name, email, password, role, phone)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id, name, email, role, phone, is_active, created_at
+    `;
+    const result = await pool.query(insertQuery, [name, email, hashedPassword, role, phone || null]);
+
+    return successResponse(
+      res,
+      `Akun ${role} berhasil dibuat.`,
+      { user: result.rows[0] },
       201
     );
   } catch (err) {
@@ -100,6 +131,7 @@ const getMe = async (req, res, next) => {
 
 module.exports = {
   register,
+  createUserByAdmin,
   login,
   getMe,
 };

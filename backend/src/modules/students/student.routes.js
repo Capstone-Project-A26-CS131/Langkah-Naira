@@ -6,6 +6,8 @@ const {
   registerStudentSchema,
   updateStudentSchema,
   verifyStudentSchema,
+  studentIdParamSchema,
+  getAllStudentsQuerySchema,
 } = require('./student.schema');
 
 const validate = require('../../middleware/validate');
@@ -30,6 +32,7 @@ router.get(
 router.post(
   '/:id/photo',
   authorize('parent', 'admin'),
+  validate(studentIdParamSchema, 'params'),
   uploadPhoto.single('photo'),
   studentController.uploadStudentPhoto
 );
@@ -37,12 +40,14 @@ router.post(
 router.get(
   '/',
   authorize('admin', 'therapist'),
+  validate(getAllStudentsQuerySchema, 'query'),
   studentController.getAllStudents
 );
 
 router.patch(
   '/:id/verify',
   authorize('admin'),
+  validate(studentIdParamSchema, 'params'),
   validate(verifyStudentSchema),
   studentController.verifyStudent
 );
@@ -50,14 +55,23 @@ router.patch(
 router.get(
   '/:id',
   authorize('admin', 'therapist', 'parent'),
+  validate(studentIdParamSchema, 'params'),
   studentController.getStudentById
 );
 
 router.put(
   '/:id',
   authorize('admin', 'parent'),
+  validate(studentIdParamSchema, 'params'),
   validate(updateStudentSchema),
   studentController.updateStudent
+);
+
+router.delete(
+  '/:id',
+  authorize('admin', 'parent'),
+  validate(studentIdParamSchema, 'params'),
+  studentController.deleteStudent
 );
 
 module.exports = router;

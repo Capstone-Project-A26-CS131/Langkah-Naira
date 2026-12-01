@@ -1,11 +1,8 @@
-/**
- * tests/auth.test.js
- * Unit & Integration Test: Modul Autentikasi JWT (Register, Login, Me, Validasi & RBAC)
- */
-
+const express = require('express');
 const request = require('supertest');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const { createAuthLimiter } = require('../src/middleware/rateLimiter');
 
 describe('Authentication API (/api/auth)', () => {
   const uniqueSuffix = Date.now();
@@ -16,12 +13,20 @@ describe('Authentication API (/api/auth)', () => {
     phone: '081234567890',
     role: 'parent',
   };
+  const therapistEmail = `terapis.test.${uniqueSuffix}@example.com`;
 
   let tokenParent = '';
+  let tokenAdmin = '';
+
+  beforeAll(async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@lknaira.id', password: 'Admin@1234' });
+    tokenAdmin = adminLogin.body.data.token;
+  });
 
   afterAll(async () => {
-    // Bersihkan user testing yang baru dibuat
-    await pool.query('DELETE FROM users WHERE email = $1', [testUser.email]);
+    await pool.query('DELETE FROM users WHERE email IN ($1, $2)', [testUser.email, therapistEmail]);
     await pool.end();
   });
 
@@ -36,9 +41,22 @@ describe('Authentication API (/api/auth)', () => {
       expect(res.body.data.user.email).toBe(testUser.email);
       expect(res.body.data.user.role).toBe('parent');
       expect(res.body.data).toHaveProperty('token');
-      expect(res.body.data.user).not.toHaveProperty('password'); // Password tidak boleh bocor
+      expect(res.body.data.user).not.toHaveProperty('password');
 
       tokenParent = res.body.data.token;
+    });
+
+    test('[-] Gagal mendaftar dengan role therapist atau admin dari publik (400 Validasi Joi)', async () => {
+      const resTherapist = await request(app)
+        .post('/api/auth/register')
+        .send({
+          ...testUser,
+          email: `terapis.public.${Date.now()}@example.com`,
+          role: 'therapist',
+        });
+
+      expect(resTherapist.statusCode).toBe(400);
+      expect(resTherapist.body.error).toBe('VALIDATION_ERROR');
     });
 
     test('[-] Gagal mendaftar dengan email yang sama / duplikat (409)', async () => {
@@ -75,6 +93,53 @@ describe('Authentication API (/api/auth)', () => {
 
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toBe('VALIDATION_ERROR');
+    });
+
+    test('[-] Gagal mendaftar jika password tidak memenuhi kompleksitas huruf besar, kecil, dan angka (400)', async () => {
+      const res = await request(app)
+        .post('/api/auth/register')
+        .send({
+          ...testUser,
+          email: `wali.weakpass.${Date.now()}@example.com`,
+          password: 'password123',
+        });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('POST /api/auth/users (Admin Only)', () => {
+    test('[-] Parent dilarang membuat akun therapist (403 Forbidden)', async () => {
+      const res = await request(app)
+        .post('/api/auth/users')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          name: 'Terapis Baru',
+          email: therapistEmail,
+          password: 'Password123!',
+          role: 'therapist',
+        });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+    });
+
+    test('[+] Admin berhasil membuat akun therapist baru (201)', async () => {
+      const res = await request(app)
+        .post('/api/auth/users')
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({
+          name: 'Terapis Baru',
+          email: therapistEmail,
+          password: 'Password123!',
+          role: 'therapist',
+        });
+
+      expect(res.statusCode).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.role).toBe('therapist');
+      expect(res.body.data.user).not.toHaveProperty('password');
     });
   });
 
@@ -144,6 +209,36 @@ describe('Authentication API (/api/auth)', () => {
 
       expect(res.statusCode).toBe(401);
       expect(res.body.error).toBe('INVALID_TOKEN');
+    });
+  });
+
+  describe('Rate Limiter Middleware', () => {
+    test('[-] Mengembalikan 429 TOO_MANY_REQUESTS saat batas percobaan terlewati', async () => {
+      const prevFlag = process.env.ENABLE_RATE_LIMIT_TEST;
+      process.env.ENABLE_RATE_LIMIT_TEST = 'true';
+
+      try {
+        const testApp = express();
+        const limiter = createAuthLimiter({
+          windowMs: 60 * 1000,
+          max: 2,
+          message: 'Terlalu banyak percobaan.',
+        });
+        testApp.post('/limited', limiter, (req, res) => res.status(200).json({ success: true }));
+
+        await request(testApp).post('/limited').expect(200);
+        await request(testApp).post('/limited').expect(200);
+        const blocked = await request(testApp).post('/limited');
+
+        expect(blocked.statusCode).toBe(429);
+        expect(blocked.body.error).toBe('TOO_MANY_REQUESTS');
+      } finally {
+        if (prevFlag === undefined) {
+          delete process.env.ENABLE_RATE_LIMIT_TEST;
+        } else {
+          process.env.ENABLE_RATE_LIMIT_TEST = prevFlag;
+        }
+      }
     });
   });
 });
