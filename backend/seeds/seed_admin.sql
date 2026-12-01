@@ -5,7 +5,7 @@
 -- Password untuk semua akun seed: Admin@1234
 -- Hash bcrypt (salt rounds: 10)
 --
--- ⚠️  GANTI PASSWORD setelah pertama login di production!
+-- PERINGATAN: GANTI PASSWORD setelah pertama login di production!
 -- ============================================================
 
 -- Admin utama LK Naira Kencana
