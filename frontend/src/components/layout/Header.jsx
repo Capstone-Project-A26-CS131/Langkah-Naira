@@ -19,7 +19,7 @@ const landingNavLinks = [
   { label: "Tentang Kami", anchor: "tentang-kami" },
 ];
 
-export default function Header({ page, user, onNavigate, onLogout }) {
+export default function Header({ page, user, onNavigate, onOpenProfile, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -275,6 +275,19 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                         <History size={15} />
                         Riwayat Jadwal
                       </Button>
+                      {onOpenProfile && (
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onOpenProfile();
+                          }}
+                          className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
+                        >
+                          <UserRound size={15} />
+                          Profil Saya
+                        </Button>
+                      )}
                     </>
                   )}
                   <Button
@@ -368,6 +381,19 @@ export default function Header({ page, user, onNavigate, onLogout }) {
                           <History size={15} className="text-[#3B6998]" />
                           <span>Riwayat Jadwal</span>
                         </Button>
+                        {onOpenProfile && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setProfileOpen(false);
+                              onOpenProfile();
+                            }}
+                            className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#F3EEFA] transition-colors h-auto"
+                          >
+                            <UserRound size={15} className="text-[#524480]" />
+                            <span>Profil Saya</span>
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>

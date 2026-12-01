@@ -3,6 +3,7 @@ import axios from "axios";
 import Header from "./components/layout/Header";
 import SiteFooter from "./components/layout/SiteFooter";
 import LogoutConfirmModal from "./components/common/LogoutConfirmModal";
+import ProfileModal from "./components/common/ProfileModal";
 import { initialForm } from "./data/appData";
 import {
   clearStoredAuthSession,
@@ -71,6 +72,7 @@ export default function App() {
   const [portalTab, setPortalTab] = useState(initialRoute.portalTab);
   const [form, setForm] = useState(initialForm);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [sessionNotice, setSessionNotice] = useState("");
   const [user, setUser] = useState(() => readValidSession().activeUser);
 
@@ -115,6 +117,7 @@ export default function App() {
   const handleSessionExpired = useCallback(
     (noticeMessage = "Sesi login Anda telah berakhir. Silakan masuk kembali.") => {
       setLogoutConfirmOpen(false);
+      setProfileModalOpen(false);
       clearAuthSession();
       setSessionNotice(noticeMessage);
       setPortalTab("students");
@@ -265,11 +268,18 @@ export default function App() {
           page={page}
           user={user}
           onNavigate={navigate}
+          onOpenProfile={() => setProfileModalOpen(true)}
           onLogout={() => setLogoutConfirmOpen(true)}
         />
       )}
       {pageContent}
       {page !== "dashboard" && <SiteFooter />}
+      <ProfileModal
+        open={profileModalOpen && Boolean(user)}
+        user={user}
+        onClose={() => setProfileModalOpen(false)}
+        onUserUpdated={(updatedUser) => setUser(updatedUser)}
+      />
       <LogoutConfirmModal
         open={logoutConfirmOpen && Boolean(user)}
         onClose={() => setLogoutConfirmOpen(false)}

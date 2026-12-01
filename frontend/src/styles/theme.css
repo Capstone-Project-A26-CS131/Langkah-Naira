@@ -86,7 +86,6 @@ footer {
 .auth-layout,
 .auth-card,
 .rounded-2xl.border,
-.group,
 .ref-admission .bg-white {
   background-color: var(--surface-card);
   border-color: var(--surface-border);
