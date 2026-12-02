@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
+from app.api.v1.endpoints.extraction import get_predictor
 
 app = FastAPI(
     title="Langkah Naira AI Microservice",
@@ -28,5 +29,9 @@ def read_root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy"}
-
+    predictor = get_predictor()
+    return {
+        "status": "healthy",
+        "predictor": predictor.name,
+        "is_real_model": predictor.is_real_model,
+    }
