@@ -1,0 +1,45 @@
+no,jenis_terapi,hari_pekan,waktu,jam_mulai,jam_selesai,durasi_menit,nama_panggilan,nis_referensi,nama_lengkap_siswa,diagnosa,catatan_kebijakan
+1,Terapi ABA,Senin 1,08.00-08.45,08:00,08:45,45,Danendra,202207029,Kenzie Danendra Alvano,ADD/ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+2,Terapi ABA,Senin 2,08.00-08.45,08:00,08:45,45,Azzam,202307034,Muhammad Azzam Azharie,ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+3,Terapi ABA,Senin 3,08.00-08.45,08:00,08:45,45,Evano,202208030,Evano Putra Cassendra,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+4,Terapi ABA,Senin 4,08.00-08.45,08:00,08:45,45,Danendra,202207029,Kenzie Danendra Alvano,ADD/ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+5,Terapi ABA,Senin 1,08.45-09.30,08:45,09:30,45,Angel,202603044,Angelina Alagia,DS,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+6,Terapi ABA,Senin 2,08.45-09.30,08:45,09:30,45,Raffa,202408039,Rafardhan pradipta handoko,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+7,Terapi ABA,Senin 3,08.45-09.30,08:45,09:30,45,Rafif,202308035,Kenzie Raffi Khumaini,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+8,Terapi ABA,Senin 4,08.45-09.30,08:45,09:30,45,Evano,202208030,Evano Putra Cassendra,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+9,Terapi ABA,Senin 1,09.30-10.15,09:30,10:15,45,Dyah,201704001,Dyah Ayu Damar Kencana,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+10,Terapi ABA,Senin 2,09.30-10.15,09:30,10:15,45,Abid,202506041,Achmad Abid Jusuf Heynckes,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+11,Terapi ABA,Senin 3,09.30-10.15,09:30,10:15,45,Reyga,202607045,Reygatama Khalif Alfarezel,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+12,Terapi ABA,Senin 4,09.30-10.15,09:30,10:15,45,Azzam,202307034,Muhammad Azzam Azharie,ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+13,Terapi ABA,Senin 1,10.15-11.30,10:15,11:30,75,Alesha,202601043,Alesha Fadheela Patria,GDD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+14,Terapi ABA,Senin 2,10.15-11.30,10:15,11:30,75,El Hafs,202607046,El Hafs Atthara Fuaddani,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+15,Terapi ABA,Senin 3,10.15-11.30,10:15,11:30,75,Naufal,201910025,Muhammad Naufal,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+16,Terapi ABA,Senin 4,10.15-11.30,10:15,11:30,75,Vincent,202609048,Luke Vincent Barutu,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+17,Sensory Integration (SI),Senin,08.00-08.45,08:00,08:45,45,Angel,202603044,Angelina Alagia,DS,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+18,Sensory Integration (SI),Selasa,08.00-08.45,08:00,08:45,45,Dyah,201704001,Dyah Ayu Damar Kencana,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+19,Sensory Integration (SI),Rabu,08.00-08.45,08:00,08:45,45,El,202607046,El Hafs Atthara Fuaddani,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+20,Sensory Integration (SI),Senin,08.45-09.30,08:45,09:30,45,Naufal,201910025,Muhammad Naufal,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+21,Sensory Integration (SI),Selasa,08.45-09.30,08:45,09:30,45,Alesha,202601043,Alesha Fadheela Patria,GDD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+22,Sensory Integration (SI),Rabu,08.45-09.30,08:45,09:30,45,Raffa,202408039,Rafardhan pradipta handoko,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+23,Sensory Integration (SI),Senin,09.30-10.15,09:30,10:15,45,Kenzie,202207029,Kenzie Danendra Alvano,ADD/ADHD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+24,Sensory Integration (SI),Selasa,09.30-10.15,09:30,10:15,45,Evan,202208030,Evano Putra Cassendra,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+25,Sensory Integration (SI),Rabu,09.30-10.15,09:30,10:15,45,Rafif,202308035,Kenzie Raffi Khumaini,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+26,Sensory Integration (SI),Senin,10.15-11.30,10:15,11:30,75,Abid,202506041,Achmad Abid Jusuf Heynckes,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+27,Sensory Integration (SI),Selasa,10.15-11.30,10:15,11:30,75,Reyga,202607045,Reygatama Khalif Alfarezel,ASD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+28,Sensory Integration (SI),Rabu,10.15-11.30,10:15,11:30,75,Azzam,202307034,Muhammad Azzam Azharie,ADHD,Jika siswa tidak masuk maka bisa di-switch dengan siswa lainnya.
+29,Terapi Wicara,Senin 1,08.00-08.40,08:00,08:40,40,Dyah,201704001,Dyah Ayu Damar Kencana,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+30,Terapi Wicara,Senin 2,08.00-08.40,08:00,08:40,40,Reyga,202607045,Reygatama Khalif Alfarezel,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+31,Terapi Wicara,Senin 3,08.00-08.40,08:00,08:40,40,El Hafs,202607046,El Hafs Atthara Fuaddani,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+32,Terapi Wicara,Senin 4,08.00-08.40,08:00,08:40,40,Dyah,201704001,Dyah Ayu Damar Kencana,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+33,Terapi Wicara,Senin 1,08.40-09.20,08:40,09:20,40,Abid,202506041,Achmad Abid Jusuf Heynckes,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+34,Terapi Wicara,Senin 2,08.40-09.20,08:40,09:20,40,Naufal,201910025,Muhammad Naufal,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+35,Terapi Wicara,Senin 3,08.40-09.20,08:40,09:20,40,Evano,202208030,Evano Putra Cassendra,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+36,Terapi Wicara,Senin 4,08.40-09.20,08:40,09:20,40,Vincent,202609048,Luke Vincent Barutu,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+37,Terapi Wicara,Senin 1,09.20-10.00,09:20,10:00,40,Raffa,202408039,Rafardhan pradipta handoko,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+38,Terapi Wicara,Senin 2,09.20-10.00,09:20,10:00,40,Danendra,202207029,Kenzie Danendra Alvano,ADD/ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+39,Terapi Wicara,Senin 3,09.20-10.00,09:20,10:00,40,Azzam,202307034,Muhammad Azzam Azharie,ADHD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+40,Terapi Wicara,Senin 4,09.20-10.00,09:20,10:00,40,Raffa,202408039,Rafardhan pradipta handoko,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+41,Terapi Wicara,Senin 1,10.00-10.40,10:00,10:40,40,Rafif,202308035,Kenzie Raffi Khumaini,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+42,Terapi Wicara,Senin 2,10.00-10.40,10:00,10:40,40,Alesha,202601043,Alesha Fadheela Patria,GDD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+43,Terapi Wicara,Senin 3,10.00-10.40,10:00,10:40,40,Angel,202603044,Angelina Alagia,DS,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.
+44,Terapi Wicara,Senin 4,10.00-10.40,10:00,10:40,40,Rafif,202308035,Kenzie Raffi Khumaini,ASD,Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.

@@ -1,0 +1,73 @@
+bagian_sheet,sub_bagian,no_atau_kode,nama_field_atau_item,opsi_atau_ketentuan,tipe_input
+Data Anak,Identitas Anak,1,Nama Lengkap,Isian teks bebas,text
+Data Anak,Identitas Anak,2,Nama Panggilan,Isian teks bebas,text
+Data Anak,Identitas Anak,3,Jenis Kelamin,[L] Laki-laki; [P] Perempuan,single_choice
+Data Anak,Identitas Anak,4,Agama,[A] Islam; [B] Katolik; [C] Protestan; [D] Budha; [E] Hindu; [L] Lainnya (tulis),single_choice_with_other
+Data Anak,Identitas Anak,5,Tempat Lahir,Isian teks bebas,text
+Data Anak,Identitas Anak,6,Tanggal Lahir,Tanggal / Bulan / Tahun (isi dengan angka),date
+Data Anak,Identitas Anak,7,Tinggal Bersama,[A] Kedua orang tua; [B] Ayah; [C] Ibu; [D] Paman; [E] Bibi; [F] Kakek; [G] Nenek; [H] Saudara kandung; [I] Kerabat jauh; [J] Orang tua angkat; [L] Lainnya (tulis),single_choice_with_other
+Data Anak,Identitas Anak,8,Hobi,[A] Olahraga; [B] Kesenian; [C] Membaca; [D] Menulis; [E] Bercerita; [F] Menggambar; [G] Kerajinan tangan; [H] Multimedia; [L] Lainnya (tulis),multi_choice_with_other
+Data Anak,Identitas Anak,9,Jumlah Saudara Kandung,Jumlah Kakak & Jumlah Adik,number
+Data Anak,Kesehatan & Riwayat Medis,10,Golongan Darah,[A] A; [B] B; [C] AB; [D] O,single_choice
+Data Anak,Kesehatan & Riwayat Medis,11,Alat Bantu Kesehatan,[A] Tidak ada; [B] Kacamata; [C] Lensa Kontak; [D] Alat bantu dengar; [L] Lainnya (tulis),single_choice_with_other
+Data Anak,Kesehatan & Riwayat Medis,12,Catatan Kesehatan dan Lain-lain,"[A] ADD/ADHD; [B] Psikologi/neurotism (autism); [C] Epilepsi; [D] Sinusitis; [E] Masalah tulang; [F] Migrain; [G] Alergi; [H] Eksim; [I] Asma; [J] Jantung; [K] Diabetes; [L] Lainnya (tulis, boleh lebih dari 1)",multi_choice_with_other
+Data Anak,Kesehatan & Riwayat Medis,13,Apakah Ananda Alergi?,"Jika YA, tuliskan jenis alergi",yes_no_text
+Data Anak,Kesehatan & Riwayat Medis,14,Apakah Ananda Pernah Sakit dan Dirawat di Rumah Sakit?,"Jika YA, tuliskan riwayat sakit",yes_no_text
+Data Anak,Kesehatan & Riwayat Medis,15,Apakah Ananda Anak Berkebutuhan Khusus?,"Jika YA, sebutkan diagnosa: A. Autis; B. Speechdelay; C. Lainnya",yes_no_choice
+Data Anak,Kesehatan & Riwayat Medis,16,Riwayat Kelahiran,[A] Normal; [B] Cesar; [C] Vacum; [D] Lainnya,single_choice_with_other
+Data Anak,Kesehatan & Riwayat Medis,17,Tinggi Badan,Isian angka (cm),number
+Data Anak,Kesehatan & Riwayat Medis,18,Berat Badan,Isian angka (kg),number
+Data Anak,Kontak Darurat,19,Nomor Darurat Selain Orang Tua (3 Slot),No Telp & Hubungan: [A] Paman; [B] Bibi; [C] Kakek; [D] Nenek; [E] Keluarga; [F] Tetangga; [L] Lainnya,phone_and_relation
+Data Anak,"Kebiasaan, Sikap & Emosi",20,Deskripsi Anak,[A] Pendiam; [B] Kooperatif; [C] Berani; [D] Pemalu; [E] Emosi terkontrol; [F] Aktif; [G] Sulit untuk kerjasama; [H] Cepat akrab; [I] Mandiri; [J] Takut pada situasi/orang baru; [K] Mudah diajak diskusi; [M] Easy-going; [N] Tergantung teman; [O] Melamun; [L] Lainnya (boleh lebih dari 1),multi_choice_with_other
+Data Anak,"Kebiasaan, Sikap & Emosi",21,Ekspresi Emosi yang Sering Muncul,[A] Diam; [B] Menangis; [C] Menjerit; [D] Memukul; [E] Mengasingkan diri; [F] Melempar barang; [L] Lainnya (tulis),multi_choice_with_other
+Data Anak,Kebiasaan Anak di Rumah,22,Bersosialisasi dengan Lingkungan,[A] Sering; [B] Jarang; [C] Tidak pernah,single_choice
+Data Anak,Kebiasaan Anak di Rumah,23,Menonton TV,[A] 0 jam/hari; [B] < 1 jam/hari; [C] 1-2 jam/hari; [D] 2-3 jam/hari; [E] > 3 jam/hari,single_choice
+Data Anak,Kebiasaan Anak di Rumah,24,Bermain Gadget,[A] 0 jam/hari; [B] < 1 jam/hari; [C] 1-2 jam/hari; [D] 2-3 jam/hari; [E] > 3 jam/hari,single_choice
+Data Anak,Kebiasaan Anak di Rumah,25,Kebiasaan Lainnya,Tulis kebiasaan lainnya yang perlu menjadi catatan sekolah,text
+Data Anak,Kemandirian Anak,26,Kemandirian: Makan,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Kemandirian Anak,27,Kemandirian: Toilet Training,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Kemandirian Anak,28,Kemandirian: Bangun Tidur,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Kemandirian Anak,29,Kemandirian: Berpakaian,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Kemandirian Anak,30,Kemandirian: Menyiapkan Keperluan Sekolah,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Kemandirian Anak,31,Kemandirian: Tanggung Jawab Barang Pribadi,[A] Dibantu; [B] Sendiri,single_choice
+Data Anak,Aktivitas Keluarga,32,Kegiatan Bersama Orang Tua,[A] Makan bersama; [B] Sholat berjamaah; [C] Mengaji; [D] Belajar; [E] Bermain; [F] Menonton TV; [L] Lainnya,multi_choice_with_other
+Data ortu,Identitas Form,1,No Form,Nomor registrasi formulir,text
+Data ortu,"Identitas Ayah, Ibu & Wali",2,Nama Lengkap Ayah / Ibu / Wali Murid,Isian teks bebas untuk masing-masing,text
+Data ortu,"Identitas Ayah, Ibu & Wali",3,Kota Lahir Ayah / Ibu / Wali Murid,Isian teks bebas untuk masing-masing,text
+Data ortu,"Identitas Ayah, Ibu & Wali",4,Tanggal Lahir Ayah / Ibu / Wali Murid,Tanggal / Bulan / Tahun untuk masing-masing,date
+Data ortu,"Identitas Ayah, Ibu & Wali",5,Status Pernikahan Orang Tua,[A] Masih dalam ikatan pernikahan; [B] Bercerai; [C] Meninggal salah satu; [D] Meninggal dua-duanya,single_choice
+Data ortu,"Identitas Ayah, Ibu & Wali",6,Hubungan Wali dengan Siswa,[A] Paman; [B] Bibi; [C] Kakek; [D] Nenek; [E] Saudara kandung; [F] Kerabat jauh; [G] Orangtua angkat; [L] Lainnya,single_choice_with_other
+Data ortu,"Identitas Ayah, Ibu & Wali",7,Warga Negara Ayah / Ibu / Wali,[A] Indonesia; [B] Brunei; [C] Singapura; [D] Malaysia; [E] Thailand; [F] Filipina; [G] Kamboja; [H] Vietnam; [I] Timor Leste; [J] Australia; [L] Lainnya,single_choice_with_other
+Data ortu,"Identitas Ayah, Ibu & Wali",8,Agama Ayah / Ibu / Wali,[A] Islam; [B] Katolik; [C] Protestan; [D] Budha; [E] Hindu; [L] Lainnya,single_choice_with_other
+Data ortu,Alamat Tinggal & Kantor,9,Alamat Tinggal Ortu/Wali,"Alamat jalan, RT/RW, Kelurahan, Kecamatan, Kab/Kota, Kode Pos",address
+Data ortu,Alamat Tinggal & Kantor,10,Alamat Kantor Ayah/Wali,"Alamat jalan, RT/RW, Kelurahan, Kecamatan, Kab/Kota, Kode Pos",address
+Data ortu,Alamat Tinggal & Kantor,11,Alamat Kantor Ibu/Wali,"Alamat jalan, RT/RW, Kelurahan, Kecamatan, Kab/Kota, Kode Pos",address
+Data ortu,"Pendidikan, Pekerjaan & Ekonomi",12,Pendidikan Ayah / Ibu / Wali Murid,[A] Tidak Lulus SD; [B] SD/setara; [C] SMP/Setara; [D] SMA/Setara; [E] Diploma 1&2; [F] Diploma 3&4; [G] S1/Sarjana; [H] S2/Magister; [I] S3/Doktor; [L] Lainnya,single_choice_with_other
+Data ortu,"Pendidikan, Pekerjaan & Ekonomi",13,Pekerjaan Ayah / Ibu / Wali Murid,[A] PNS; [B] TNI/Polri; [C] Guru/Dosen; [D] Dokter; [E] Politikus; [F] Wiraswasta; [G] Pegawai swasta; [H] Petani/Peternak; [I] Pekerja Seni; [K] Di rumah; [L] Lainnya,single_choice_with_other
+Data ortu,"Pendidikan, Pekerjaan & Ekonomi",14,Nama Tempat Kerja & Jabatan Ayah / Ibu / Wali,Isian teks bebas untuk masing-masing,text
+Data ortu,"Pendidikan, Pekerjaan & Ekonomi",15,Penghasilan per Bulan Ayah / Ibu / Wali,[A] < 1 jt; [B] 1 - 3 jt; [C] 3 - 5 jt; [D] 5 - 7 jt; [E] 7 - 10 jt; [F] 10 - 15 jt; [G] 15 - 20 jt; [H] 20 - 30 jt; [I] 30 - 40 jt; [X] Tidak ada,single_choice
+Data ortu,"Pendidikan, Pekerjaan & Ekonomi",16,Pengeluaran per Bulan Ayah / Ibu / Wali,[A] < 1 jt; [B] 1 - 3 jt; [C] 3 - 5 jt; [D] 5 - 7 jt; [E] 7 - 10 jt; [F] 10 - 15 jt; [G] 15 - 20 jt; [H] 20 - 30 jt; [I] 30 - 40 jt; [X] Tidak ada,single_choice
+Data ortu,Kondisi Rumah & Kontak,17,Pekerja di Rumah,[A] Pembantu; [B] Pengasuh anak; [C] Supir; [D] Petugas keamanan; [X] Tidak ada (boleh lebih dari 1),multi_choice
+Data ortu,Kondisi Rumah & Kontak,18,No HP & WhatsApp Ayah / Ibu / Wali Murid,Nomor telepon seluler dan nomor WhatsApp masing-masing,phone
+Data ortu,Kondisi Rumah & Kontak,19,Email Ayah / Ibu / Wali Murid,Alamat email masing-masing,email
+Data ortu,Kondisi Rumah & Kontak,20,Penentu Keputusan Pendidikan,[A] Ayah; [B] Ibu; [C] Wali; [D] Kedua orangtua,single_choice
+Kelengkapan Dokumen,Header Tanda Terima,H1,Nama Siswa & No. Form Pendaftaran,Identitas penerimaan berkas siswa baru,text
+Kelengkapan Dokumen,Header Tanda Terima,H2,Kelas & Tahun Ajaran,Kelas penempatan dan tahun ajaran pendaftaran,text
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,1,Pas Photo 3x4 (5 lembar),Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,2,Fotokopi Akte Kelahiran 1 (satu) lembar,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,3,Fotokopi KTP orangtua 1 (satu) lembar,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,4,Fotokopi kartu keluarga 1 (satu) lembar,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,5,Surat keterangan pindah dari sekolah terdahulu,Checklist & Keterangan (*Berlaku bagi siswa pindahan),checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,6,Surat pernyataan Orang Tua/Wali siswa,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,7,Mengembalikan form pendaftaran,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Dokumen Orang Tua dan Siswa,8,Dokumen riwayat medis,Checklist & Keterangan (**Berlaku bagi siswa yang memiliki catatan khusus),checklist
+Kelengkapan Dokumen,Financial,1,SPP (Dana Bulanan),Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Financial,2,ATK Tahun Ajaran,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Financial,3,Seragam,Checklist & Keterangan,checklist
+Kelengkapan Dokumen,Financial,4,Uang Pangkal/Masuk,Checklist & Keterangan,checklist
+Pernyataan Orang Tua,Data Orangtua & Siswa,P0,"Nama Siswa, Kelas, Nama Ayah, Nama Ibu, Alamat Rumah",Identitas penandatangan surat pernyataan,text
+Pernyataan Orang Tua,Ketentuan Pernyataan,1,Prosedur Pendaftaran Siswa Baru,1.a. Pengambilan Formulir; 2.a. Pengembalian Formulir; 3.a. Pengukuran/Pengambilan seragam (dijadwalkan kemudian),agreement
+Pernyataan Orang Tua,Ketentuan Pernyataan,2,Persyaratan dan Prosedur Keuangan,2.a. SPP dibayar tgl 01-10 tiap bulan (Cash/Tunai atau Transfer Rek. 044201002158302 a.n. YAYASAN NAIRA PURI KENCANA); 2.b. Uang Pangkal/Masuk dibayar sebelum masuk sekolah; 2.c. Uang ATK & seragam dibayar sebelum masuk sekolah; 2.d. Uang pangkal yang sudah dibayar tidak dapat dikembalikan/digantikan jika mengundurkan diri,agreement
+Pernyataan Orang Tua,Ketentuan Pernyataan,3,Tata Tertib dan Peraturan,Menyetujui Tata Tertib dan Peraturan Naira Kencana serta sanksi apabila terjadi pelanggaran,agreement
+Pernyataan Orang Tua,Ketentuan Pernyataan,4,Pernyataan Kesediaan Berkonsultasi dengan Tim Ahli,"Bersedia berkonsultasi dengan tim ahli (psikolog, psikiater, dokter spesialis) yang ditunjuk sekolah bila putra/putri mengalami masalah kognitif, sosial, dan emosional",agreement
+Pernyataan Orang Tua,Ketentuan Pernyataan,5,Pernyataan Mematuhi Kebijakan/Keputusan Sekolah atau Yayasan,"Bersedia mematuhi segala kebijakan/keputusan Sekolah Naira Kencana (ditandatangani Ayah, Ibu, bermaterai Rp. 10.000,- dan diketahui Kepala Sekolah)",agreement
