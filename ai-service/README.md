@@ -69,31 +69,31 @@ Klasifikasi atau rekomendasi layanan terapi, jika dikembangkan sebagai modul ter
 
 ### Sumber Data
 
-- **Dataset:** Menggunakan dataset yang disiapkan oleh tim Data Science berdasarkan kebutuhan sistem pendaftaran LK Naira Kencana, referensi formulir pendaftaran, serta katalog layanan terapi.
-- **Data Pendukung:** Apabila diperlukan, dataset dapat dilengkapi dengan data publik atau data sintetis yang relevan. Setiap sumber data dan proses pembuatannya akan didokumentasikan secara transparan.
-- **Batasan Data:** Pengembangan dan pengujian tidak menggunakan data rekam medis, diagnosis spesifik anak, maupun identitas dan kontak asli orang tua/wali murid. Data sintetis atau dummy digunakan untuk menjaga privasi.
+| Sumber | Status penggunaan | Keterangan |
+|---|---|---|
+| `data-science/data/processed/CSV_Formulir_Siswa_Naira_Kencana.csv` | Dipakai sebagai acuan | Struktur dan pilihan isian formulir pendaftaran LK Naira Kencana (mis. pilihan "Tinggal Bersama"). Bukan data siswa dan bukan data latih. |
+| Dataset teks pendaftaran sintetis berlabel | **Belum tersedia** | Dibuat dari nilai fiktif dan template kalimat. Sumber, cara pembuatan, dan keterbatasannya akan dicantumkan setelah dataset ada. |
 
-### Framework, Library & Teknologi
+Pengembangan dan pengujian tidak menggunakan data rekam medis, diagnosis spesifik anak, maupun identitas dan kontak asli orang tua/wali. Data uji menggunakan data fiktif.
 
-- **Bahasa Pemrograman:** Python.
-- **Framework API:** FastAPI untuk membangun REST API sebagai layanan serving model AI.
-- **Pengolahan Data:** Menggunakan library pengolahan data yang sesuai dengan kebutuhan preprocessing dan karakteristik dataset.
-- **Pemodelan AI:** Menggunakan pendekatan machine learning yang dikembangkan dan disesuaikan dengan dataset serta kebutuhan permasalahan yang telah ditentukan.
-- **Validasi Data:** Menggunakan mekanisme validasi input dan output agar hasil pemrosesan sesuai dengan format yang disepakati pada API Contract.
+### Library yang Digunakan
 
-### Model AI dan Pendekatan Pengembangan
+| Library | Fungsi | Status |
+|---|---|---|
+| Python 3.13 | Bahasa pemrograman | Dipakai |
+| FastAPI | Framework REST API | Dipakai |
+| Uvicorn | Server ASGI | Dipakai |
+| Pydantic | Validasi request/response | Dipakai |
+| httpx | Dependensi `TestClient` untuk pengujian | Dipakai (tidak langsung) |
+| pytest | Pengujian otomatis | Dipakai (`requirements-dev.txt`) |
+| pydantic-settings, python-dotenv | Konfigurasi environment | Terdaftar di `requirements.txt`, belum dipakai di kode |
+| google-generativeai | Rencana fitur generatif tambahan | Terdaftar di `requirements.txt`, **belum dipakai di kode**. Tidak menjadi model utama. |
 
-Model AI dikembangkan berdasarkan dataset yang telah melalui tahapan preprocessing. Beberapa model atau konfigurasi akan diuji dan dibandingkan menggunakan metrik evaluasi yang sesuai untuk menentukan pendekatan terbaik.
+Semua library bersifat open source. Versi minimum tercatat di `requirements.txt`.
 
-Pengembangan model dilakukan dengan memperhatikan ketentuan Main Quest Capstone, yaitu membangun dan mengevaluasi model berdasarkan data yang disiapkan oleh tim, bukan sekadar menggunakan model siap pakai atau layanan API eksternal sebagai pengganti model utama.
+### Model AI
 
-Teknologi atau model pendukung dapat dipertimbangkan apabila diperlukan, selama penggunaannya tidak menggantikan proses pengembangan model utama dan tetap sesuai dengan ketentuan Capstone.
-
-### Dokumentasi dan Referensi
-
-Seluruh dataset, library, framework, model, serta API atau sumber eksternal yang benar-benar digunakan akan dicantumkan beserta sumber dan keterangannya setelah implementasi ditetapkan.
-
-**Catatan:** Detail model, konfigurasi, hasil evaluasi, dan tautan model akan diperbarui berdasarkan hasil eksperimen dan implementasi pada tahap pengembangan berikutnya.
+Belum ada model terlatih. Endpoint saat ini memakai `DummyPredictor`, yaitu pengganti sementara yang **bukan model AI** dan hanya mengembalikan data contoh tetap. Model utama direncanakan dilatih dari dataset tim, lalu dibandingkan dengan minimal satu model atau konfigurasi lain menggunakan metrik yang sama. Detail model dan hasil evaluasi dicantumkan setelah eksperimen dilakukan.
 
 ## 4. Aturan Ekstraksi: Keluhan dan Diagnosis
 
@@ -160,18 +160,34 @@ Jika provider tidak tersedia, terkena rate limit, atau menghasilkan JSON yang ti
 
 ## 8. Struktur File
 
-Contoh struktur file yang direncanakan:
-
 ```text
 ai-service/
-├── prompts/
-│   └── templates.py
-├── README.md
-├── main.py                 # entry point FastAPI (jika digunakan di repository)
-└── requirements.txt        # dependensi proyek
+├── app/
+│   ├── main.py                      # entry point FastAPI, /health
+│   ├── api/v1/
+│   │   ├── router.py
+│   │   └── endpoints/extraction.py  # POST /api/v1/extract-registration
+│   ├── core/                        # belum terisi
+│   ├── schemas/extraction.py        # schema request/response
+│   └── services/
+│       ├── base.py                  # interface Predictor
+│       └── dummy_predictor.py       # pengganti sementara, BUKAN model AI
+├── prompts/templates.py             # rancangan prompt (belum dipakai endpoint)
+├── tests/test_extraction_api.py
+├── requirements.txt
+├── requirements-dev.txt
+└── README.md
 ```
 
-Struktur aktual dapat berbeda mengikuti repository tim. File `templates.py` digunakan untuk menyimpan system prompt, few-shot examples, dan helper penyusun pesan agar aturan prompt tidak tersebar di endpoint.
+## Menjalankan dan Menguji
+
+Jalankan dari folder `ai-service/` dengan virtual environment aktif:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --reload   # dokumentasi interaktif: /docs
+python -m pytest tests -v
+```
 
 ## 9. Kriteria Perilaku yang Diharapkan
 
@@ -201,18 +217,21 @@ Kriteria perilaku yang perlu dijaga:
 
 ## 10. Status Implementasi dan Evaluasi
 
-Status pekerjaan mengikuti pembagian tahapan Capstone:
+| Komponen | Status |
+|---|---|
+| Kerangka FastAPI, endpoint `POST /api/v1/extract-registration` | Selesai, diuji dengan predictor dummy |
+| Validasi request (kosong, field hilang, bukan string, terlalu panjang) | Diuji otomatis, 8 test lulus |
+| `/health` melaporkan jenis predictor | Selesai |
+| Model ekstraksi terlatih | **Belum ada** |
+| Preprocessing data | Belum (dikerjakan anggota tim lain) |
+| Perbandingan model dan metrik | Belum |
+| Penolakan input di luar konteks (`rejected`) | Belum teruji, dummy tidak menghasilkannya |
+| Penanganan error layanan (500/503) | Belum |
+| Deploy online | Belum (jadwal Minggu 3) |
 
-| Tahapan | Fokus pekerjaan | Target |
-|---|---|---|
-| Minggu 1 | Problem Statement AI dan Structured Prompting | 20–27 November |
-| Minggu 2 | Preprocessing dan FastAPI REST API serving | 28 November–4 Desember |
-| Minggu 3 | Prompt guardrails, penanganan input di luar konteks, dan integrasi service | 5–11 Desember |
-| Minggu 4 | Simulasi end-to-end dan validasi Zero Double-Booking | 12–18 Desember |
+Belum dikonfirmasi dengan Backend: format response `rejected` (saat ini HTTP 200, `parsed: null`), format error, dan batas panjang `raw_text` (sementara 5000 karakter).
 
-Detail implementasi, model provider, versi model, metrik evaluasi, dan latensi hanya dicantumkan setelah implementasi serta pengujian benar-benar dilakukan.
-
-Jangan mencantumkan accuracy/F1-score atau klaim model terlatih sebelum hasil eksperimen tersedia.
+Tidak ada nilai accuracy atau F1 yang dilaporkan karena belum ada eksperimen.
 
 ## 11. Referensi Proyek
 
