@@ -1,11 +1,18 @@
 const express = require('express');
 const request = require('supertest');
+
+jest.mock('../src/config/storage', () => ({
+  isS3Configured: true,
+  uploadToS3: jest.fn().mockResolvedValue('https://mock-s3.local/uploads/students/mock-photo.jpg'),
+}));
+
 const app = require('../src/app');
 const pool = require('../src/config/db');
 const errorHandler = require('../src/middleware/errorHandler');
 
 describe('Student Registration & Verification API (/api/students)', () => {
   let adminToken = '';
+  let therapistToken = '';
   let parentToken = '';
   let otherParentToken = '';
   let studentId = '';
@@ -13,12 +20,28 @@ describe('Student Registration & Verification API (/api/students)', () => {
 
   const parentEmail = `wali.reg.${Date.now()}@example.com`;
   const otherParentEmail = `wali.other.${Date.now()}@example.com`;
+  const therapistEmail = `terapis.stu.${Date.now()}@example.com`;
 
   beforeAll(async () => {
     const adminLogin = await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin@lknaira.id', password: 'Admin@1234' });
     adminToken = adminLogin.body.data.token;
+
+    await request(app)
+      .post('/api/auth/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Terapis Test',
+        email: therapistEmail,
+        password: 'Password123!',
+        role: 'therapist',
+      });
+
+    const therapistLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: therapistEmail, password: 'Password123!' });
+    therapistToken = therapistLogin.body.data.token;
 
     const regParent1 = await request(app)
       .post('/api/auth/register')
@@ -46,7 +69,11 @@ describe('Student Registration & Verification API (/api/students)', () => {
     if (idsToDelete.length > 0) {
       await pool.query('DELETE FROM students WHERE id = ANY($1::text[])', [idsToDelete]);
     }
-    await pool.query('DELETE FROM users WHERE email IN ($1, $2)', [parentEmail, otherParentEmail]);
+    await pool.query('DELETE FROM users WHERE email IN ($1, $2, $3)', [
+      parentEmail,
+      otherParentEmail,
+      therapistEmail,
+    ]);
     await pool.end();
   });
 
@@ -168,6 +195,24 @@ describe('Student Registration & Verification API (/api/students)', () => {
   });
 
   describe('GET /api/students & Validasi Query/Params', () => {
+    test('[-] Parent dilarang mengakses daftar seluruh siswa (403 Forbidden)', async () => {
+      const res = await request(app)
+        .get('/api/students')
+        .set('Authorization', `Bearer ${parentToken}`);
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+    });
+
+    test('[+] Therapist dapat mengakses daftar seluruh siswa (200)', async () => {
+      const res = await request(app)
+        .get('/api/students?page=1&limit=10')
+        .set('Authorization', `Bearer ${therapistToken}`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+    });
+
     test('[-] Gagal jika parameter ID siswa tidak sesuai format STU-YYYY-NNN (400)', async () => {
       const res = await request(app)
         .get('/api/students/invalid-id')
@@ -194,6 +239,25 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.pagination).toHaveProperty('total');
+    });
+
+    test('[+] Update profil parent via PUT /api/auth/me otomatis memperbarui parent_name & parent_phone di GET /api/students', async () => {
+      const updateProfileRes = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${parentToken}`)
+        .send({ name: 'Wali Murid Sync', phone: '081777666555' });
+
+      expect(updateProfileRes.statusCode).toBe(200);
+
+      const listRes = await request(app)
+        .get('/api/students?search=Muhammad%20Farhan&limit=100')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(listRes.statusCode).toBe(200);
+      const matched = listRes.body.data.find((s) => s.id === studentId);
+      expect(matched).toBeDefined();
+      expect(matched.parent_name).toBe('Wali Murid Sync');
+      expect(matched.parent_phone).toBe('081777666555');
     });
   });
 
@@ -237,6 +301,15 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(res.statusCode).toBe(403);
       expect(res.body.error).toBe('FORBIDDEN');
     });
+
+    test('[-] Mengembalikan 404 jika ID siswa tidak ditemukan (404 STUDENT_NOT_FOUND)', async () => {
+      const res = await request(app)
+        .get('/api/students/STU-2099-999')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.statusCode).toBe(404);
+      expect(res.body.error).toBe('STUDENT_NOT_FOUND');
+    });
   });
 
   describe('PUT /api/students/:id (Partial Update & Aturan Status)', () => {
@@ -248,6 +321,26 @@ describe('Student Registration & Verification API (/api/students)', () => {
 
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toBe('VALIDATION_ERROR');
+    });
+
+    test('[-] Parent lain dilarang mengedit data siswa (403 Forbidden)', async () => {
+      const res = await request(app)
+        .put(`/api/students/${studentId}`)
+        .set('Authorization', `Bearer ${otherParentToken}`)
+        .send({ nickname: 'Bajak Data' });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+    });
+
+    test('[-] Mengembalikan 404 saat edit ID siswa yang tidak ada (404)', async () => {
+      const res = await request(app)
+        .put('/api/students/STU-2099-999')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ nickname: 'Tidak Ada' });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.body.error).toBe('STUDENT_NOT_FOUND');
     });
 
     test('[+] Partial update tidak menimpa field default lama & mengubah string kosong enum ke null (200)', async () => {
@@ -280,7 +373,42 @@ describe('Student Registration & Verification API (/api/students)', () => {
     });
   });
 
-  describe('POST /api/students/:id/photo (Error Handling Multer)', () => {
+  describe('POST /api/students/:id/photo (Upload Foto & Error Handling Multer)', () => {
+    test('[-] Gagal jika tidak ada file yang dikirim (400 FILE_REQUIRED)', async () => {
+      const res = await request(app)
+        .post(`/api/students/${studentId}/photo`)
+        .set('Authorization', `Bearer ${parentToken}`);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toBe('FILE_REQUIRED');
+    });
+
+    test('[-] Gagal jika nama field file bukan photo (400 INVALID_FILE_FIELD)', async () => {
+      const res = await request(app)
+        .post(`/api/students/${studentId}/photo`)
+        .set('Authorization', `Bearer ${parentToken}`)
+        .attach('avatar', Buffer.from('fake-jpeg-bytes'), {
+          filename: 'avatar.jpg',
+          contentType: 'image/jpeg',
+        });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toBe('INVALID_FILE_FIELD');
+    });
+
+    test('[-] Parent lain dilarang mengunggah foto siswa (403 Forbidden)', async () => {
+      const res = await request(app)
+        .post(`/api/students/${studentId}/photo`)
+        .set('Authorization', `Bearer ${otherParentToken}`)
+        .attach('photo', Buffer.from('fake-jpeg-bytes'), {
+          filename: 'photo.jpg',
+          contentType: 'image/jpeg',
+        });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+    });
+
     test('[-] Gagal jika format file bukan gambar (400 INVALID_FILE_TYPE, bukan 500)', async () => {
       const res = await request(app)
         .post(`/api/students/${studentId}/photo`)
@@ -307,6 +435,20 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toBe('FILE_TOO_LARGE');
     });
+
+    test('[+] Parent pemilik berhasil mengunggah foto valid (200 OK)', async () => {
+      const res = await request(app)
+        .post(`/api/students/${studentId}/photo`)
+        .set('Authorization', `Bearer ${parentToken}`)
+        .attach('photo', Buffer.from('valid-jpeg-bytes'), {
+          filename: 'farhan.jpg',
+          contentType: 'image/jpeg',
+        });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.photo_url).toBe('https://mock-s3.local/uploads/students/mock-photo.jpg');
+    });
   });
 
   describe('PATCH /api/students/:id/verify & Status Transition', () => {
@@ -318,6 +460,16 @@ describe('Student Registration & Verification API (/api/students)', () => {
 
       expect(res.statusCode).toBe(403);
       expect(res.body.error).toBe('FORBIDDEN');
+    });
+
+    test('[-] Mengembalikan 404 saat verifikasi ID siswa yang tidak ada (404)', async () => {
+      const res = await request(app)
+        .patch('/api/students/STU-2099-999/verify')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'approved' });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.body.error).toBe('STUDENT_NOT_FOUND');
     });
 
     test('[-] Admin gagal menolak (reject) jika tidak memberikan rejection_note (400)', async () => {
@@ -352,7 +504,7 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(resubmitRes.body.data.rejection_note).toBeNull();
     });
 
-    test('[+] Admin berhasil menyetujui (APPROVE) pendaftaran siswa, lalu parent tidak bisa edit/hapus (200 -> 403)', async () => {
+    test('[+] Admin berhasil menyetujui (APPROVE) pendaftaran siswa, lalu parent tidak bisa edit/upload foto/hapus (200 -> 403)', async () => {
       const res = await request(app)
         .patch(`/api/students/${studentId}/verify`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -372,6 +524,17 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(blockedEdit.statusCode).toBe(403);
       expect(blockedEdit.body.error).toBe('STUDENT_LOCKED');
 
+      const blockedPhoto = await request(app)
+        .post(`/api/students/${studentId}/photo`)
+        .set('Authorization', `Bearer ${parentToken}`)
+        .attach('photo', Buffer.from('valid-jpeg-bytes'), {
+          filename: 'locked.jpg',
+          contentType: 'image/jpeg',
+        });
+
+      expect(blockedPhoto.statusCode).toBe(403);
+      expect(blockedPhoto.body.error).toBe('STUDENT_LOCKED');
+
       const blockedDelete = await request(app)
         .delete(`/api/students/${studentId}`)
         .set('Authorization', `Bearer ${parentToken}`);
@@ -382,7 +545,7 @@ describe('Student Registration & Verification API (/api/students)', () => {
   });
 
   describe('DELETE /api/students/:id (Soft Delete)', () => {
-    test('[+] Parent dapat menghapus pengajuan pending miliknya sendiri dan data tidak lagi tampil (200 -> 404)', async () => {
+    test('[+] Parent lain dilarang menghapus, lalu pemilik dapat menghapus pengajuan pending dan data tidak lagi tampil (200 -> 404)', async () => {
       const createRes = await request(app)
         .post('/api/students/register')
         .set('Authorization', `Bearer ${parentToken}`)
@@ -395,6 +558,12 @@ describe('Student Registration & Verification API (/api/students)', () => {
       expect(createRes.statusCode).toBe(201);
       secondStudentId = createRes.body.data.id;
 
+      const forbiddenDel = await request(app)
+        .delete(`/api/students/${secondStudentId}`)
+        .set('Authorization', `Bearer ${otherParentToken}`);
+      expect(forbiddenDel.statusCode).toBe(403);
+      expect(forbiddenDel.body.error).toBe('FORBIDDEN');
+
       const delRes = await request(app)
         .delete(`/api/students/${secondStudentId}`)
         .set('Authorization', `Bearer ${parentToken}`);
@@ -405,9 +574,31 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const getAfterDelete = await request(app)
         .get(`/api/students/${secondStudentId}`)
         .set('Authorization', `Bearer ${parentToken}`);
-
       expect(getAfterDelete.statusCode).toBe(404);
       expect(getAfterDelete.body.error).toBe('STUDENT_NOT_FOUND');
+
+      const putAfterDelete = await request(app)
+        .put(`/api/students/${secondStudentId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ nickname: 'Sudah Dihapus' });
+      expect(putAfterDelete.statusCode).toBe(404);
+      expect(putAfterDelete.body.error).toBe('STUDENT_NOT_FOUND');
+
+      const verifyAfterDelete = await request(app)
+        .patch(`/api/students/${secondStudentId}/verify`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'approved' });
+      expect(verifyAfterDelete.statusCode).toBe(404);
+      expect(verifyAfterDelete.body.error).toBe('STUDENT_NOT_FOUND');
+    });
+
+    test('[-] Mengembalikan 404 saat menghapus ID siswa yang tidak ditemukan (404)', async () => {
+      const res = await request(app)
+        .delete('/api/students/STU-2099-999')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.statusCode).toBe(404);
+      expect(res.body.error).toBe('STUDENT_NOT_FOUND');
     });
 
     test('[+] Admin dapat soft-delete siswa yang sudah approved (200)', async () => {

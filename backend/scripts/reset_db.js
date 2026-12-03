@@ -1,20 +1,27 @@
 // Resets database schema and seeds initial accounts.
 
-require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { Pool } = require('pg');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
-});
+const pool = require('../src/config/db');
 
 const runReset = async () => {
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL belum dikonfigurasi di environment atau file .env.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const isForced = process.argv.includes('--force') || process.env.CONFIRM_DB_RESET === 'true';
+  if (process.env.NODE_ENV === 'production' && !isForced) {
+    console.error('Dibatalkan: reset database di production membutuhkan flag --force atau CONFIRM_DB_RESET=true.');
+    process.exitCode = 1;
+    return;
+  }
+
   const client = await pool.connect();
-  console.log('Memulai proses reset database Neon DB...');
+  console.log('Memulai proses reset database...');
 
   try {
     await client.query('BEGIN');
@@ -46,17 +53,16 @@ const runReset = async () => {
     console.log('Seed akun admin & terapis berhasil dimasukkan.');
 
     await client.query('COMMIT');
-    console.log('\n======================================================');
-    console.log('DATABASE BERHASIL DI-RESET DAN DI-SEED SEMULA!');
-    console.log('======================================================');
+    console.log('Databaseberhasil di-reset dan di-seed ulang.');
     console.log('Akun Seed Tersedia:');
     console.log('Admin    : admin@lknaira.id     | Password: Admin@1234');
     console.log('Therapist: terapis.a@lknaira.id | Password: Admin@1234');
-    console.log('======================================================\n');
   } catch (err) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
     console.error('Gagal melakukan reset database:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     client.release();
     await pool.end();
