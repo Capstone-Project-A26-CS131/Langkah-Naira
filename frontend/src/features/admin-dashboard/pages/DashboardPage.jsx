@@ -34,7 +34,6 @@ import StudentVerifyModal from "../components/StudentVerifyModal";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
 import DataScienceInsightsCard from "../components/DataScienceInsightsCard";
 import {
-  calendarDays,
   dashboardStats,
   dsAnalysisPeriod,
   dsKpiSummary,
@@ -549,7 +548,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <div className="lg:col-span-6 space-y-5">
                   <AttendanceCalendarCard
-                    days={calendarDays}
+                    bookings={bookings}
                     onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
                   />
                   <ActivitiesFeedCard
@@ -560,7 +559,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
                 <div className="lg:col-span-6 space-y-5">
                   <ProgramPerformanceCard programs={programPerformance} />
-                  <TopStudentsCard students={topStudents} />
+                  <TopStudentsCard students={topStudents} periodLabel="12 Pekan" />
                 </div>
               </div>
 
