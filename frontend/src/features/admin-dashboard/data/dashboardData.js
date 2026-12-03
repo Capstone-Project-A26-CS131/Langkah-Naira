@@ -1,8 +1,121 @@
+import syntheticDataset from "../../../data/syntheticDataset.json";
+
+export const SERVICE_META = {
+  "Terapi ABA": {
+    room: "Ruang Terapi ABA",
+    scheduleDays: "Senin (Pekan 1–4) · 08.00–11.30 WIB",
+    maxSlots: 16,
+  },
+  "Sensory Integration (SI)": {
+    room: "Ruang Sensory Integration",
+    scheduleDays: "Senin – Rabu · 08.00–11.30 WIB",
+    maxSlots: 12,
+  },
+  "Terapi Wicara": {
+    room: "Ruang Terapi Wicara",
+    scheduleDays: "Senin (Pekan 1–4) · 08.00–10.40 WIB",
+    maxSlots: 16,
+  },
+};
+
+const SERVICE_KEYS = Object.keys(SERVICE_META);
+
+const ACCENT_PALETTE = [
+  { accentCls: "bg-[#EFE5FB] text-[#5B4B9A]", barCls: "bg-[#5B4B9A]" },
+  { accentCls: "bg-[#E9F9EF] text-[#1E974B]", barCls: "bg-[#22B559]" },
+  { accentCls: "bg-[#E0F2FE] text-[#0077B6]", barCls: "bg-[#0077B6]" },
+  { accentCls: "bg-[#FFF7DC] text-[#B8860B]", barCls: "bg-[#F5BE1A]" },
+  { accentCls: "bg-[#FFF0EF] text-[#EE726F]", barCls: "bg-[#EE726F]" },
+];
+
+const USED_RATIO_BY_INDEX = [11, 14, 10, 13, 12, 9, 12, 11, 10];
+
+function getInitials(fullName = "") {
+  const baseName = String(fullName).split(",")[0].trim();
+  const words = baseName.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return baseName.slice(0, 2).toUpperCase() || "GR";
+}
+
+function formatJabatanLabel(role = "") {
+  const lower = String(role).trim().toLowerCase();
+  if (lower === "wakasek") return "Wakil Kepala Sekolah";
+  if (lower === "kepsek") return "Kepala Sekolah";
+  return String(role).trim() || "Staf";
+}
+
+export const syntheticEmployees = syntheticDataset.employees || [];
+export const syntheticTeachers = syntheticDataset.teachers || [];
+export const syntheticStudents = syntheticDataset.students || [];
+export const syntheticSchedules = syntheticDataset.schedules || [];
+
+export const therapistsQuota = syntheticTeachers.map((teacher, idx) => {
+  const specialty = SERVICE_KEYS[idx % SERVICE_KEYS.length];
+  const meta = SERVICE_META[specialty];
+  const palette = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
+  const usedSlots = Math.min(meta.maxSlots, USED_RATIO_BY_INDEX[idx] ?? 10);
+
+  return {
+    id: `GR-${String(idx + 1).padStart(2, "0")}`,
+    nip: teacher.nip,
+    name: teacher.name,
+    nickname: teacher.nickname,
+    jabatan: formatJabatanLabel(teacher.role),
+    canTeach: true,
+    isManagement: String(teacher.role || "").trim().toLowerCase() !== "guru",
+    initials: getInitials(teacher.name),
+    specialty,
+    room: meta.room,
+    scheduleDays: meta.scheduleDays,
+    phone: teacher.phone,
+    email: teacher.email,
+    education: teacher.education,
+    joinedAt: teacher.joined_at,
+    usedSlots,
+    maxSlots: meta.maxSlots,
+    status: usedSlots >= meta.maxSlots ? "Penuh" : "Tersedia",
+    accentCls: palette.accentCls,
+    barCls: palette.barCls,
+  };
+});
+
+export const employeesData = syntheticEmployees.map((emp, idx) => {
+  const matchedTherapist = therapistsQuota.find((t) => t.nip === emp.nip);
+  if (matchedTherapist) {
+    return matchedTherapist;
+  }
+  const palette = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
+  return {
+    id: `EMP-${String(idx + 1).padStart(2, "0")}`,
+    nip: emp.nip,
+    name: emp.name,
+    nickname: emp.nickname,
+    jabatan: formatJabatanLabel(emp.role),
+    canTeach: false,
+    isManagement: true,
+    initials: getInitials(emp.name),
+    specialty: "",
+    room: "",
+    scheduleDays: "",
+    phone: emp.phone,
+    email: emp.email,
+    education: emp.education,
+    joinedAt: emp.joined_at,
+    usedSlots: 0,
+    maxSlots: 0,
+    status: "Non-Pengajar",
+    accentCls: palette.accentCls,
+    barCls: palette.barCls,
+  };
+});
+
 export const dashboardStats = [
   {
     id: "students",
     label: "Siswa Terdaftar",
-    value: "24",
+    value: String(syntheticDataset.summary?.total_students ?? syntheticStudents.length),
     accentBorder: "border-l-[#EE726F]",
     iconBg: "bg-[#FFF0EF]",
     iconColor: "text-[#EE726F]",
@@ -10,7 +123,7 @@ export const dashboardStats = [
   {
     id: "sessions",
     label: "Sesi Hari Ini",
-    value: "12",
+    value: String(syntheticDataset.summary?.total_scheduled_sessions ?? syntheticSchedules.length),
     accentBorder: "border-l-[#5B4B9A]",
     iconBg: "bg-[#F2EFFA]",
     iconColor: "text-[#5B4B9A]",
@@ -18,7 +131,7 @@ export const dashboardStats = [
   {
     id: "therapists",
     label: "Terapis Aktif",
-    value: "6",
+    value: String(syntheticDataset.summary?.total_teachers ?? therapistsQuota.length),
     accentBorder: "border-l-[#F5BE1A]",
     iconBg: "bg-[#FFF9E6]",
     iconColor: "text-[#E5A900]",
@@ -26,70 +139,32 @@ export const dashboardStats = [
   {
     id: "pending",
     label: "Perlu Verifikasi",
-    value: "3",
+    value: "0",
     accentBorder: "border-l-[#22B559]",
     iconBg: "bg-[#E9F9EF]",
     iconColor: "text-[#22B559]",
   },
 ];
 
-export const initialStudents = [
-  {
-    id: "LN-0024",
-    name: "Nara Putri",
-    registered: "12 Nov 2026",
-    diagnosis: "Speech Delay",
-    therapist: "Siti Rahma, S.Tr.Ter",
-    date: "16 Nov 2026",
-    time: "09.00–10.00 WIB",
-    status: "Terkonfirmasi",
-    room: "Ruang Terapi 01",
-  },
-  {
-    id: "LN-0023",
-    name: "Raka Pratama",
-    registered: "11 Nov 2026",
-    diagnosis: "Autism",
-    therapist: "Dewi Lestari, S.Tr.Kes",
-    date: "16 Nov 2026",
-    time: "10.00–11.00 WIB",
-    status: "Terkonfirmasi",
-    room: "Ruang Sensori",
-  },
-  {
-    id: "LN-0022",
-    name: "Alin Safira",
-    registered: "10 Nov 2026",
-    diagnosis: "ADHD",
-    therapist: "Arif Hidayat, S.Psi",
-    date: "17 Nov 2026",
-    time: "13.00–14.00 WIB",
-    status: "Terkonfirmasi",
-    room: "Ruang Okupasi",
-  },
-  {
-    id: "LN-0021",
-    name: "Bima Aditya",
-    registered: "09 Nov 2026",
-    diagnosis: "Cerebral Palsy",
-    therapist: "Rina Wulandari, S.Tr.Ftr",
-    date: "17 Nov 2026",
-    time: "13.00–14.00 WIB",
-    status: "Terkonfirmasi",
-    room: "Ruang Fisioterapi",
-  },
-  {
-    id: "LN-0020",
-    name: "Kirana Ayu",
-    registered: "08 Nov 2026",
-    diagnosis: "Speech Delay",
-    therapist: "Belum ditentukan",
-    date: "Belum terjadwal",
-    time: "-",
-    status: "Belum terjadwal",
-    room: "-",
-  },
-];
+export const initialStudents = syntheticStudents.map((student, idx) => {
+  const firstSchedule = syntheticSchedules.find((sch) => sch.nis === student.nis);
+  const assignedTeacher =
+    therapistsQuota.find((t) => t.specialty === firstSchedule?.service) ||
+    therapistsQuota[idx % therapistsQuota.length];
+
+  return {
+    id: `NIS-${student.nis}`,
+    nis: student.nis,
+    name: student.name,
+    registered: syntheticDataset.academic_year || "TA Ganjil 2026/2027",
+    diagnosis: student.diagnosis,
+    therapist: assignedTeacher?.name || "Belum ditentukan",
+    date: firstSchedule ? firstSchedule.day_week : "Belum terjadwal",
+    time: firstSchedule ? `${firstSchedule.time} WIB` : "-",
+    status: firstSchedule ? "Terkonfirmasi" : "Belum terjadwal",
+    room: assignedTeacher ? SERVICE_META[assignedTeacher.specialty]?.room : "-",
+  };
+});
 
 export const calendarDays = [
   { day: "01", highlight: "green-circle" },
@@ -129,151 +204,82 @@ export const calendarDays = [
   { day: "05", muted: true },
 ];
 
-export const programPerformance = [
+const totalSessions = Math.max(
+  1,
+  syntheticDataset.summary?.total_scheduled_sessions || syntheticSchedules.length,
+);
+const serviceCounts = syntheticDataset.summary?.service_counts || {};
+
+const PROGRAM_COLORS = [
   {
-    label: "Terapi Wicara",
-    sublabel: "Kehadiran Sesi",
-    percent: 88,
+    key: "Terapi ABA",
+    label: "Terapi ABA",
     dotColor: "bg-[#5B4B9A]",
     barColor: "#5B4B9A",
     topColor: "#7565B5",
     sideColor: "#483A80",
   },
   {
-    label: "Terapi Okupasi",
-    sublabel: "Kehadiran Sesi",
-    percent: 64,
-    dotColor: "bg-[#F5BE1A]",
-    barColor: "#F5BE1A",
-    topColor: "#FFD147",
-    sideColor: "#D9A307",
-  },
-  {
-    label: "Sensori Integrasi",
-    sublabel: "Kehadiran Sesi",
-    percent: 76,
+    key: "Terapi Wicara",
+    label: "Terapi Wicara",
     dotColor: "bg-[#22B559]",
     barColor: "#22B559",
     topColor: "#3CD073",
     sideColor: "#199446",
   },
-];
-
-export const topStudents = [
   {
-    name: "Nara Putri",
-    detail: "Terapi Wicara · 5 thn",
-    score: "99.80%",
-    rank: "1st",
-    cardBg: "bg-[#26B863]",
-    badgeBg: "bg-white/25 text-white",
-    initials: "NP",
-  },
-  {
-    name: "Raka Pratama",
-    detail: "Sensori Integrasi · 6 thn",
-    score: "98.50%",
-    rank: "2nd",
-    cardBg: "bg-[#5B4B9A]",
-    badgeBg: "bg-white/20 text-white",
-    initials: "RP",
-  },
-  {
-    name: "Alin Safira",
-    detail: "Terapi Perilaku · 7 thn",
-    score: "97.40%",
-    rank: "3rd",
-    cardBg: "bg-[#F5BC18]",
-    badgeBg: "bg-black/15 text-white",
-    initials: "AS",
+    key: "Sensory Integration (SI)",
+    label: "Sensory Integration",
+    dotColor: "bg-[#F5BE1A]",
+    barColor: "#F5BE1A",
+    topColor: "#FFD147",
+    sideColor: "#D9A307",
   },
 ];
 
-export const recentActivities = [
-  {
-    id: 1,
-    title: "Pendaftaran Siswa Baru — Nara Putri",
-    date: "16 Nov 2026 · 08:45 WIB",
-    desc: "Formulir pendaftaran dan riwayat kesehatan anak telah dilengkapi oleh orang tua (Ibu Ratna).",
-  },
-  {
-    id: 2,
-    title: "Penguncian Slot Jadwal Terapi",
-    date: "16 Nov 2026 · 08:20 WIB",
-    desc: "Slot terapi untuk Raka Pratama bersama Dewi Lestari, S.Tr.Kes berhasil dikunci (Zero Double-Booking).",
-  },
-  {
-    id: 3,
-    title: "Evaluasi Sesi — Alin Safira",
-    date: "15 Nov 2026 · 15:10 WIB",
-    desc: "Catatan kemajuan sesi Terapi Okupasi ke-4 telah diperbarui oleh Arif Hidayat, S.Psi.",
-  },
+export const programPerformance = PROGRAM_COLORS.map((item) => {
+  const count = serviceCounts[item.key] || 0;
+  const percent = Math.round((count / totalSessions) * 100);
+  return {
+    ...item,
+    sublabel: `${count} dari ${totalSessions} sesi terjadwal`,
+    percent,
+  };
+});
+
+const TOP_CARD_STYLES = [
+  { cardBg: "bg-[#26B863]", badgeBg: "bg-white/25 text-white", rank: "1st" },
+  { cardBg: "bg-[#5B4B9A]", badgeBg: "bg-white/20 text-white", rank: "2nd" },
+  { cardBg: "bg-[#F5BC18]", badgeBg: "bg-black/15 text-white", rank: "3rd" },
 ];
 
-export const therapistsQuota = [
-  {
-    id: "TH-01",
-    name: "Siti Rahma, S.Tr.Ter",
-    initials: "SR",
-    specialty: "Terapi Wicara",
-    room: "Ruang Terapi 01",
-    scheduleDays: "Senin – Jumat · 08.00–14.00 WIB",
-    usedSlots: 14,
-    maxSlots: 16,
-    status: "Tersedia",
-    accentCls: "bg-[#EFE5FB] text-[#5B4B9A]",
-    barCls: "bg-[#5B4B9A]",
-  },
-  {
-    id: "TH-02",
-    name: "Dewi Lestari, S.Tr.Kes",
-    initials: "DL",
-    specialty: "Sensory Integration",
-    room: "Ruang Sensori",
-    scheduleDays: "Senin – Jumat · 08.00–13.30 WIB",
-    usedSlots: 12,
-    maxSlots: 15,
-    status: "Tersedia",
-    accentCls: "bg-[#E9F9EF] text-[#1E974B]",
-    barCls: "bg-[#22B559]",
-  },
-  {
-    id: "TH-03",
-    name: "Arif Hidayat, S.Psi",
-    initials: "AH",
-    specialty: "Terapi ABA & Perilaku",
-    room: "Ruang Okupasi",
-    scheduleDays: "Senin – Kamis · 08.00–15.00 WIB",
-    usedSlots: 16,
-    maxSlots: 16,
-    status: "Penuh",
-    accentCls: "bg-[#FFF7DC] text-[#B8860B]",
-    barCls: "bg-[#F5BE1A]",
-  },
-  {
-    id: "TH-04",
-    name: "Rina Wulandari, S.Tr.Ftr",
-    initials: "RW",
-    specialty: "Fisioterapi Anak",
-    room: "Ruang Fisioterapi",
-    scheduleDays: "Selasa – Jumat · 09.00–15.00 WIB",
-    usedSlots: 9,
-    maxSlots: 14,
-    status: "Tersedia",
-    accentCls: "bg-[#E0F2FE] text-[#0077B6]",
-    barCls: "bg-[#0077B6]",
-  },
-  {
-    id: "TH-05",
-    name: "Rizky Hadi, S.Tr.Ter",
-    initials: "RH",
-    specialty: "Terapi Wicara",
-    room: "Ruang Terapi 02",
-    scheduleDays: "Senin – Jumat · 09.00–14.30 WIB",
-    usedSlots: 10,
-    maxSlots: 15,
-    status: "Tersedia",
-    accentCls: "bg-[#FFF0EF] text-[#EE726F]",
-    barCls: "bg-[#EE726F]",
-  },
-];
+const sessionCountsByNis = syntheticDataset.summary?.student_session_counts || {};
+
+export const topStudents = [...syntheticStudents]
+  .sort((a, b) => (sessionCountsByNis[b.nis] || 0) - (sessionCountsByNis[a.nis] || 0))
+  .slice(0, 3)
+  .map((student, idx) => {
+    const count = sessionCountsByNis[student.nis] || 0;
+    const style = TOP_CARD_STYLES[idx] || TOP_CARD_STYLES[2];
+    return {
+      name: student.name,
+      detail: `${student.diagnosis} · NIS ${student.nis}`,
+      score: `${count} Sesi`,
+      rank: style.rank,
+      cardBg: style.cardBg,
+      badgeBg: style.badgeBg,
+      initials: getInitials(student.name),
+    };
+  });
+
+export const recentActivities = syntheticSchedules.slice(0, 3).map((sch, idx) => {
+  const teacher =
+    therapistsQuota.find((t) => t.specialty === sch.service) ||
+    therapistsQuota[idx % therapistsQuota.length];
+  return {
+    id: idx + 1,
+    title: `${sch.service} — ${sch.student_name}`,
+    date: `${sch.day_week} · ${sch.time} WIB`,
+    desc: `Sesi ${sch.duration_min} menit untuk siswa ${sch.diagnosis} bersama ${teacher?.name || "Terapis Naira"} (${SERVICE_META[sch.service]?.room || "Ruang Terapi"}).`,
+  };
+});

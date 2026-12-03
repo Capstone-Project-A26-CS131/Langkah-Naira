@@ -23,9 +23,9 @@ Aplikasi **Langkah Naira** adalah platform web (Minimum Viable Product) yang dir
 
 | No | ID Peserta | Nama | Role | Fokus Area |
 |---|---|---|---|---|
-| 1 | FS013B6X1644 | **Selly Supriyatin** | AI Full-Stack Developer | Form Pendaftaran, Modul Kuota Terapis, Deployment |
-| 2 | FS013B6Y0134 | **Alfaizuna Aulia Ulloh** | AI Full-Stack Developer | Database Profil Siswa, Engine Jadwal Anti Double-Booking, Backend API |
-| 3 | FS013B6Y1920 | **Muhammad Arifin** | AI Full-Stack Developer | ERD Relasional, Modul Slot/Kuota, Video/Presentasi |
+| 1 | FS013B6Y0134 | **Alfaizuna Aulia Ulloh** | AI Full-Stack Developer | Database Profil Siswa, Engine Jadwal Anti Double-Booking, Backend API |
+| 2 | FS013B6Y1920 | **Muhammad Arifin** | AI Full-Stack Developer | ERD Relasional, Modul Slot/Kuota, Video/Presentasi |
+| 3 | FS013B6X1644 | **Selly Supriyatin** | AI Full-Stack Developer | Form Pendaftaran, Modul Kuota Terapis, Deployment |
 | 4 | DS009B6Y1168 | **Muhammad Haffel Ar Royyan** | Data Science Specialist | Data Wrangling, Dataset Sintetis ABK, Analisis Kehadiran & Dashboard |
 | 5 | AE013B6X1445 | **Putri Maharani Salsabillah Wirahadikusuma** | Next-Gen AI Engineer | Problem Statement AI, Ekstraksi Formulir Pendaftaran (FastAPI) |
 | 6 | AE009B6Y1470 | **Radityo Thurayya Putra** | Next-Gen AI Engineer | Desain Prompting Terstruktur, Validasi Engine AI & Guardrails |

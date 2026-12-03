@@ -21,7 +21,7 @@ const buttonVariants = cva(
         link: "text-[#3B6998] underline-offset-4 hover:underline",
         blue: "bg-[#3B6998] text-white shadow hover:bg-[#2C537C]",
         yellow: "bg-[#FFF4C4] text-[#7A610A] border border-[#FBEEC2] shadow hover:bg-[#FFEAA6]",
-        green: "bg-[#2EC300] text-slate-900 shadow hover:bg-[#37FA00]",
+        green: "bg-[#22B559] text-white shadow-sm hover:bg-[#1C9E4C]",
       },
       size: {
         default: "h-9 px-4 py-2",

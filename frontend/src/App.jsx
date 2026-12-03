@@ -1,7 +1,15 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import axios from "axios";
 import Header from "./components/layout/Header";
 import SiteFooter from "./components/layout/SiteFooter";
+import LogoutConfirmModal from "./components/common/LogoutConfirmModal";
+import ProfileModal from "./components/common/ProfileModal";
 import { initialForm } from "./data/appData";
+import {
+  clearStoredAuthSession,
+  isTokenExpired,
+  readValidSession,
+} from "./lib/authSession";
 import DashboardPage from "./features/admin-dashboard/pages/DashboardPage";
 import HomePage from "./features/home/HomePage";
 import RegistrationPage from "./features/registration/pages/RegistrationPage";
@@ -9,78 +17,228 @@ import SchedulePage from "./features/booking/pages/SchedulePage";
 import ParentPortalPage from "./features/parent-portal/pages/ParentPortalPage";
 import AuthPage from "./features/auth/pages/AuthPage";
 
+const VALID_PAGES = new Set([
+  "home",
+  "auth",
+  "portal",
+  "students",
+  "status",
+  "history",
+  "register",
+  "schedule",
+  "dashboard",
+]);
+const PORTAL_TAB_ROUTES = new Set(["students", "status", "history", "register", "schedule"]);
+const MAX_TIMEOUT_MS = 2147483647;
+
+const getPageFromHash = () => {
+  const hash = window.location.hash || "";
+  if (!hash.startsWith("#/")) return "home";
+  const rawRoute = hash.slice(2).split("?")[0].trim().toLowerCase();
+  return VALID_PAGES.has(rawRoute) ? rawRoute : "home";
+};
+
+const resolveRoute = (requestedPage) => {
+  const { hasToken, activeUser } = readValidSession();
+
+  if (
+    (requestedPage === "portal" || PORTAL_TAB_ROUTES.has(requestedPage)) &&
+    !hasToken
+  ) {
+    return { page: "auth", portalTab: "students", hashRoute: "auth" };
+  }
+
+  if (
+    requestedPage === "dashboard" &&
+    (!hasToken || activeUser?.role !== "admin")
+  ) {
+    return { page: "auth", portalTab: "students", hashRoute: "auth" };
+  }
+
+  if (requestedPage === "portal" || requestedPage === "students") {
+    return { page: "portal", portalTab: "students", hashRoute: "portal" };
+  }
+
+  if (PORTAL_TAB_ROUTES.has(requestedPage)) {
+    return { page: "portal", portalTab: requestedPage, hashRoute: requestedPage };
+  }
+
+  return { page: requestedPage, portalTab: "students", hashRoute: requestedPage };
+};
+
 export default function App() {
-  const [page, setPage] = useState("home");
-  const [portalTab, setPortalTab] = useState("status");
+  const [initialRoute] = useState(() => resolveRoute(getPageFromHash()));
+  const [page, setPage] = useState(initialRoute.page);
+  const [portalTab, setPortalTab] = useState(initialRoute.portalTab);
   const [form, setForm] = useState(initialForm);
-  const [user, setUser] = useState(() => {
-    const storedUser = localStorage.getItem("user");
-    if (!storedUser) return null;
-    try {
-      return JSON.parse(storedUser);
-    } catch {
-      localStorage.removeItem("user");
-      return null;
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [user, setUser] = useState(() => readValidSession().activeUser);
+
+  const syncHash = useCallback((route, replace = false) => {
+    const nextHash = `#/${route}`;
+    if (window.location.hash === nextHash) return;
+    if (replace) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+      return;
     }
-  });
-  const clearAuthSession = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("parent_token");
-    localStorage.removeItem("user");
+    window.location.hash = nextHash;
+  }, []);
+
+  useEffect(() => {
+    if (window.location.hash.startsWith("#/") && getPageFromHash() !== initialRoute.hashRoute) {
+      syncHash(initialRoute.hashRoute, true);
+    }
+  }, [initialRoute.hashRoute, syncHash]);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash || "";
+      if (hash && !hash.startsWith("#/")) return;
+      const resolved = resolveRoute(getPageFromHash());
+      setPage(resolved.page);
+      setPortalTab(resolved.portalTab);
+      if (hash.startsWith("#/") && getPageFromHash() !== resolved.hashRoute) {
+        syncHash(resolved.hashRoute, true);
+      }
+    };
+
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, [syncHash]);
+
+  const clearAuthSession = useCallback(() => {
+    clearStoredAuthSession();
     setUser(null);
     setForm(initialForm);
-  };
+  }, []);
+
+  const handleSessionExpired = useCallback(
+    (noticeMessage = "Sesi login Anda telah berakhir. Silakan masuk kembali.") => {
+      setLogoutConfirmOpen(false);
+      setProfileModalOpen(false);
+      clearAuthSession();
+      setSessionNotice(noticeMessage);
+      setPortalTab("students");
+      setPage("auth");
+      syncHash("auth", true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [clearAuthSession, syncHash],
+  );
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const { token, expiresAtMs } = readValidSession();
+    if (!token) {
+      handleSessionExpired();
+      return undefined;
+    }
+
+    let timeoutId;
+    const scheduleExpiryCheck = () => {
+      if (!expiresAtMs) return;
+      const remainingMs = expiresAtMs - Date.now();
+      if (remainingMs <= 0) {
+        handleSessionExpired();
+        return;
+      }
+      timeoutId = window.setTimeout(
+        scheduleExpiryCheck,
+        Math.min(remainingMs, MAX_TIMEOUT_MS),
+      );
+    };
+
+    scheduleExpiryCheck();
+
+    const handleVisibilityOrStorage = () => {
+      const currentToken =
+        localStorage.getItem("token") || localStorage.getItem("parent_token");
+      if (!currentToken || isTokenExpired(currentToken)) {
+        handleSessionExpired();
+      }
+    };
+
+    window.addEventListener("storage", handleVisibilityOrStorage);
+    document.addEventListener("visibilitychange", handleVisibilityOrStorage);
+
+    return () => {
+      if (timeoutId) window.clearTimeout(timeoutId);
+      window.removeEventListener("storage", handleVisibilityOrStorage);
+      document.removeEventListener("visibilitychange", handleVisibilityOrStorage);
+    };
+  }, [user, handleSessionExpired]);
+
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const status = error.response?.status;
+        const requestUrl = String(error.config?.url || "");
+        const errorCode = error.response?.data?.error || "";
+        const isAuthEndpoint =
+          requestUrl.includes("/api/auth/login") ||
+          requestUrl.includes("/api/auth/register");
+
+        if (
+          status === 401 &&
+          !isAuthEndpoint &&
+          (localStorage.getItem("token") ||
+            localStorage.getItem("parent_token") ||
+            errorCode === "TOKEN_EXPIRED" ||
+            errorCode === "INVALID_TOKEN")
+        ) {
+          handleSessionExpired(
+            error.response?.data?.message ||
+              "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+          );
+        }
+
+        return Promise.reject(error);
+      },
+    );
+
+    return () => axios.interceptors.response.eject(interceptorId);
+  }, [handleSessionExpired]);
 
   const navigate = (nextPage) => {
-    const hasToken = Boolean(localStorage.getItem("token"));
-    let activeUser = null;
-    try {
-      const rawUser = localStorage.getItem("user");
-      activeUser = rawUser ? JSON.parse(rawUser) : null;
-    } catch {
-      activeUser = null;
-    }
-
-    if ((nextPage === "portal" || nextPage === "register" || nextPage === "schedule") && !hasToken) {
-      setPage("auth");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    if (nextPage === "dashboard" && (!hasToken || activeUser?.role !== "admin")) {
-      setPage("auth");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    if (nextPage === "portal") {
-      setPortalTab("status");
-      setPage("portal");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    if (nextPage === "register" || nextPage === "schedule") {
-      setPortalTab(nextPage);
-      setPage("portal");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    setPage(nextPage);
+    const resolved = resolveRoute(nextPage);
+    setPortalTab(resolved.portalTab);
+    setPage(resolved.page);
+    syncHash(resolved.hashRoute);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handlePortalTabChange = (nextTab) => {
+    setPortalTab(nextTab);
+    const routeName = nextTab === "students" ? "portal" : nextTab;
+    syncHash(routeName);
+  };
+
   const handleLogout = () => {
+    setLogoutConfirmOpen(false);
     clearAuthSession();
-    setPortalTab("status");
+    setPortalTab("students");
     setPage("home");
+    syncHash("home");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const pageContent = {
     home: <HomePage onNavigate={navigate} />,
-    auth: <AuthPage onNavigate={navigate} onAuthenticated={setUser} />,
+    auth: (
+      <AuthPage
+        onNavigate={navigate}
+        onAuthenticated={(authenticatedUser) => {
+          setSessionNotice("");
+          setUser(authenticatedUser);
+        }}
+        sessionNotice={sessionNotice}
+        onClearSessionNotice={() => setSessionNotice("")}
+      />
+    ),
     portal: (
       <ParentPortalPage
         user={user}
@@ -88,7 +246,7 @@ export default function App() {
         setForm={setForm}
         onNavigate={navigate}
         activeTab={portalTab}
-        onTabChange={setPortalTab}
+        onTabChange={handlePortalTabChange}
       />
     ),
     register: <RegistrationPage form={form} setForm={setForm} onNavigate={navigate} />,
@@ -110,11 +268,32 @@ export default function App() {
           page={page}
           user={user}
           onNavigate={navigate}
-          onLogout={handleLogout}
+          onOpenProfile={() => setProfileModalOpen(true)}
+          onLogout={() => setLogoutConfirmOpen(true)}
         />
       )}
       {pageContent}
       {page !== "dashboard" && <SiteFooter />}
+      <ProfileModal
+        open={profileModalOpen && Boolean(user)}
+        user={user}
+        onClose={() => setProfileModalOpen(false)}
+        onUserUpdated={(updatedUser) => setUser(updatedUser)}
+      />
+      <LogoutConfirmModal
+        open={logoutConfirmOpen && Boolean(user)}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+        userName={user?.name || "Orang Tua Siswa"}
+        userEmail={user?.email || ""}
+        roleLabel={user?.role === "admin" ? "Admin Naira" : "Orang Tua / Wali"}
+        title={
+          user?.role === "admin"
+            ? "Keluar dari Admin Portal?"
+            : "Keluar dari Akun Orang Tua?"
+        }
+        description="Pastikan data pendaftaran anak atau pilihan jadwal terapi sudah tersimpan sebelum mengakhiri sesi."
+      />
     </div>
   );
 }

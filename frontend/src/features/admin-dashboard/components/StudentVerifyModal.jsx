@@ -10,6 +10,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StudentDetailSkeleton } from "@/components/ui/skeleton";
+import { getFriendlyApiError } from "../../../lib/apiError";
+import {
+  applyParentProfileOverride,
+  useParentProfileSync,
+} from "../../../lib/parentProfileSync";
 
 const STATUS_BADGE = {
   pending_verification: {
@@ -54,6 +60,11 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectionNote, setRejectionNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const { overrides: parentProfileOverrides } = useParentProfileSync();
+  const displayStudent = applyParentProfileOverride(
+    student,
+    parentProfileOverrides,
+  );
 
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
@@ -85,8 +96,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err.response?.data?.message ||
-              "Gagal memuat detail formulir siswa.",
+            getFriendlyApiError(err, "Gagal memuat detail formulir siswa."),
           );
         }
       } finally {
@@ -143,15 +153,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
       onVerified?.(res.data?.data);
       onClose();
     } catch (err) {
-      const details = err.response?.data?.details;
-      if (Array.isArray(details) && details.length > 0) {
-        setError(details.map((d) => d.message).join(" "));
-      } else {
-        setError(
-          err.response?.data?.message ||
-            "Gagal memproses verifikasi siswa.",
-        );
-      }
+      setError(getFriendlyApiError(err, "Gagal memproses verifikasi siswa."));
     } finally {
       setSubmitting(false);
     }
@@ -197,10 +199,7 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-14 text-xs font-semibold text-[#7B7696]">
-            <Loader2 size={16} className="animate-spin text-[#0077B6]" />
-            <span>Memuat detail data siswa...</span>
-          </div>
+          <StudentDetailSkeleton />
         ) : student ? (
           <div className="mt-5 space-y-5 text-xs text-[#4A4268]">
             <div className="flex flex-wrap items-start gap-4 rounded-2xl border border-[#EEF0F7] bg-[#F8F9FD] p-4">
@@ -248,13 +247,13 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
                   Orang Tua &amp; Kontak
                 </h3>
                 <p>
-                  Wali: <b>{student.parent_name || "-"}</b>
+                  Wali: <b>{displayStudent?.parent_name || "-"}</b>
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Phone size={12} className="text-[#0077B6]" />
-                  <span>{student.parent_phone || "-"}</span>
+                  <span>{displayStudent?.parent_phone || "-"}</span>
                 </p>
-                <p>Email: {student.parent_email || "-"}</p>
+                <p>Email: {displayStudent?.parent_email || "-"}</p>
                 <p>
                   Darurat 1: <b>{student.emergency_contact_1_phone || "-"}</b>{" "}
                   {student.emergency_contact_1_relation
