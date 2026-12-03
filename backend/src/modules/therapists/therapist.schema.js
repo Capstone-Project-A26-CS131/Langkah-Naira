@@ -3,13 +3,30 @@ const Joi = require('joi');
 // Validasi tambah data terapis baru
 const createTherapistSchema = Joi.object({
   user_id: Joi.string().uuid().allow(null, ''),
+  nip: Joi.string().trim().max(50).allow(null, '').messages({
+    'string.max': 'NIP maksimal 50 karakter.',
+  }),
   name: Joi.string().trim().min(3).max(150).required().messages({
     'string.empty': 'Nama terapis tidak boleh kosong.',
     'any.required': 'Nama terapis wajib diisi.',
   }),
+  jabatan: Joi.string().trim().max(100).allow(null, '').messages({
+    'string.max': 'Jabatan maksimal 100 karakter.',
+  }),
   specialty: Joi.string().trim().min(2).max(100).required().messages({
     'string.empty': 'Spesialisasi terapis tidak boleh kosong.',
     'any.required': 'Spesialisasi terapis wajib diisi.',
+  }),
+  phone: Joi.string()
+    .trim()
+    .pattern(/^[0-9+() -]{9,20}$/)
+    .allow(null, '')
+    .messages({
+      'string.pattern.base': 'Format nomor telepon terapis tidak valid.',
+    }),
+  email: Joi.string().email().trim().lowercase().max(150).allow(null, '').messages({
+    'string.email': 'Format email terapis tidak valid.',
+    'string.max': 'Email terapis maksimal 150 karakter.',
   }),
   room: Joi.string().trim().min(2).max(100).required().messages({
     'string.empty': 'Nama ruangan tidak boleh kosong.',
@@ -23,10 +40,11 @@ const createTherapistSchema = Joi.object({
 });
 
 // Validasi update data terapis
-const updateTherapistSchema = createTherapistSchema.fork(
-  ['name', 'specialty', 'room', 'schedule_days'],
-  (schema) => schema.optional()
-);
+const updateTherapistSchema = createTherapistSchema
+  .fork(['name', 'specialty', 'room', 'schedule_days'], (schema) => schema.optional())
+  .keys({
+    is_active: Joi.boolean().optional(),
+  });
 
 // Validasi pengaturan slot & kuota harian terapis
 const createSlotSchema = Joi.object({

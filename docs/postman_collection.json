@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1f7b539-78f9-4d2a-a5c9-langkahnaira02",
     "name": "Langkah Naira — Backend API Collection (Full Test Suite)",
-    "description": "Koleksi Postman REST API Langkah Naira dengan variasi pengujian komprehensif:\n- Happy Path (Auth, Create Staff User, Submit Form, Upload Foto S3, Search & Filter, Update/Resubmit, Verifikasi Formulir oleh Admin, Soft Delete)\n- Negative & Edge Cases (Role Restriction, Password Complexity, Validasi Kondisional & Rentang Nilai, Empty String Enum, Params/Query Invalid, RBAC Forbidden, Status Locked).",
+    "description": "Koleksi Postman REST API Langkah Naira dengan variasi pengujian komprehensif:\n- Happy Path (Auth, Create Staff User, Submit Form, Upload Foto S3, Search & Filter, Update/Resubmit, Verifikasi Formulir oleh Admin, Soft Delete, Manajemen Terapis & Slot Kuota, Pemesanan & Siklus Status Booking)\n- Negative & Edge Cases (Validasi Joi, Role Restriction, Password Complexity, Validasi Kondisional & Rentang Nilai, Empty String Enum, Params/Query Invalid, Email/NIP Duplikat, Unauthorized, RBAC Forbidden, Status Locked, Reject tanpa catatan, Slot Lampau, Bentrok Jadwal, Transisi Status Ilegal, Proteksi Hapus Terapis Aktif).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,6 +13,11 @@
     },
     {
       "key": "admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "therapist_token",
       "value": "",
       "type": "string"
     },
@@ -29,6 +34,26 @@
     {
       "key": "student_id",
       "value": "STU-2026-001",
+      "type": "string"
+    },
+    {
+      "key": "therapist_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "slot_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "future_slot_date",
+      "value": "2026-12-20",
       "type": "string"
     }
   ],
@@ -104,6 +129,50 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@lknaira.id\",\n  \"password\": \"Admin@1234\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Login Therapist (Auto-Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('therapist_token', json.data.token);",
+                  "        console.log('therapist_token saved!');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"terapis.a@lknaira.id\",\n  \"password\": \"Admin@1234\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/auth/login",
@@ -208,6 +277,23 @@
         },
         {
           "name": "[+] Login Parent Valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('parent_token', json.data.token);",
+                  "        console.log('parent_token saved!');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -1459,6 +1545,827 @@
                 "students",
                 "{{student_id}}",
                 "verify"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Manajemen Terapis & Slot Jadwal (Therapists & Slots)",
+      "item": [
+        {
+          "name": "[+] Tambah Terapis Baru - Admin (Auto-Save therapist_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('therapist_id', json.data.id);",
+                  "        console.log('therapist_id updated to:', json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"TRP-2026-001\",\n  \"name\": \"dr. Rania Kusuma, S.Tr.Kes\",\n  \"jabatan\": \"Koordinator Terapi Wicara\",\n  \"specialty\": \"Terapi Wicara\",\n  \"phone\": \"081290001122\",\n  \"email\": \"rania.terapis@lknaira.id\",\n  \"room\": \"Ruang Melati 01\",\n  \"schedule_days\": \"Senin - Jumat (08:00 - 16:00)\",\n  \"default_max_slots\": 8\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] List Terapis & Ringkasan Kuota Aktif",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Cari Terapis (Nama / Spesialisasi / NIP / Jabatan)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists?search=TRP-2026",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "TRP-2026"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Update Data Terapis - Admin",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jabatan\": \"Kepala Unit Terapi Wicara\",\n  \"phone\": \"081290009988\",\n  \"room\": \"Ruang Melati 02\",\n  \"default_max_slots\": 10,\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists/{{therapist_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "{{therapist_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Tambah Terapis Gagal: NIP Duplikat (Expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nip\": \"TRP-2026-001\",\n  \"name\": \"Terapis Duplikat NIP\",\n  \"specialty\": \"Okupasi Terapi\",\n  \"room\": \"Ruang Anggrek\",\n  \"schedule_days\": \"Senin - Rabu (09:00 - 15:00)\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] RBAC: Parent Tambah Terapis (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Terapis Ilegal\",\n  \"specialty\": \"Terapi Wicara\",\n  \"room\": \"Ruang 01\",\n  \"schedule_days\": \"Senin - Jumat\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Buat Slot Jadwal Terapis - Admin (Auto-Save slot_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('slot_id', json.data.id);",
+                  "        console.log('slot_id updated to:', json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"therapist_id\": \"{{therapist_id}}\",\n  \"slot_date\": \"{{future_slot_date}}\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"10:00\",\n  \"max_quota\": 2\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Buat Slot Gagal: Tanggal/Jam Sudah Lewat (Expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"therapist_id\": \"{{therapist_id}}\",\n  \"slot_date\": \"2025-01-10\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"10:00\",\n  \"max_quota\": 1\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Buat Slot Gagal: Jam Bentrok / Overlap (Expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"therapist_id\": \"{{therapist_id}}\",\n  \"slot_date\": \"{{future_slot_date}}\",\n  \"start_time\": \"09:30\",\n  \"end_time\": \"10:30\",\n  \"max_quota\": 1\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] List Slot Jadwal & Sisa Kuota",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots?therapist_id={{therapist_id}}&date={{future_slot_date}}&status=available",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "therapist_id",
+                  "value": "{{therapist_id}}"
+                },
+                {
+                  "key": "date",
+                  "value": "{{future_slot_date}}"
+                },
+                {
+                  "key": "status",
+                  "value": "available"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Update Kuota / Tutup Slot - Admin",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"max_quota\": 3,\n  \"status\": \"available\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots/{{slot_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots",
+                "{{slot_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Hapus Slot Belum Terpesan - Admin",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists/slots/{{slot_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "slots",
+                "{{slot_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Hapus Terapis Gagal: Masih Ada Booking Aktif (Expect 400)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists/{{therapist_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "{{therapist_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Hapus / Nonaktifkan Terapis - Admin",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/therapists/{{therapist_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "therapists",
+                "{{therapist_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Pemesanan Jadwal Terapi (Bookings & Lifecycle)",
+      "item": [
+        {
+          "name": "[+] Buat Booking Jadwal - Parent Pemilik (Auto-Save booking_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('booking_id', json.data.id);",
+                  "        console.log('booking_id updated to:', json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"service_type\": \"Terapi Wicara Individual\",\n  \"notes\": \"Fokus artikulasi kata sederhana\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Buat Booking Jadwal - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('booking_id', json.data.id);",
+                  "        console.log('booking_id updated to:', json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"service_type\": \"Evaluasi Awal Terapi\",\n  \"notes\": \"Dijadwalkan oleh admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] RBAC: Parent B Booking untuk Siswa Milik Parent A (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"service_type\": \"Terapi Wicara Individual\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] RBAC: Therapist Membuat Booking (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{therapist_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"service_type\": \"Terapi Wicara Individual\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Booking Gagal: Siswa Belum Approved / Slot Sudah Lewat (Expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"service_type\": \"Terapi Wicara Individual\",\n  \"notes\": \"Gunakan student status pending_verification/rejected atau slot_id lampau untuk uji 400\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] List Booking - Parent Scope (Hanya Anak Sendiri)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] List & Filter Semua Booking - Admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings?date={{future_slot_date}}&therapist_id={{therapist_id}}&student_id={{student_id}}&status=confirmed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{future_slot_date}}"
+                },
+                {
+                  "key": "therapist_id",
+                  "value": "{{therapist_id}}"
+                },
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}"
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Batalkan Booking - Parent Pemilik (confirmed -> cancelled)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\",\n  \"notes\": \"Anak berhalangan hadir karena demam\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Selesaikan Booking - Admin / Therapist (confirmed -> completed)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\",\n  \"notes\": \"Sesi terapi berjalan lancar sesuai target\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] RBAC: Parent Ubah Status ke Completed (Expect 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Transisi Status Gagal: Cancelled/Completed Diubah Ulang (Expect 400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\",\n  \"notes\": \"Mencoba membatalkan ulang booking yang sudah selesai/batal\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "status"
               ]
             }
           }

@@ -1,6 +1,12 @@
 const pool = require('../../config/db');
 const { successResponse, errorResponse } = require('../../utils/response');
 
+const ALLOWED_STATUS_TRANSITIONS = {
+  confirmed: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
+
 // 1. Pemesanan & Penguncian Slot Jadwal Otomatis (Zero Double-Booking Engine)
 const createBooking = async (req, res, next) => {
   const client = await pool.connect();
@@ -10,9 +16,43 @@ const createBooking = async (req, res, next) => {
 
     await client.query('BEGIN');
 
+    // Kunci baris siswa (FOR UPDATE) agar pemesanan bersamaan untuk siswa yang sama
+    // diproses secara serial sehingga pengecekan jadwal bentrok bebas race condition/phantom read
+    const studentResult = await client.query(
+      'SELECT id, parent_id, status, deleted_at, full_name FROM students WHERE id = $1 FOR UPDATE',
+      [student_id]
+    );
+    if (studentResult.rows.length === 0 || studentResult.rows[0].deleted_at) {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Data siswa tidak ditemukan atau tidak aktif.', 'STUDENT_NOT_FOUND', 404);
+    }
+
+    const student = studentResult.rows[0];
+
+    if (req.user.role === 'parent' && student.parent_id !== req.user.id) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Akses terlarang. Anda hanya dapat membuat pemesanan jadwal untuk siswa milik Anda sendiri.',
+        'FORBIDDEN',
+        403
+      );
+    }
+
+    if (!['approved', 'active'].includes(student.status)) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Siswa belum disetujui atau belum berstatus aktif untuk melakukan pemesanan jadwal.',
+        'STUDENT_NOT_APPROVED',
+        400
+      );
+    }
+
     // Kunci baris slot agar tidak bisa direbut oleh transaksi lain di detik yang sama
     const slotResult = await client.query(
-      `SELECT s.*, t.name AS therapist_name, t.room
+      `SELECT s.*, t.name AS therapist_name, t.room, t.is_active AS therapist_is_active,
+              ((s.slot_date + s.start_time) <= (NOW() AT TIME ZONE 'Asia/Jakarta')) AS is_past_slot
        FROM therapist_slots s
        JOIN therapists t ON s.therapist_id = t.id
        WHERE s.id = $1
@@ -27,6 +67,26 @@ const createBooking = async (req, res, next) => {
 
     const slot = slotResult.rows[0];
 
+    if (!slot.therapist_is_active) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Terapis untuk slot jadwal ini sedang tidak aktif.',
+        'THERAPIST_INACTIVE',
+        400
+      );
+    }
+
+    if (slot.is_past_slot) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Slot jadwal ini sudah melewati waktu pelaksanaan dan tidak dapat dipesan.',
+        'PAST_SLOT_BOOKING_NOT_ALLOWED',
+        400
+      );
+    }
+
     if (slot.status === 'closed') {
       await client.query('ROLLBACK');
       return errorResponse(res, 'Slot jadwal ini sudah ditutup oleh Admin.', 'SLOT_CLOSED', 400);
@@ -40,13 +100,6 @@ const createBooking = async (req, res, next) => {
         'SLOT_FULL',
         409
       );
-    }
-
-    // Pastikan data siswa ada dan belum dihapus
-    const studentResult = await client.query('SELECT * FROM students WHERE id = $1', [student_id]);
-    if (studentResult.rows.length === 0 || studentResult.rows[0].deleted_at) {
-      await client.query('ROLLBACK');
-      return errorResponse(res, 'Data siswa tidak ditemukan atau tidak aktif.', 'STUDENT_NOT_FOUND', 404);
     }
 
     // Cegah siswa yang sama terdaftar di 2 sesi berbeda pada jam yang beririsan
@@ -94,7 +147,6 @@ const createBooking = async (req, res, next) => {
 
     await client.query('COMMIT');
 
-    const student = studentResult.rows[0];
     return successResponse(
       res,
       'Jadwal terapi berhasil dikunci (Zero Double-Booking).',
@@ -157,6 +209,13 @@ const getAllBookings = async (req, res, next) => {
     const params = [];
     let paramIndex = 1;
 
+    // Parent hanya boleh melihat booking untuk siswa miliknya sendiri
+    if (req.user.role === 'parent') {
+      query += ` AND st.parent_id = $${paramIndex} AND st.deleted_at IS NULL`;
+      params.push(req.user.id);
+      paramIndex++;
+    }
+
     if (date) {
       query += ` AND s.slot_date = $${paramIndex}`;
       params.push(date);
@@ -187,7 +246,7 @@ const getAllBookings = async (req, res, next) => {
   }
 };
 
-// 3. Ubah status sesi (completed / cancelled) & kembalikan kuota jika dibatalkan
+// 3. Ubah status sesi (completed / cancelled) & kembalikan kuota hanya pada transisi confirmed -> cancelled
 const updateBookingStatus = async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -197,7 +256,12 @@ const updateBookingStatus = async (req, res, next) => {
     await client.query('BEGIN');
 
     const bookingResult = await client.query(
-      'SELECT * FROM bookings WHERE id = $1 FOR UPDATE',
+      `SELECT b.*, st.parent_id AS student_parent_id, t.user_id AS therapist_user_id
+       FROM bookings b
+       JOIN students st ON b.student_id = st.id
+       JOIN therapists t ON b.therapist_id = t.id
+       WHERE b.id = $1
+       FOR UPDATE OF b`,
       [id]
     );
 
@@ -207,6 +271,42 @@ const updateBookingStatus = async (req, res, next) => {
     }
 
     const existing = bookingResult.rows[0];
+
+    if (req.user.role === 'parent') {
+      if (existing.student_parent_id !== req.user.id) {
+        await client.query('ROLLBACK');
+        return errorResponse(
+          res,
+          'Akses terlarang. Anda tidak memiliki izin untuk mengubah pemesanan jadwal ini.',
+          'FORBIDDEN',
+          403
+        );
+      }
+
+      if (status !== 'cancelled') {
+        await client.query('ROLLBACK');
+        return errorResponse(
+          res,
+          'Orang tua hanya diizinkan untuk membatalkan pemesanan jadwal.',
+          'FORBIDDEN',
+          403
+        );
+      }
+    }
+
+    if (
+      req.user.role === 'therapist' &&
+      existing.therapist_user_id &&
+      existing.therapist_user_id !== req.user.id
+    ) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Akses terlarang. Anda hanya dapat mengubah status pemesanan untuk jadwal terapis Anda sendiri.',
+        'FORBIDDEN',
+        403
+      );
+    }
 
     if (existing.status === 'cancelled') {
       await client.query('ROLLBACK');
@@ -218,16 +318,47 @@ const updateBookingStatus = async (req, res, next) => {
       );
     }
 
+    if (existing.status === 'completed') {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Pemesanan yang sudah selesai (completed) tidak dapat diubah kembali.',
+        'INVALID_STATUS_TRANSITION',
+        400
+      );
+    }
+
+    const allowedNextStatuses = ALLOWED_STATUS_TRANSITIONS[existing.status] || [];
+    if (!allowedNextStatuses.includes(status)) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        `Transisi status dari '${existing.status}' ke '${status}' tidak diizinkan.`,
+        'INVALID_STATUS_TRANSITION',
+        400
+      );
+    }
+
     const updatedBooking = await client.query(
       `UPDATE bookings
        SET status = $1, notes = COALESCE($2, notes), updated_at = NOW()
-       WHERE id = $3
+       WHERE id = $3 AND status = $4
        RETURNING *`,
-      [status, notes || null, id]
+      [status, notes || null, id, existing.status]
     );
 
-    // Jika dibatalkan, kembalikan 1 kuota slot
-    if (status === 'cancelled') {
+    if (updatedBooking.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Status pemesanan berubah secara bersamaan. Silakan muat ulang dan coba lagi.',
+        'INVALID_STATUS_TRANSITION',
+        409
+      );
+    }
+
+    // Pulihkan 1 kuota slot HANYA pada transisi valid confirmed -> cancelled
+    if (existing.status === 'confirmed' && status === 'cancelled') {
       const slotResult = await client.query(
         'SELECT * FROM therapist_slots WHERE id = $1 FOR UPDATE',
         [existing.slot_id]

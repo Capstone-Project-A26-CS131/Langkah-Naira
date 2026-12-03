@@ -67,4 +67,10 @@ router.put(
   therapistController.updateTherapist
 );
 
+router.delete(
+  '/:id',
+  authorize('admin'),
+  therapistController.deleteTherapist
+);
+
 module.exports = router;

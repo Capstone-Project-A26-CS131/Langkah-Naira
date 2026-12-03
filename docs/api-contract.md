@@ -557,7 +557,451 @@ Menghapus pengajuan formulir siswa secara soft delete (`deleted_at = NOW()`).
 
 ---
 
-## 3. Microservice AI (FastAPI)
+## 3. Modul Manajemen Terapis & Slot Kuota (`/api/therapists`)
+
+Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+### `GET /api/therapists`
+Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan ke depan (`slot_date >= hari ini WIB`, `status != 'closed'`).
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+**Query Parameters:**
+- `search` *(optional)*: Pencarian berdasarkan `name`, `specialty`, `room`, `nip`, atau `jabatan`.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data terapis dan kuota berhasil diambil.",
+  "data": [
+    {
+      "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "user_id": null,
+      "nip": "TRP-2026-001",
+      "name": "dr. Rania Kusuma, S.Tr.Kes",
+      "jabatan": "Koordinator Terapi Wicara",
+      "specialty": "Terapi Wicara",
+      "phone": "081290001122",
+      "email": "rania.terapis@lknaira.id",
+      "room": "Ruang Melati 01",
+      "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+      "is_active": true,
+      "usedSlots": 1,
+      "maxSlots": 2,
+      "created_at": "2026-12-03T05:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### `POST /api/therapists`
+Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
+**Otorisasi:** `admin`
+
+**Request Body:**
+```json
+{
+  "user_id": null,
+  "nip": "TRP-2026-001",
+  "name": "dr. Rania Kusuma, S.Tr.Kes",
+  "jabatan": "Koordinator Terapi Wicara",
+  "specialty": "Terapi Wicara",
+  "phone": "081290001122",
+  "email": "rania.terapis@lknaira.id",
+  "room": "Ruang Melati 01",
+  "schedule_days": "Senin - Jumat (08:00 - 16:00)",
+  "default_max_slots": 8
+}
+```
+> Field wajib: `name`, `specialty`, `room`, `schedule_days`. `nip` bersifat unik (`409 DUPLICATE_NIP` jika duplikat).
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Data terapis baru berhasil ditambahkan.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "user_id": null,
+    "nip": "TRP-2026-001",
+    "name": "dr. Rania Kusuma, S.Tr.Kes",
+    "jabatan": "Koordinator Terapi Wicara",
+    "specialty": "Terapi Wicara",
+    "phone": "081290001122",
+    "email": "rania.terapis@lknaira.id",
+    "room": "Ruang Melati 01",
+    "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+    "maxSlots": 8,
+    "is_active": true,
+    "created_at": "2026-12-03T05:00:00.000Z"
+  }
+}
+```
+
+---
+
+### `PUT /api/therapists/:id`
+Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
+**Otorisasi:** `admin`
+
+**Request Body (Partial update):**
+```json
+{
+  "jabatan": "Kepala Unit Terapi Wicara",
+  "phone": "081290009988",
+  "room": "Ruang Melati 02",
+  "default_max_slots": 10,
+  "is_active": true
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data terapis berhasil diperbarui.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "user_id": null,
+    "nip": "TRP-2026-001",
+    "name": "dr. Rania Kusuma, S.Tr.Kes",
+    "jabatan": "Kepala Unit Terapi Wicara",
+    "specialty": "Terapi Wicara",
+    "phone": "081290009988",
+    "email": "rania.terapis@lknaira.id",
+    "room": "Ruang Melati 02",
+    "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+    "maxSlots": 10,
+    "is_active": true,
+    "updated_at": "2026-12-03T05:10:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
+- `400 NO_DATA_TO_UPDATE` — Tidak ada field yang dikirim.
+- `409 DUPLICATE_NIP` — NIP sudah terdaftar pada terapis lain.
+
+---
+
+### `DELETE /api/therapists/:id`
+Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif.
+**Otorisasi:** `admin`
+
+**Aturan Bisnis:**
+- Jika terapis masih memiliki booking aktif (`status = 'confirmed'`), penghapusan ditolak (`400 THERAPIST_HAS_ACTIVE_BOOKINGS`).
+- Jika terapis hanya memiliki riwayat booking terdahulu (`completed` / `cancelled`), terapis akan dinonaktifkan (`is_active = false`) dan slot kosong (`booked_count = 0`) ditutup (`closed`).
+- Jika belum memiliki riwayat booking, record terapis dihapus permanen.
+
+**Response (200 OK — Hard Delete):**
+```json
+{
+  "success": true,
+  "message": "Data terapis berhasil dihapus.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "deleted": true
+  }
+}
+```
+
+**Response (200 OK — Soft Deactivate karena Riwayat Booking):**
+```json
+{
+  "success": true,
+  "message": "Data terapis dinonaktifkan karena masih memiliki riwayat pemesanan terdahulu.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "is_active": false,
+    "deactivated": true
+  }
+}
+```
+
+**Error (400 Bad Request):**
+- `THERAPIST_HAS_ACTIVE_BOOKINGS` — Terapis masih memiliki jadwal booking aktif (`confirmed`).
+
+---
+
+### `GET /api/therapists/slots`
+Mengambil daftar slot jam praktik terapis beserta sisa kuota.
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+**Query Parameters:**
+- `therapist_id` *(optional)*: UUID terapis
+- `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
+- `status` *(optional)*: `available` | `full` | `closed`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar slot jadwal terapis berhasil diambil.",
+  "data": [
+    {
+      "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+      "specialty": "Terapi Wicara",
+      "room": "Ruang Melati 01",
+      "slot_date": "2026-12-20T00:00:00.000Z",
+      "start_time": "09:00:00",
+      "end_time": "10:00:00",
+      "max_quota": 2,
+      "booked_count": 1,
+      "remaining_quota": 1,
+      "status": "available"
+    }
+  ]
+}
+```
+
+---
+
+### `POST /api/therapists/slots`
+Membuat slot jadwal dan kuota harian terapis.
+**Otorisasi:** `admin`
+
+**Request Body:**
+```json
+{
+  "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+  "slot_date": "2026-12-20",
+  "start_time": "09:00",
+  "end_time": "10:00",
+  "max_quota": 2
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Slot jadwal dan kuota terapis berhasil dibuat.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "slot_date": "2026-12-20T00:00:00.000Z",
+    "start_time": "09:00:00",
+    "end_time": "10:00:00",
+    "max_quota": 2,
+    "booked_count": 0,
+    "status": "available",
+    "created_at": "2026-12-03T05:15:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 INVALID_TIME_RANGE` — Jam selesai tidak lebih akhir dari jam mulai.
+- `400 PAST_SLOT_NOT_ALLOWED` — Tanggal atau jam mulai slot berada di waktu lampau (WIB).
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan atau tidak aktif.
+- `409 OVERLAPPING_SLOT` / `DUPLICATE_SLOT` — Jam slot beririsan atau duplikat dengan slot lain milik terapis pada tanggal yang sama.
+
+---
+
+### `PATCH /api/therapists/slots/:slotId`
+Memperbarui kuota maksimal atau menutup/membuka slot jadwal.
+**Otorisasi:** `admin`
+
+**Request Body (minimal 1 field):**
+```json
+{
+  "max_quota": 3,
+  "status": "available"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Pengaturan slot jadwal berhasil diperbarui.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "max_quota": 3,
+    "booked_count": 1,
+    "status": "available",
+    "updated_at": "2026-12-03T05:20:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 QUOTA_BELOW_BOOKED` — `max_quota` lebih kecil dari jumlah sesi yang sudah terisi (`booked_count`).
+- `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
+
+---
+
+### `DELETE /api/therapists/slots/:slotId`
+Menghapus slot jadwal yang belum dipesan (`booked_count = 0`).
+**Otorisasi:** `admin`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Slot jadwal berhasil dihapus.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 SLOT_HAS_BOOKINGS` — Slot sudah memiliki pemesanan (`booked_count > 0`).
+- `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
+
+---
+
+## 4. Modul Pemesanan Jadwal Terapi (`/api/bookings`)
+
+Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+### `POST /api/bookings`
+Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk mencegah *double booking* dan *race condition*.
+**Otorisasi:** `admin`, `parent` *(parent hanya dapat memesan untuk siswa miliknya sendiri)*
+
+**Request Body:**
+```json
+{
+  "student_id": "STU-2026-001",
+  "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+  "service_type": "Terapi Wicara Individual",
+  "notes": "Fokus artikulasi kata sederhana"
+}
+```
+
+**Validasi & Aturan Bisnis:**
+- Siswa harus ditemukan (`deleted_at IS NULL`) dan berstatus `approved` atau `active`.
+- Untuk role `parent`, `student.parent_id` harus sama dengan user yang login (`403 FORBIDDEN` jika bukan).
+- Terapis harus aktif (`is_active = TRUE`), slot belum melewati waktu pelaksanaan (WIB), tidak berstatus `closed`, dan kuota belum penuh.
+- Siswa tidak boleh memiliki booking aktif lain pada jam yang beririsan (`STUDENT_SCHEDULE_CONFLICT`) maupun di slot yang sama (`DUPLICATE_BOOKING`).
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Jadwal terapi berhasil dikunci (Zero Double-Booking).",
+  "data": {
+    "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "student_id": "STU-2026-001",
+    "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "service_type": "Terapi Wicara Individual",
+    "notes": "Fokus artikulasi kata sederhana",
+    "status": "confirmed",
+    "booked_by": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "student_name": "Naufal Rizky Ramadhan",
+    "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+    "room": "Ruang Melati 01",
+    "slot_date": "2026-12-20T00:00:00.000Z",
+    "start_time": "09:00:00",
+    "end_time": "10:00:00",
+    "remaining_quota": 1,
+    "created_at": "2026-12-03T05:30:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `403 FORBIDDEN` — Parent mencoba memesan untuk siswa milik parent lain, atau role `therapist` mencoba membuat booking.
+- `404 STUDENT_NOT_FOUND` / `SLOT_NOT_FOUND`
+- `400 STUDENT_NOT_APPROVED` / `THERAPIST_INACTIVE` / `PAST_SLOT_BOOKING_NOT_ALLOWED` / `SLOT_CLOSED`
+- `409 SLOT_FULL` / `STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING`
+
+---
+
+### `GET /api/bookings`
+Mengambil daftar pemesanan jadwal terapi.
+**Otorisasi:** `admin`, `therapist`, `parent` *(parent hanya melihat daftar booking milik anaknya sendiri)*
+
+**Query Parameters:**
+- `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
+- `therapist_id` *(optional)*: UUID terapis
+- `student_id` *(optional)*: ID siswa
+- `status` *(optional)*: `confirmed` | `completed` | `cancelled`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar pemesanan jadwal terapi berhasil diambil.",
+  "data": [
+    {
+      "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+      "student_id": "STU-2026-001",
+      "student_name": "Naufal Rizky Ramadhan",
+      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+      "specialty": "Terapi Wicara",
+      "room": "Ruang Melati 01",
+      "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+      "slot_date": "2026-12-20T00:00:00.000Z",
+      "start_time": "09:00:00",
+      "end_time": "10:00:00",
+      "service_type": "Terapi Wicara Individual",
+      "notes": "Fokus artikulasi kata sederhana",
+      "status": "confirmed",
+      "created_at": "2026-12-03T05:30:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### `PATCH /api/bookings/:id/status`
+Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> cancelled`).
+**Otorisasi:**
+- `admin`: dapat mengubah `confirmed -> completed` atau `confirmed -> cancelled`.
+- `therapist`: dapat mengubah booking miliknya sendiri (jika `therapist.user_id` terhubung).
+- `parent`: hanya boleh mengubah booking untuk siswa miliknya sendiri dan **hanya** ke status `cancelled`.
+
+**Aturan State Machine & Kuota:**
+- Transisi yang diizinkan hanya `confirmed -> completed` dan `confirmed -> cancelled`.
+- Status `cancelled` dan `completed` bersifat final (tidak dapat diubah ulang atau dibatalkan kembali).
+- Kuota slot (`booked_count - 1`) dipulihkan secara atomik **hanya** pada transisi valid `confirmed -> cancelled`.
+
+**Request Body:**
+```json
+{
+  "status": "cancelled",
+  "notes": "Anak berhalangan hadir karena demam"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Status pemesanan jadwal berhasil diubah menjadi cancelled.",
+  "data": {
+    "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "student_id": "STU-2026-001",
+    "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "status": "cancelled",
+    "notes": "Anak berhalangan hadir karena demam",
+    "updated_at": "2026-12-03T05:40:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `403 FORBIDDEN` — Parent mengubah booking parent lain, parent mencoba set status selain `cancelled`, atau therapist mengubah booking terapis lain.
+- `404 BOOKING_NOT_FOUND` — Booking tidak ditemukan.
+- `400 BOOKING_ALREADY_CANCELLED` — Booking sudah berstatus `cancelled`.
+- `400 INVALID_STATUS_TRANSITION` — Transisi status tidak valid (misalnya `completed -> cancelled` atau `confirmed -> confirmed`).
+- `409 INVALID_STATUS_TRANSITION` — Perubahan status bersamaan terdeteksi (*optimistic/atomic status guard*).
+
+---
+
+## 5. Microservice AI (FastAPI)
 
 ### `POST /api/v1/extract-registration`
 Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur untuk autofill formulir web.
