@@ -1,6 +1,7 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const FILTER_TABS = [
   { id: "all", label: "Semua", activeCls: "text-[#5B4B9A]" },
@@ -48,6 +49,7 @@ export default function StudentTableSection({
   onRefresh,
   onAddRegistration,
   onOpenVerify,
+  onDeleteStudent,
   onOpenSchedule,
 }) {
   const totalPages = usingFallback ? 1 : Math.max(1, meta.totalPages);
@@ -81,11 +83,10 @@ export default function StudentTableSection({
                 key={tab.id}
                 type="button"
                 onClick={() => onFilterChange(tab.id)}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  selectedFilter === tab.id
-                    ? `bg-white ${tab.activeCls} shadow-sm font-bold`
-                    : "text-[#7B7696] hover:text-[#2D2258]"
-                }`}
+                className={`px-3 py-1.5 rounded-lg transition-all ${selectedFilter === tab.id
+                  ? `bg-white ${tab.activeCls} shadow-sm font-bold`
+                  : "text-[#7B7696] hover:text-[#2D2258]"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -147,11 +148,41 @@ export default function StudentTableSection({
           </thead>
           <tbody className="divide-y divide-[#F6F7FC]">
             {loading ? (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-xs text-[#7B7696]">
-                  Memuat data siswa dari server...
-                </td>
-              </tr>
+              Array.from({ length: 5 }, (_, idx) => (
+                <tr key={idx}>
+                  <td className="py-3.5 px-3">
+                    <Skeleton className="h-3.5 w-24" />
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <Skeleton className="h-6 w-24 rounded-md" />
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <Skeleton className="h-3.5 w-24" />
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-20" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <div className="flex justify-end gap-2">
+                      <Skeleton className="h-7 w-16 rounded-full" />
+                      <Skeleton className="h-7 w-7 rounded-full" />
+                      <Skeleton className="h-7 w-24 rounded-full" />
+                    </div>
+                  </td>
+                </tr>
+              ))
             ) : students.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-xs text-slate-400">
@@ -200,21 +231,35 @@ export default function StudentTableSection({
                       </span>
                     </td>
                     <td className="py-3.5 px-3 text-right">
-                      <div className="inline-flex items-center gap-3">
+                      <div className="inline-flex items-center gap-2.5">
                         {!s.isSample && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenVerify(s.id)}
-                            className={`h-7 rounded-full px-3 text-[11px] font-bold ${
-                              s.status === "pending_verification"
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onOpenVerify(s.id)}
+                              className={`h-7 rounded-full px-3 text-[11px] font-bold ${s.status === "pending_verification"
                                 ? "border-[#F5BE1A] bg-[#FFFCEE] text-[#9A6E00] hover:bg-[#FFF3C4]"
                                 : "border-[#E5E7F1] text-[#0077B6] hover:bg-[#F0F7FF]"
-                            }`}
-                          >
-                            {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
-                          </Button>
+                                }`}
+                            >
+                              {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
+                            </Button>
+                            {onDeleteStudent && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => onDeleteStudent(s)}
+                                aria-label={`Hapus ${s.full_name}`}
+                                title="Hapus siswa"
+                                className="h-7 w-7 rounded-full border-[#FAD7D7] text-[#B33939] hover:bg-[#FDF2F2]"
+                              >
+                                <Trash2 size={12} />
+                              </Button>
+                            )}
+                          </>
                         )}
                         <Button
                           type="button"
@@ -260,11 +305,10 @@ export default function StudentTableSection({
               size="icon"
               disabled={usingFallback}
               onClick={() => onPageChange(pageNum)}
-              className={`w-7 h-7 rounded-lg text-xs font-bold ${
-                currentPage === pageNum
-                  ? "bg-[#5B4B9A] text-white shadow-sm hover:bg-[#493B80]"
-                  : "border border-[#E5E7F1] hover:bg-[#F4F5FA] text-[#5B4B9A]"
-              }`}
+              className={`w-7 h-7 rounded-lg text-xs font-bold ${currentPage === pageNum
+                ? "bg-[#5B4B9A] text-white shadow-sm hover:bg-[#493B80]"
+                : "border border-[#E5E7F1] hover:bg-[#F4F5FA] text-[#5B4B9A]"
+                }`}
             >
               {pageNum}
             </Button>

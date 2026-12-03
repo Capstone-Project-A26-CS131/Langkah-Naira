@@ -6,13 +6,13 @@
   --page-blue: #0077B6;
   --surface-card: #FFFFFF;
   --surface-border: #DCE8F5;
-  --action-green: #2EC300;
-  --action-green-hover: #37FA00;
+  --action-green: #22B559;
+  --action-green-hover: #1C9E4C;
   --action-yellow: #FFF2BC;
   --action-yellow-border: #F2E3A9;
   --action-yellow-text: #6A571B;
-  --action-text: #000000;
-  --action-text-hover: #000000;
+  --action-text: #FFFFFF;
+  --action-text-hover: #FFFFFF;
 }
 
 header.site-header {
@@ -43,16 +43,6 @@ header.site-header.is-scrolled {
 
 .sidebar-nav.theme-action {
   color: var(--action-green);
-}
-
-body,
-.app-shell,
-.ref-landing,
-.admin-dashboard,
-.subpage.registration-page,
-.schedule-page,
-.auth-page {
-  background-color: var(--page-bg);
 }
 
 .ref-landing > section,
@@ -96,7 +86,6 @@ footer {
 .auth-layout,
 .auth-card,
 .rounded-2xl.border,
-.group,
 .ref-admission .bg-white {
   background-color: var(--surface-card);
   border-color: var(--surface-border);
@@ -193,13 +182,24 @@ footer span {
     color: var(--action-green);
   }
 
-  .site-header .main-nav button.text-red-600:not(.theme-action) {
-    color: #FF4F4F;
+  .site-header .main-nav button.mobile-nav-pill:not(.theme-action) {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
   }
 
-  .site-header .main-nav button.text-red-600:not(.theme-action):hover {
-    background-color: rgba(255, 255, 255, 0.12);
-    color: #FF4F4F;
+  .site-header .main-nav button.mobile-nav-pill:not(.theme-action):hover {
+    background-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+
+  .site-header .main-nav button.mobile-logout-btn:not(.theme-action) {
+    background-color: #DC2626;
+    color: #FFFFFF;
+  }
+
+  .site-header .main-nav button.mobile-logout-btn:not(.theme-action):hover {
+    background-color: #B91C1C;
+    color: #FFFFFF;
   }
 
   .site-header .main-nav .theme-action {
