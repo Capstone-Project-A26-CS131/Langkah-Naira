@@ -207,7 +207,7 @@ export default function TherapistsQuotaSection({
               Daftar Karyawan &amp; Kuota Terapi
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              Seluruh data karyawan LK Naira Kencana. Pengisian jadwal terapi &amp; mengajar hanya oleh jabatan Guru dan Wakil Kepala Sekolah.
+              Seluruh data karyawan LK Naira Kencana (11 personel aktif). Pengisian jadwal terapi reguler (ABA, Wicara, SI) ditangani oleh jabatan Guru; Prompter &amp; Konsultan berperan sebagai praktisi pendamping.
             </p>
           </div>
 
@@ -256,11 +256,11 @@ export default function TherapistsQuotaSection({
               { id: "all", label: `Semua Karyawan (${therapists.length})` },
               {
                 id: "teaching",
-                label: `Pengajar / Terapis (${teachingStaff.length})`,
+                label: `Guru Terapis (${teachingStaff.length})`,
               },
               {
                 id: "management",
-                label: `Manajemen & Staf (${managementStaff.length})`,
+                label: `Manajemen & Pendamping (${managementStaff.length})`,
               },
             ].map((tab) => (
               <button
@@ -373,8 +373,14 @@ export default function TherapistsQuotaSection({
                       </span>
                     </div>
                   ) : (
-                    <span className="shrink-0 rounded-full bg-[#F4F5FA] border border-[#E5E7F1] px-2.5 py-1 text-[10px] font-bold text-[#6E698A]">
-                      Non-Pengajar
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+                        therapist.isPractitioner
+                          ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
+                          : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
+                      }`}
+                    >
+                      {therapist.isPractitioner ? "Praktisi Pendamping" : "Non-Pengajar"}
                     </span>
                   )}
                 </div>
@@ -459,7 +465,8 @@ export default function TherapistsQuotaSection({
                         <Briefcase size={13} className="text-[#5B4B9A] shrink-0" />
                         <span>
                           Jabatan: {therapist.jabatan}
-                          {therapist.education ? ` · Pendidikan ${therapist.education}` : ""}
+                          {therapist.specialty ? ` · ${therapist.specialty}` : ""}
+                          {therapist.education ? ` · ${therapist.education}` : ""}
                         </span>
                       </p>
                       {therapist.phone && (

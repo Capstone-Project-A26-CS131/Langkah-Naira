@@ -32,9 +32,12 @@ import TopStudentsCard from "../components/TopStudentsCard";
 import StudentTableSection from "../components/StudentTableSection";
 import StudentVerifyModal from "../components/StudentVerifyModal";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
+import DataScienceInsightsCard from "../components/DataScienceInsightsCard";
 import {
   calendarDays,
   dashboardStats,
+  dsAnalysisPeriod,
+  dsKpiSummary,
   initialStudents,
   programPerformance,
   recentActivities,
@@ -560,6 +563,13 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                   <TopStudentsCard students={topStudents} />
                 </div>
               </div>
+
+              <DataScienceInsightsCard
+                kpiSummary={dsKpiSummary}
+                periodLabel={dsAnalysisPeriod}
+                onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
+                onOpenTherapists={() => handleEmbeddedNavigate("therapists")}
+              />
             </>
           )}
         </div>

@@ -4,9 +4,9 @@ import {
   therapistsQuota,
 } from "../../admin-dashboard/data/dashboardData";
 
-const STORAGE_KEY = "ln_therapy_bookings_v3";
-const SEEDED_INIT_KEY = "ln_therapy_bookings_init_v3";
-const SEEDED_STUDENTS_KEY = "ln_therapy_bookings_seeded_students_v3";
+const STORAGE_KEY = "ln_therapy_bookings_v4";
+const SEEDED_INIT_KEY = "ln_therapy_bookings_init_v4";
+const SEEDED_STUDENTS_KEY = "ln_therapy_bookings_seeded_students_v4";
 const BOOKINGS_UPDATED_EVENT = "ln:bookings-updated";
 
 const DAY_NAMES_SHORT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -131,9 +131,9 @@ function buildDefaultDemoBookings() {
   const pastIso = toLocalIsoDate(pastDate);
 
   const firstTeacher = therapistsQuota[0] || {
-    name: "Ade Nurohman",
+    name: "Pepen Ependi",
     specialty: "Terapi ABA",
-    room: "Ruang Terapi ABA",
+    room: "Ruang Terapi ABA 1",
   };
   const secondTeacher = therapistsQuota[1] || {
     name: "Pepen Ependi",
@@ -260,9 +260,9 @@ export function ensureDemoBookingsForStudents(students = []) {
   const pastIso = toLocalIsoDate(pastDate);
 
   const primaryTeacher = therapistsQuota[0] || {
-    name: "Ade Nurohman",
+    name: "Pepen Ependi",
     specialty: "Terapi ABA",
-    room: "Ruang Terapi ABA",
+    room: "Ruang Terapi ABA 1",
   };
   const thirdTeacher = therapistsQuota[2] || primaryTeacher;
 

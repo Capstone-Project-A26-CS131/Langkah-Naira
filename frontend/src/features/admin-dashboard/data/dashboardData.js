@@ -2,19 +2,19 @@ import syntheticDataset from "../../../data/syntheticDataset.json";
 
 export const SERVICE_META = {
   "Terapi ABA": {
-    room: "Ruang Terapi ABA",
+    room: "Ruang Terapi ABA 1",
     scheduleDays: "Senin (Pekan 1–4) · 08.00–11.30 WIB",
-    maxSlots: 16,
+    maxSlots: 15,
   },
   "Sensory Integration (SI)": {
-    room: "Ruang Sensory Integration",
+    room: "Ruang Sensory Integration (SI)",
     scheduleDays: "Senin – Rabu · 08.00–11.30 WIB",
-    maxSlots: 12,
+    maxSlots: 15,
   },
   "Terapi Wicara": {
-    room: "Ruang Terapi Wicara",
+    room: "Ruang Terapi Wicara 1",
     scheduleDays: "Senin (Pekan 1–4) · 08.00–10.40 WIB",
-    maxSlots: 16,
+    maxSlots: 15,
   },
 };
 
@@ -28,8 +28,6 @@ const ACCENT_PALETTE = [
   { accentCls: "bg-[#FFF0EF] text-[#EE726F]", barCls: "bg-[#EE726F]" },
 ];
 
-const USED_RATIO_BY_INDEX = [11, 14, 10, 13, 12, 9, 12, 11, 10];
-
 function getInitials(fullName = "") {
   const baseName = String(fullName).split(",")[0].trim();
   const words = baseName.split(/\s+/).filter(Boolean);
@@ -40,42 +38,56 @@ function getInitials(fullName = "") {
 }
 
 function formatJabatanLabel(role = "") {
-  const lower = String(role).trim().toLowerCase();
-  if (lower === "wakasek") return "Wakil Kepala Sekolah";
-  if (lower === "kepsek") return "Kepala Sekolah";
-  return String(role).trim() || "Staf";
+  const clean = String(role).trim();
+  const lower = clean.toLowerCase();
+  if (lower === "wakasek" || lower === "wakil kepala sekolah") return "Wakasek";
+  if (lower === "kepsek" || lower === "kepala sekolah") return "Kepsek";
+  return clean || "Staf";
 }
 
 export const syntheticEmployees = syntheticDataset.employees || [];
 export const syntheticTeachers = syntheticDataset.teachers || [];
 export const syntheticStudents = syntheticDataset.students || [];
 export const syntheticSchedules = syntheticDataset.schedules || [];
+export const dsRooms = syntheticDataset.rooms || [];
+export const dsKpiSummary = syntheticDataset.kpi_summary || null;
+export const dsAnalysisPeriod = syntheticDataset.analysis_period || "";
 
 export const therapistsQuota = syntheticTeachers.map((teacher, idx) => {
-  const specialty = SERVICE_KEYS[idx % SERVICE_KEYS.length];
+  const specialty = SERVICE_META[teacher.specialty]
+    ? teacher.specialty
+    : SERVICE_KEYS[idx % SERVICE_KEYS.length];
   const meta = SERVICE_META[specialty];
   const palette = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
-  const usedSlots = Math.min(meta.maxSlots, USED_RATIO_BY_INDEX[idx] ?? 10);
+  const maxSlots = Number(teacher.weekly_capacity) || meta.maxSlots;
+  const utilizationPct = Number(teacher.utilization_pct || 0);
+  const usedSlots = Math.min(
+    maxSlots,
+    Math.max(0, Math.round((utilizationPct / 100) * maxSlots)),
+  );
 
   return {
-    id: `GR-${String(idx + 1).padStart(2, "0")}`,
+    id: teacher.terapis_id || `TRP-${String(idx + 1).padStart(3, "0")}`,
     nip: teacher.nip,
     name: teacher.name,
     nickname: teacher.nickname,
     jabatan: formatJabatanLabel(teacher.role),
     canTeach: true,
-    isManagement: String(teacher.role || "").trim().toLowerCase() !== "guru",
+    isPractitioner: true,
+    isManagement: false,
     initials: getInitials(teacher.name),
     specialty,
-    room: meta.room,
+    room: teacher.room || meta.room,
     scheduleDays: meta.scheduleDays,
     phone: teacher.phone,
     email: teacher.email,
     education: teacher.education,
     joinedAt: teacher.joined_at,
+    dailyCapacity: Number(teacher.daily_capacity) || 5,
+    utilizationPct,
     usedSlots,
-    maxSlots: meta.maxSlots,
-    status: usedSlots >= meta.maxSlots ? "Penuh" : "Tersedia",
+    maxSlots,
+    status: usedSlots >= maxSlots ? "Penuh" : "Tersedia",
     accentCls: palette.accentCls,
     barCls: palette.barCls,
   };
@@ -87,25 +99,29 @@ export const employeesData = syntheticEmployees.map((emp, idx) => {
     return matchedTherapist;
   }
   const palette = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
+  const isPractitioner = Boolean(emp.is_practitioner);
   return {
-    id: `EMP-${String(idx + 1).padStart(2, "0")}`,
+    id: emp.terapis_id || `EMP-${String(idx + 1).padStart(3, "0")}`,
     nip: emp.nip,
     name: emp.name,
     nickname: emp.nickname,
     jabatan: formatJabatanLabel(emp.role),
     canTeach: false,
-    isManagement: true,
+    isPractitioner,
+    isManagement: !isPractitioner,
     initials: getInitials(emp.name),
-    specialty: "",
-    room: "",
-    scheduleDays: "",
+    specialty: emp.specialty || "",
+    room: emp.room || "",
+    scheduleDays: isPractitioner ? "Sesuai jadwal pendampingan / asesmen" : "",
     phone: emp.phone,
     email: emp.email,
     education: emp.education,
     joinedAt: emp.joined_at,
+    dailyCapacity: Number(emp.daily_capacity) || 0,
+    utilizationPct: Number(emp.utilization_pct || 0),
     usedSlots: 0,
     maxSlots: 0,
-    status: "Non-Pengajar",
+    status: isPractitioner ? "Praktisi Pendamping" : "Non-Pengajar",
     accentCls: palette.accentCls,
     barCls: palette.barCls,
   };
@@ -122,15 +138,15 @@ export const dashboardStats = [
   },
   {
     id: "sessions",
-    label: "Sesi Hari Ini",
-    value: String(syntheticDataset.summary?.total_scheduled_sessions ?? syntheticSchedules.length),
+    label: "Sesi Terjadwal",
+    value: String(syntheticDataset.summary?.total_master_sessions ?? syntheticSchedules.length),
     accentBorder: "border-l-[#5B4B9A]",
     iconBg: "bg-[#F2EFFA]",
     iconColor: "text-[#5B4B9A]",
   },
   {
     id: "therapists",
-    label: "Terapis Aktif",
+    label: "Guru Terapis Aktif",
     value: String(syntheticDataset.summary?.total_teachers ?? therapistsQuota.length),
     accentBorder: "border-l-[#F5BE1A]",
     iconBg: "bg-[#FFF9E6]",
@@ -153,7 +169,7 @@ export const initialStudents = syntheticStudents.map((student, idx) => {
     therapistsQuota[idx % therapistsQuota.length];
 
   return {
-    id: `NIS-${student.nis}`,
+    id: student.siswa_id || `NIS-${student.nis}`,
     nis: student.nis,
     name: student.name,
     registered: syntheticDataset.academic_year || "TA Ganjil 2026/2027",
@@ -242,7 +258,7 @@ export const programPerformance = PROGRAM_COLORS.map((item) => {
   const percent = Math.round((count / totalSessions) * 100);
   return {
     ...item,
-    sublabel: `${count} dari ${totalSessions} sesi terjadwal`,
+    sublabel: `${count} dari ${totalSessions} sesi (12 pekan)`,
     percent,
   };
 });

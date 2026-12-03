@@ -1,25 +1,24 @@
 import { useEffect, useState } from "react";
 import { employeesData, SERVICE_META } from "../data/dashboardData";
 
-const STORAGE_KEY = "ln_employees_v1";
+const STORAGE_KEY = "ln_employees_v2";
 const EMPLOYEES_UPDATED_EVENT = "ln:employees-updated";
 
 export const JABATAN_OPTIONS = [
   "Guru",
-  "Wakil Kepala Sekolah",
-  "Kepala Sekolah",
-  "Ketua Yayasan",
   "Prompter",
   "Konsultan",
+  "Wakasek",
+  "Kepsek",
+  "Ketua Yayasan",
 ];
 
-export const TEACHING_JABATAN = new Set(["Guru", "Wakil Kepala Sekolah"]);
+export const TEACHING_JABATAN = new Set(["Guru"]);
+export const PRACTITIONER_JABATAN = new Set(["Guru", "Prompter", "Konsultan"]);
 export const MANAGEMENT_JABATAN = new Set([
-  "Wakil Kepala Sekolah",
-  "Kepala Sekolah",
+  "Wakasek",
+  "Kepsek",
   "Ketua Yayasan",
-  "Prompter",
-  "Konsultan",
 ]);
 export const SERVICE_OPTIONS = Object.keys(SERVICE_META);
 
@@ -104,6 +103,7 @@ export function validateEmployeeEdit(
   }
 
   const canTeach = TEACHING_JABATAN.has(jabatan);
+  const isPractitioner = PRACTITIONER_JABATAN.has(jabatan);
   const isManagement = MANAGEMENT_JABATAN.has(jabatan);
 
   const activeForEmployee = activeBookings.filter(
@@ -153,21 +153,39 @@ export function validateEmployeeEdit(
     nip,
     jabatan,
     canTeach,
+    isPractitioner,
     isManagement,
     initials: getInitials(name),
     email,
     phone,
     education: String(draft.education || existing.education || "").trim(),
-    specialty,
-    room,
-    scheduleDays,
+    specialty: canTeach
+      ? specialty
+      : isPractitioner
+        ? existing.specialty ||
+          (jabatan === "Prompter"
+            ? "Pendamping / Prompter Terapi"
+            : "Konsultan Psikologi & Asesmen")
+        : "",
+    room: canTeach
+      ? room
+      : isPractitioner
+        ? existing.room || "Ruang Terapi & Kelas Pendamping"
+        : "",
+    scheduleDays: canTeach
+      ? scheduleDays
+      : isPractitioner
+        ? existing.scheduleDays || "Sesuai jadwal pendampingan / asesmen"
+        : "",
     usedSlots,
     maxSlots,
     status: canTeach
       ? usedSlots >= maxSlots
         ? "Penuh"
         : "Tersedia"
-      : "Non-Pengajar",
+      : isPractitioner
+        ? "Praktisi Pendamping"
+        : "Non-Pengajar",
   };
 
   return { error: "", cleanPatch };
@@ -198,7 +216,7 @@ export function validateEmployeeDelete(
       (e) => e.id !== targetId && e.canTeach,
     ).length;
     if (remainingTeachers === 0) {
-      return "Minimal harus tersisa 1 karyawan berjabatan Guru atau Wakil Kepala Sekolah untuk mengisi jadwal terapi.";
+      return "Minimal harus tersisa 1 karyawan berjabatan Guru untuk mengisi jadwal terapi.";
     }
   }
 

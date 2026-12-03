@@ -71,7 +71,7 @@ export default function SchedulePage({
   const [weekOffset, setWeekOffset] = useState(0);
   const weekDays = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
   const { teachingEmployees } = useEmployees();
-  const defaultTeacherName = teachingEmployees[0]?.name || "Ade Nurohman";
+  const defaultTeacherName = teachingEmployees[0]?.name || "Pepen Ependi";
   const [therapist, setTherapist] = useState(defaultTeacherName);
   const {
     bookings,
