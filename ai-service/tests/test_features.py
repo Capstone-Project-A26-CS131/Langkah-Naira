@@ -1,0 +1,71 @@
+"""Tes fitur token. Teks fiktif."""
+
+from ml.features import sent2features, token_features, word_shape
+from ml.preprocessing import tokenize
+
+TEXT = "anak saya Budi lahir 10 Maret 2019 di Bekasi kontak 0812-0000-0012"
+
+
+def idx(tokens, word):
+    return [t.text for t in tokens].index(word)
+
+
+def test_word_shape():
+    assert word_shape("Budi") == "Xx"
+    assert word_shape("2019") == "d"
+    assert word_shape("0812-0000-0012") == "d-d-d"
+    assert word_shape("ADHD") == "X"
+
+
+def test_jumlah_fitur_sama_dengan_jumlah_token():
+    tokens = tokenize(TEXT)
+    assert len(sent2features(tokens)) == len(tokens)
+
+
+def test_fitur_sendiri_dan_huruf_kecil():
+    tokens = tokenize(TEXT)
+    f = token_features(tokens, idx(tokens, "Budi"))
+    assert f["lower"] == "budi"
+    assert f["is_title"] is True
+    assert f["shape"] == "Xx"
+
+
+def test_konteks_tetangga_dan_kata_sekitar():
+    tokens = tokenize(TEXT)
+    f = token_features(tokens, idx(tokens, "Budi"))
+    assert f["-1:lower"] == "saya"
+    assert f["+1:lower"] == "lahir"
+    assert f["-2:lower"] == "anak"
+    assert f["+2:lower"] == "10"
+
+
+def test_penanda_awal_dan_akhir_teks():
+    tokens = tokenize(TEXT)
+    assert token_features(tokens, 0).get("BOS") is True
+    assert token_features(tokens, len(tokens) - 1).get("EOS") is True
+    assert "BOS" not in token_features(tokens, 3)
+
+
+def test_telepon_dan_tanggal_numerik_terdeteksi():
+    tokens = tokenize("kontak 0812-0000-0012 lahir 10/03/2019 kode 1234")
+    phone = token_features(tokens, idx(tokens, "0812-0000-0012"))
+    date = token_features(tokens, idx(tokens, "10/03/2019"))
+    other = token_features(tokens, idx(tokens, "1234"))
+    assert phone["is_phone_like"] and not phone["is_date_numeric"]
+    assert date["is_date_numeric"] and not date["is_phone_like"]
+    assert not other["is_phone_like"]
+
+
+def test_fitur_leksikon_hanya_ada_saat_diaktifkan():
+    tokens = tokenize(TEXT)
+    i = idx(tokens, "Maret")
+    assert "is_month" not in token_features(tokens, i, use_lexicon=False)
+    assert token_features(tokens, i, use_lexicon=True)["is_month"] is True
+    # tetangga juga membawa fitur leksikon: token sebelum 'Maret' adalah '10'
+    assert token_features(tokens, idx(tokens, "2019"), use_lexicon=True)["-1:is_month"] is True
+
+
+def test_fitur_tidak_bergantung_pada_huruf_besar_kecil_untuk_leksikon():
+    tokens = tokenize("tinggal dengan NENEK")
+    f = token_features(tokens, idx(tokens, "NENEK"), use_lexicon=True)
+    assert f["is_kinship"] is True and f["is_upper"] is True
