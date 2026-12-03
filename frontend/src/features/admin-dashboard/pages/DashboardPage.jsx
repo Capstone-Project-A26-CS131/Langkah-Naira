@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
   Activity,
+  BarChart3,
   CalendarDays,
   FileText,
   HeartHandshake,
@@ -33,6 +34,7 @@ import StudentTableSection from "../components/StudentTableSection";
 import StudentVerifyModal from "../components/StudentVerifyModal";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
 import DataScienceInsightsCard from "../components/DataScienceInsightsCard";
+import StreamlitDashboardSection from "../components/StreamlitDashboardSection";
 import {
   dashboardStats,
   dsAnalysisPeriod,
@@ -283,6 +285,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     { id: "bookingHistory", label: "Riwayat Booking", icon: <History size={16} />, tab: "bookingHistory" },
     { id: "students", label: "Data Siswa ABK", icon: <Users size={16} />, tab: "students" },
     { id: "therapists", label: "Daftar Karyawan", icon: <HeartHandshake size={16} />, tab: "therapists" },
+    { id: "dsAnalytics", label: "Analitik DS", icon: <BarChart3 size={16} />, tab: "dsAnalytics" },
   ];
 
   const handleMenuSelect = (item) => {
@@ -309,7 +312,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       target === "register" ||
       target === "schedule" ||
       target === "students" ||
-      target === "therapists"
+      target === "therapists" ||
+      target === "dsAnalytics"
     ) {
       setActiveTab(target);
       setActiveNavId(target);
@@ -541,6 +545,13 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               />
               <ProgramPerformanceCard programs={programPerformance} />
             </div>
+          ) : activeTab === "dsAnalytics" ? (
+            <StreamlitDashboardSection
+              kpiSummary={dsKpiSummary}
+              periodLabel={dsAnalysisPeriod}
+              onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
+              onOpenTherapists={() => handleEmbeddedNavigate("therapists")}
+            />
           ) : (
             <>
               <StatCardsGrid stats={resolvedStats} />
@@ -568,6 +579,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 periodLabel={dsAnalysisPeriod}
                 onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
                 onOpenTherapists={() => handleEmbeddedNavigate("therapists")}
+                onOpenDsAnalytics={() => handleEmbeddedNavigate("dsAnalytics")}
               />
             </>
           )}

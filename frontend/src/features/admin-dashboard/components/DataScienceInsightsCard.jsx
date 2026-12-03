@@ -13,6 +13,7 @@ export default function DataScienceInsightsCard({
   periodLabel = "",
   onOpenSchedule,
   onOpenTherapists,
+  onOpenDsAnalytics,
 }) {
   if (!kpiSummary) return null;
 
@@ -48,6 +49,15 @@ export default function DataScienceInsightsCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenDsAnalytics && (
+            <button
+              type="button"
+              onClick={onOpenDsAnalytics}
+              className="rounded-full border border-[#DDD3F0] bg-[#FAF8FE] px-3 py-1.5 text-[11px] font-bold text-[#524480] hover:bg-[#F3EEFA] transition-colors"
+            >
+              Buka Grafik &amp; Streamlit
+            </button>
+          )}
           {onOpenTherapists && (
             <button
               type="button"
