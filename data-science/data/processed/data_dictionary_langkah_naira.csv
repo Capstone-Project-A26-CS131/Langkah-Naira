@@ -1,0 +1,12 @@
+tabel,kolom,tipe,deskripsi
+dim_terapis_clean.csv,terapis_id,string,Primary Key unik personel/terapis (TRP-001 s.d. TRP-011).
+dim_terapis_clean.csv,spesialisasi_layanan,string,"Bidang layanan utama (Terapi ABA, Terapi Wicara, Sensory Integration (SI), Pendamping, Konsultan, Manajemen)."
+dim_terapis_clean.csv,kapasitas_sesi_harian,integer,Batas maksimal sesi terapi per hari per praktisi untuk menjaga kualitas penanganan.
+dim_ruangan_clean.csv,ruangan_id,string,Primary Key unik ruangan terapi (RNG-01 s.d. RNG-04).
+dim_ruangan_clean.csv,kapasitas_anak,integer,Kapasitas maksimal siswa dalam satu slot waktu bersamaan pada ruangan tersebut.
+dim_siswa_clean.csv,siswa_id,string,Primary Key unik siswa aktif (SIS-001 s.d. SIS-014).
+dim_siswa_clean.csv,kategori_kebutuhan,string,"Kategori kebutuhan khusus terstandar (ASD, ADHD, GDD, DS)."
+dim_siswa_clean.csv,potensi_hemat_menit,float,"Selisih waktu input manual dikurangi target formulir digital web (3,5 menit)."
+fact_sesi_terapi_clean.csv,sesi_id,string,Primary Key unik transaksi sesi terapi (SES-0001 s.d. SES-0252).
+fact_sesi_terapi_clean.csv,is_slot_terisi_efektif,integer (0/1),Bernilai 1 jika siswa hadir sesuai jadwal atau slot berhasil dialihkan via kebijakan switch.
+fact_sesi_terapi_clean.csv,is_bentrok_jadwal,integer (0/1),Bernilai 1 jika terjadi tumpang tindih penugasan terapis atau melebihi kapasitas ruangan pada tanggal & jam mulai yang sama.

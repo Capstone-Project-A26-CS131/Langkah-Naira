@@ -1,0 +1,12 @@
+terapis_id,nip,nama_lengkap,nama_panggilan,jabatan,pendidikan_terakhir,tanggal_bergabung,spesialisasi_layanan,kapasitas_sesi_harian,is_praktisi_terapi,status_aktif,label_data
+TRP-001,2018.0200.1002,"Hafsari K Dewi, S.Psi",Dewi,Ketua Yayasan,S1,Februari 2018,Manajemen & Asesmen Psikologi,2,False,Aktif,DATA_ASLI_TERAPIS
+TRP-002,2020.0700.2003,"Mu'awiyah, S.Kom",Lily,Kepsek,S1,Juli 2020,Manajemen Sekolah & Administrasi,0,False,Aktif,DATA_ASLI_TERAPIS
+TRP-003,2019.0800.3004,M. Syahdilah Fikri,Fikri,Wakasek,SMK,Agustus 2019,Manajemen Operasional & Jadwal,0,False,Aktif,DATA_ASLI_TERAPIS
+TRP-004,2018.0300.5005,Mardiawati,Wati,Prompter,SMP,Maret 2018,Pendamping / Prompter Terapi,5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-005,2024.0400.4007,Pepen Ependi,Pepen,Guru,SMA,16 April 2024,Terapi ABA,5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-006,2024.0900.4008,"Rani Sanganram, A.Md",Rani,Guru,D3,11 September 2024,Terapi Wicara,5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-007,2024.1000.6010,"Ferdy Muzzamil, M.Psi., Psikolog",Ferdy,Konsultan,S2,01 September 2024,Konsultan Psikologi & Asesmen,3,True,Aktif,DATA_ASLI_TERAPIS
+TRP-008,2025.0400.4011,"Aloysius Raditya Vendi Ardianro, S.Pd.",Radit,Guru,S1,21 April 2025,Sensory Integration (SI),5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-009,2025.0400.4012,Reza Anggara Saputra,Reza,Guru,SMP,21 April 2025,Terapi ABA,5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-010,2026.01004.4013,Naya Dita Chairunnisa,Naya,Guru,S1,08 Januari 2026,Terapi Wicara,5,True,Aktif,DATA_ASLI_TERAPIS
+TRP-011,2026.1004.4014,Sabrina Sharim Al Machtiroh,Firoh,Guru,SMK,29 September 2026,Sensory Integration (SI),4,True,Aktif,DATA_ASLI_TERAPIS

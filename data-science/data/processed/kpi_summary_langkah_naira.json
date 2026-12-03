@@ -1,0 +1,113 @@
+{
+  "project_name": "Langkah Naira - Sistem Informasi Manajemen & Penjadwalan Terapi LK Naira Kencana",
+  "team_id": "A26-CS131",
+  "periode_analisis": "12 Pekan Operasional (Agustus - Oktober 2026)",
+  "bq1_kehadiran_dan_switch": {
+    "total_sesi_terjadwal": 252,
+    "hadir_terjadwal": 221,
+    "tingkat_hadir_murni_pct": 87.7,
+    "dialihkan_switch": 20,
+    "kontribusi_switch_pct": 7.94,
+    "total_slot_terisi_efektif": 241,
+    "tingkat_terisi_efektif_pct": 95.63,
+    "slot_kosong_tanpa_kabar": 11
+  },
+  "bq2_utilisasi_praktisi": {
+    "total_karyawan_aktif": 11,
+    "total_praktisi_terapi_pendamping": 8,
+    "praktisi_tertinggi": [
+      {
+        "terapis_id": "TRP-011",
+        "nama_panggilan": "Firoh",
+        "spesialisasi_layanan": "Sensory Integration (SI)",
+        "utilisasi_hari_tugas_pct": 105.5
+      },
+      {
+        "terapis_id": "TRP-009",
+        "nama_panggilan": "Reza",
+        "spesialisasi_layanan": "Terapi ABA",
+        "utilisasi_hari_tugas_pct": 86.6
+      },
+      {
+        "terapis_id": "TRP-008",
+        "nama_panggilan": "Radit",
+        "spesialisasi_layanan": "Sensory Integration (SI)",
+        "utilisasi_hari_tugas_pct": 85.6
+      },
+      {
+        "terapis_id": "TRP-005",
+        "nama_panggilan": "Pepen",
+        "spesialisasi_layanan": "Terapi ABA",
+        "utilisasi_hari_tugas_pct": 83.4
+      },
+      {
+        "terapis_id": "TRP-006",
+        "nama_panggilan": "Rani",
+        "spesialisasi_layanan": "Terapi Wicara",
+        "utilisasi_hari_tugas_pct": 80.0
+      },
+      {
+        "terapis_id": "TRP-010",
+        "nama_panggilan": "Naya",
+        "spesialisasi_layanan": "Terapi Wicara",
+        "utilisasi_hari_tugas_pct": 80.0
+      },
+      {
+        "terapis_id": "TRP-007",
+        "nama_panggilan": "Ferdy",
+        "spesialisasi_layanan": "Konsultan Psikologi & Asesmen",
+        "utilisasi_hari_tugas_pct": 0.0
+      },
+      {
+        "terapis_id": "TRP-004",
+        "nama_panggilan": "Wati",
+        "spesialisasi_layanan": "Pendamping / Prompter Terapi",
+        "utilisasi_hari_tugas_pct": 0.0
+      }
+    ]
+  },
+  "bq3_okupansi_ruangan": [
+    {
+      "ruangan_id": "RNG-01",
+      "nama_ruangan": "Ruang Terapi ABA 1",
+      "total_sesi_terpakai": 51,
+      "okupansi_terjadwal_pct": 35.42,
+      "okupansi_efektif_pct": 32.64
+    },
+    {
+      "ruangan_id": "RNG-02",
+      "nama_ruangan": "Ruang Terapi Wicara 1",
+      "total_sesi_terpakai": 48,
+      "okupansi_terjadwal_pct": 33.33,
+      "okupansi_efektif_pct": 31.25
+    },
+    {
+      "ruangan_id": "RNG-03",
+      "nama_ruangan": "Ruang Sensory Integration (SI)",
+      "total_sesi_terpakai": 153,
+      "okupansi_terjadwal_pct": 106.25,
+      "okupansi_efektif_pct": 103.47
+    },
+    {
+      "ruangan_id": "RNG-04",
+      "nama_ruangan": "Ruang Terapi & Kelas Pendamping",
+      "total_sesi_terpakai": 0,
+      "okupansi_terjadwal_pct": 0.0,
+      "okupansi_efektif_pct": 0.0
+    }
+  ],
+  "bq4_deteksi_bentrok": {
+    "total_sesi_bentrok_terapis": 24,
+    "total_sesi_overload_ruangan": 6,
+    "total_sesi_terdampak_konflik": 24,
+    "hari_terpadat": "Senin (151 sesi terjadwal; 14 sesi terdampak bentrok)"
+  },
+  "bq5_pendaftaran_dan_digitalisasi": {
+    "total_siswa_aktif": 14,
+    "siswa_baru_2026": 6,
+    "rata_durasi_manual_menit": 20.95,
+    "target_durasi_digital_menit": 3.5,
+    "rata_hemat_waktu_menit": 17.45,
+    "persentase_efisiensi_waktu_pct": 83.29
+  }
+}
