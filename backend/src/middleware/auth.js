@@ -1,18 +1,6 @@
 const jwt = require('jsonwebtoken');
-const pool = require('../config/db');
+const queryWithRetry = require('../utils/queryWithRetry');
 const { errorResponse } = require('../utils/response');
-
-// Retry once on connection reset when serverless compute resumes
-const queryWithRetry = async (queryText, params) => {
-  try {
-    return await pool.query(queryText, params);
-  } catch (err) {
-    if (err.code === 'ECONNRESET' || err.message?.includes('ECONNRESET') || err.message?.includes('Connection terminated')) {
-      return await pool.query(queryText, params);
-    }
-    throw err;
-  }
-};
 
 const verifyToken = async (req, res, next) => {
   try {
