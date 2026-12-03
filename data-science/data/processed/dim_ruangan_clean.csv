@@ -1,0 +1,5 @@
+ruangan_id,nama_ruangan,jenis_layanan_utama,kapasitas_anak,label_data
+RNG-01,Ruang Terapi ABA 1,Terapi ABA,1,DATA_DUMMY_RUANGAN
+RNG-02,Ruang Terapi Wicara 1,Terapi Wicara,1,DATA_DUMMY_RUANGAN
+RNG-03,Ruang Sensory Integration (SI),Sensory Integration (SI),2,DATA_DUMMY_RUANGAN
+RNG-04,Ruang Terapi & Kelas Pendamping,Multi-Layanan / Switch,2,DATA_DUMMY_RUANGAN
