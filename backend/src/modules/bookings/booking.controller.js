@@ -296,8 +296,7 @@ const updateBookingStatus = async (req, res, next) => {
 
     if (
       req.user.role === 'therapist' &&
-      existing.therapist_user_id &&
-      existing.therapist_user_id !== req.user.id
+      (!existing.therapist_user_id || existing.therapist_user_id !== req.user.id)
     ) {
       await client.query('ROLLBACK');
       return errorResponse(

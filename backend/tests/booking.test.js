@@ -32,6 +32,8 @@ describe('Bookings Authorization & Ownership API (/api/bookings)', () => {
   let bookingByParent1Id = '';
   let bookingByParent2Id = '';
   const extraBookingIds = [];
+  const extraSlotIds = [];
+  const extraTherapistIds = [];
 
   const createdUserEmails = [parent1Email, parent2Email, therapist1Email, therapist2Email];
 
@@ -237,11 +239,11 @@ describe('Bookings Authorization & Ownership API (/api/bookings)', () => {
     if (bookingIds.length > 0) {
       await pool.query('DELETE FROM bookings WHERE id = ANY($1::uuid[])', [bookingIds]);
     }
-    const slotIds = [slot1Id, slot2Id, slot3Id, slot4Id, overlapSlotAId, overlapSlotBId].filter(Boolean);
+    const slotIds = [slot1Id, slot2Id, slot3Id, slot4Id, overlapSlotAId, overlapSlotBId, ...extraSlotIds].filter(Boolean);
     if (slotIds.length > 0) {
       await pool.query('DELETE FROM therapist_slots WHERE id = ANY($1::uuid[])', [slotIds]);
     }
-    const therapistIds = [therapistId, therapist2Id].filter(Boolean);
+    const therapistIds = [therapistId, therapist2Id, ...extraTherapistIds].filter(Boolean);
     if (therapistIds.length > 0) {
       await pool.query('DELETE FROM therapists WHERE id = ANY($1::uuid[])', [therapistIds]);
     }
@@ -394,6 +396,57 @@ describe('Bookings Authorization & Ownership API (/api/bookings)', () => {
 
       expect(res.statusCode).toBe(403);
       expect(res.body.error).toBe('FORBIDDEN');
+    });
+
+    test('[-] Therapist dilarang mengubah status booking untuk terapis yang user_id-nya belum tertaut (NULL) (403 FORBIDDEN)', async () => {
+      const unlinkedTherapistRes = await request(app)
+        .post('/api/therapists')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          user_id: null,
+          name: `Terapis Unlinked ${uniqueSuffix}`,
+          specialty: 'Sensori Integrasi',
+          room: 'Ruang Sensori Test',
+          schedule_days: 'Senin - Jumat, 08:00 - 15:00',
+          default_max_slots: 5,
+        });
+      expect(unlinkedTherapistRes.statusCode).toBe(201);
+      const unlinkedTherapistId = unlinkedTherapistRes.body.data.id;
+      extraTherapistIds.push(unlinkedTherapistId);
+
+      const unlinkedSlotRes = await request(app)
+        .post('/api/therapists/slots')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          therapist_id: unlinkedTherapistId,
+          slot_date: '2027-06-17',
+          start_time: '09:00',
+          end_time: '10:00',
+          max_quota: 5,
+        });
+      expect(unlinkedSlotRes.statusCode).toBe(201);
+      const unlinkedSlotId = unlinkedSlotRes.body.data.id;
+      extraSlotIds.push(unlinkedSlotId);
+
+      const unlinkedBookingRes = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          student_id: approvedStudent1Id,
+          slot_id: unlinkedSlotId,
+          service_type: 'Sensori Integrasi',
+        });
+      expect(unlinkedBookingRes.statusCode).toBe(201);
+      const unlinkedBookingId = unlinkedBookingRes.body.data.id;
+      extraBookingIds.push(unlinkedBookingId);
+
+      const patchRes = await request(app)
+        .patch(`/api/bookings/${unlinkedBookingId}/status`)
+        .set('Authorization', `Bearer ${therapist1Token}`)
+        .send({ status: 'completed' });
+
+      expect(patchRes.statusCode).toBe(403);
+      expect(patchRes.body.error).toBe('FORBIDDEN');
     });
 
     test('[+] Parent berhasil membatalkan (cancelled) booking miliknya sendiri (200)', async () => {
