@@ -28,6 +28,9 @@ const runReset = async () => {
 
     console.log('Menghapus tabel lama jika ada...');
     await client.query(`
+      DROP TABLE IF EXISTS bookings CASCADE;
+      DROP TABLE IF EXISTS therapist_slots CASCADE;
+      DROP TABLE IF EXISTS therapists CASCADE;
       DROP TABLE IF EXISTS students CASCADE;
       DROP TABLE IF EXISTS users CASCADE;
     `);
@@ -44,7 +47,7 @@ const runReset = async () => {
       const migrationSql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
       await client.query(migrationSql);
     }
-    console.log('Tabel users dan students berhasil dibuat ulang.');
+    console.log('Seluruh tabel migrasi berhasil dibuat ulang.');
 
     console.log('Memasukkan seed akun awal (seed_admin.sql)...');
     const seedPath = path.join(__dirname, '../seeds/seed_admin.sql');

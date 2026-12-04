@@ -8,6 +8,8 @@ const morgan = require('morgan');
 const pool = require('./config/db');
 const authRoutes = require('./modules/auth/auth.routes');
 const studentRoutes = require('./modules/students/student.routes');
+const therapistRoutes = require('./modules/therapists/therapist.routes');
+const bookingRoutes = require('./modules/bookings/booking.routes');
 const errorHandler = require('./middleware/errorHandler');
 const { errorResponse, successResponse } = require('./utils/response');
 
@@ -55,6 +57,8 @@ app.get('/api/health', async (req, res, next) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
+app.use('/api/therapists', therapistRoutes);
+app.use('/api/bookings', bookingRoutes);
 
 app.use((req, res) => {
   return errorResponse(res, `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan di server.`, 'ROUTE_NOT_FOUND', 404);
