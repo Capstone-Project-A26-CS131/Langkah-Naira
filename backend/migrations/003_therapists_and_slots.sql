@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS therapists (
   nip               VARCHAR(50)  UNIQUE,
   name              VARCHAR(150) NOT NULL,
   jabatan           VARCHAR(100),
+  education         VARCHAR(100),
   specialty         VARCHAR(100) NOT NULL, -- Contoh: Terapi Wicara, Okupasi, ABA, Sensory Integration
   phone             VARCHAR(20),
   email             VARCHAR(150),
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS therapists (
 -- Pastikan kolom pegawai tersedia jika tabel sudah dibuat sebelumnya
 ALTER TABLE therapists ADD COLUMN IF NOT EXISTS nip VARCHAR(50);
 ALTER TABLE therapists ADD COLUMN IF NOT EXISTS jabatan VARCHAR(100);
+ALTER TABLE therapists ADD COLUMN IF NOT EXISTS education VARCHAR(100);
 ALTER TABLE therapists ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
 ALTER TABLE therapists ADD COLUMN IF NOT EXISTS email VARCHAR(150);
 

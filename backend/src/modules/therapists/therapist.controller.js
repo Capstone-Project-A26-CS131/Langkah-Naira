@@ -26,6 +26,7 @@ const getAllTherapists = async (req, res, next) => {
         t.nip,
         t.name,
         t.jabatan,
+        t.education,
         t.specialty,
         t.phone,
         t.email,
@@ -60,6 +61,7 @@ const createTherapist = async (req, res, next) => {
       nip,
       name,
       jabatan,
+      education,
       specialty,
       phone,
       email,
@@ -69,9 +71,9 @@ const createTherapist = async (req, res, next) => {
     } = req.body;
 
     const query = `
-      INSERT INTO therapists (user_id, nip, name, jabatan, specialty, phone, email, room, schedule_days, default_max_slots)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      RETURNING id, user_id, nip, name, jabatan, specialty, phone, email, room,
+      INSERT INTO therapists (user_id, nip, name, jabatan, education, specialty, phone, email, room, schedule_days, default_max_slots)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email, room,
                 schedule_days AS "scheduleDays", default_max_slots AS "maxSlots", is_active, created_at;
     `;
     const values = [
@@ -79,6 +81,7 @@ const createTherapist = async (req, res, next) => {
       normalizeNullable(nip),
       name,
       normalizeNullable(jabatan),
+      normalizeNullable(education),
       specialty,
       normalizeNullable(phone),
       normalizeNullable(email),
@@ -108,12 +111,13 @@ const updateTherapist = async (req, res, next) => {
       return errorResponse(res, 'Data terapis tidak ditemukan.', 'THERAPIST_NOT_FOUND', 404);
     }
 
-    const nullableStringFields = new Set(['user_id', 'nip', 'jabatan', 'phone', 'email']);
+    const nullableStringFields = new Set(['user_id', 'nip', 'jabatan', 'education', 'phone', 'email']);
     const allowedFields = [
       'user_id',
       'nip',
       'name',
       'jabatan',
+      'education',
       'specialty',
       'phone',
       'email',
@@ -145,7 +149,7 @@ const updateTherapist = async (req, res, next) => {
       UPDATE therapists
       SET ${updates.join(', ')}
       WHERE id = $${paramIndex}
-      RETURNING id, user_id, nip, name, jabatan, specialty, phone, email, room,
+      RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email, room,
                 schedule_days AS "scheduleDays", default_max_slots AS "maxSlots", is_active, updated_at;
     `;
 

@@ -39,6 +39,7 @@ describe('Therapist Master Data, Slots, Past Date Validation & Delete Protection
         nip: nip1,
         name: `Terapis Future ${uniqueSuffix}`,
         jabatan: 'Terapis Wicara Senior',
+        education: 'S1 Terapi Wicara',
         specialty: 'Terapi Wicara',
         phone: '081234567890',
         email: `terapis1.${uniqueSuffix}@lknaira.id`,
@@ -112,7 +113,7 @@ describe('Therapist Master Data, Slots, Past Date Validation & Delete Protection
     await pool.end();
   });
 
-  test('[+] Data terapis menyimpan & mengembalikan field pegawai (nip, jabatan, phone, email) dan menolak duplikat NIP', async () => {
+  test('[+] Data terapis menyimpan & mengembalikan field pegawai (nip, jabatan, education, phone, email), mendukung update, dan menolak duplikat NIP', async () => {
     const listRes = await request(app)
       .get(`/api/therapists?search=${encodeURIComponent(nip1)}`)
       .set('Authorization', `Bearer ${adminToken}`);
@@ -121,8 +122,17 @@ describe('Therapist Master Data, Slots, Past Date Validation & Delete Protection
     expect(listRes.body.data).toHaveLength(1);
     expect(listRes.body.data[0].nip).toBe(nip1);
     expect(listRes.body.data[0].jabatan).toBe('Terapis Wicara Senior');
+    expect(listRes.body.data[0].education).toBe('S1 Terapi Wicara');
     expect(listRes.body.data[0].phone).toBe('081234567890');
     expect(listRes.body.data[0].email).toBe(`terapis1.${uniqueSuffix}@lknaira.id`);
+
+    const updateRes = await request(app)
+      .put(`/api/therapists/${therapistWithFutureId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ education: 'S2 Terapi Wicara' });
+
+    expect(updateRes.statusCode).toBe(200);
+    expect(updateRes.body.data.education).toBe('S2 Terapi Wicara');
 
     const dupRes = await request(app)
       .post('/api/therapists')

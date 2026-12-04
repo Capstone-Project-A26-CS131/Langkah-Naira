@@ -13,6 +13,9 @@ const createTherapistSchema = Joi.object({
   jabatan: Joi.string().trim().max(100).allow(null, '').messages({
     'string.max': 'Jabatan maksimal 100 karakter.',
   }),
+  education: Joi.string().trim().max(100).allow(null, '').messages({
+    'string.max': 'Pendidikan maksimal 100 karakter.',
+  }),
   specialty: Joi.string().trim().min(2).max(100).required().messages({
     'string.empty': 'Spesialisasi terapis tidak boleh kosong.',
     'any.required': 'Spesialisasi terapis wajib diisi.',

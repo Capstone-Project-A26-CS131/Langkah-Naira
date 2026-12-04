@@ -1587,7 +1587,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nip\": \"TRP-2026-001\",\n  \"name\": \"dr. Rania Kusuma, S.Tr.Kes\",\n  \"jabatan\": \"Koordinator Terapi Wicara\",\n  \"specialty\": \"Terapi Wicara\",\n  \"phone\": \"081290001122\",\n  \"email\": \"rania.terapis@lknaira.id\",\n  \"room\": \"Ruang Melati 01\",\n  \"schedule_days\": \"Senin - Jumat (08:00 - 16:00)\",\n  \"default_max_slots\": 8\n}"
+              "raw": "{\n  \"nip\": \"TRP-2026-001\",\n  \"name\": \"dr. Rania Kusuma, S.Tr.Kes\",\n  \"jabatan\": \"Koordinator Terapi Wicara\",\n  \"education\": \"S1 Terapi Wicara\",\n  \"specialty\": \"Terapi Wicara\",\n  \"phone\": \"081290001122\",\n  \"email\": \"rania.terapis@lknaira.id\",\n  \"room\": \"Ruang Melati 01\",\n  \"schedule_days\": \"Senin - Jumat (08:00 - 16:00)\",\n  \"default_max_slots\": 8\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/therapists",
@@ -1667,7 +1667,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"jabatan\": \"Kepala Unit Terapi Wicara\",\n  \"phone\": \"081290009988\",\n  \"room\": \"Ruang Melati 02\",\n  \"default_max_slots\": 10,\n  \"is_active\": true\n}"
+              "raw": "{\n  \"jabatan\": \"Kepala Unit Terapi Wicara\",\n  \"education\": \"S2 Terapi Wicara\",\n  \"phone\": \"081290009988\",\n  \"room\": \"Ruang Melati 02\",\n  \"default_max_slots\": 10,\n  \"is_active\": true\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/therapists/{{therapist_id}}",
