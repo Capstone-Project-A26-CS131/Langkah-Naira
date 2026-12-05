@@ -7,14 +7,9 @@ datang dari dummy, model sendiri, atau yang lain.
 """
 
 from datetime import date
+from typing import Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    field_validator,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ExtractionRequest(BaseModel):
@@ -78,14 +73,7 @@ class ExtractionResponse(BaseModel):
         },
     )
 
-    # "rejected" belum ada di api-contract.md (rancangan Week 1).
-    status: str = Field(..., pattern="^(success|rejected)$")
-    parsed: RegistrationParsed | None = None
-
-    @model_validator(mode="after")
-    def status_harus_cocok_dengan_parsed(self):
-        if self.status == "success" and self.parsed is None:
-            raise ValueError("status 'success' harus memiliki objek parsed.")
-        if self.status == "rejected" and self.parsed is not None:
-            raise ValueError("status 'rejected' harus memiliki parsed = null.")
-        return self
+    # Kontrak hanya mengenal status "success". Input di luar konteks tidak
+    # dibalas lewat schema ini, melainkan HTTP 422 (keputusan Backend).
+    status: Literal["success"]
+    parsed: RegistrationParsed

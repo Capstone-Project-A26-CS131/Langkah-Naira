@@ -217,21 +217,17 @@ Kriteria perilaku yang perlu dijaga:
 
 ## 10. Status Implementasi dan Evaluasi
 
-| Komponen | Status |
-|---|---|
-| Kerangka FastAPI, endpoint `POST /api/v1/extract-registration` | Selesai, diuji dengan predictor dummy |
-| Validasi request (kosong, field hilang, bukan string, terlalu panjang) | Diuji otomatis, 8 test lulus |
-| `/health` melaporkan jenis predictor | Selesai |
-| Model ekstraksi terlatih | **Belum ada** |
-| Preprocessing data | Belum (dikerjakan anggota tim lain) |
-| Perbandingan model dan metrik | Belum |
-| Penolakan input di luar konteks (`rejected`) | Belum teruji, dummy tidak menghasilkannya |
-| Penanganan error layanan (500/503) | Belum |
-| Deploy online | Belum (jadwal Minggu 3) |
+A1. Cari: | Validasi request (kosong, field hilang, bukan string, terlalu panjang) | Diuji otomatis, 8 test lulus | Ganti dengan: | Validasi request (kosong, field hilang, bukan string, terlalu panjang) | Diuji otomatis |
 
-Belum dikonfirmasi dengan Backend: format response `rejected` (saat ini HTTP 200, `parsed: null`), format error, dan batas panjang `raw_text` (sementara 5000 karakter).
+A2. Cari: | Penolakan input di luar konteks (rejected) | Belum teruji, dummy tidak menghasilkannya | Ganti dengan: | Penolakan input di luar konteks | HTTP 422 OUT_OF_CONTEXT bila semua field kosong; diuji otomatis dengan predictor tiruan |
 
-Tidak ada nilai accuracy atau F1 yang dilaporkan karena belum ada eksperimen.
+A3. Cari: | Penanganan error layanan (500/503) | Belum | Ganti dengan: | Penanganan error layanan | 503 SERVICE_UNAVAILABLEdan 500INTERNAL_ERROR, bentuk error seragam; diuji otomatis dengan predictor tiruan |
+
+A4. Cari satu paragraf ini: Belum dikonfirmasi dengan Backend: format response rejected(saat ini HTTP 200,parsed: null), format error, dan batas panjang raw_text (sementara 5000 karakter). Ganti dengan dua paragraf ini (pisahkan dengan satu baris kosong):
+
+Keputusan Backend yang sudah diterapkan: input di luar konteks dibalas HTTP 422 (menggantikan status rejected), layanan tidak tersedia dibalas 503 (504 dibuat Backend saat timeout), dan nomor telepon berbentuk 08.... Sesuai kesepakatan, Frontend memanggil lewat Backend, sehingga CORS ditutup secara bawaan (origin tambahan hanya lewat env ALLOWED_ORIGINS).
+
+Belum dikonfirmasi dengan Backend: bentuk body error (sementara datar mengikuti docs/api-contract.md; Backend sempat menulis contoh bersarang), tujuan parent_phone di formulir (endpoint register tidak menerimanya), aturan bila ada dua nomor telepon, dan format berlabel special_needs_diagnosis (diterima Backend, belum diterapkan di kode). Batas raw_text 5000 karakter hanya batas AI Service; Backend dan Frontend tidak membatasi.
 
 ## 11. Referensi Proyek
 
