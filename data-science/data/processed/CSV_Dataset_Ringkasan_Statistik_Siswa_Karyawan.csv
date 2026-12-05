@@ -1,0 +1,24 @@
+kategori,subkategori,jumlah,persentase
+Ringkasan Umum Entitas,Total Data Siswa,14,
+Ringkasan Umum Entitas,Total Data Karyawan Aktif,11,
+Ringkasan Umum Entitas,Total Keseluruhan Entitas Aktif,25,
+Distribusi Diagnosa Siswa,ASD,9,0.6429
+Distribusi Diagnosa Siswa,ADD/ADHD,2,0.1429
+Distribusi Diagnosa Siswa,ADHD,1,0.0714
+Distribusi Diagnosa Siswa,GDD,1,0.0714
+Distribusi Diagnosa Siswa,DS,1,0.0714
+Distribusi Diagnosa Siswa,Total,14,1.0
+Distribusi Jabatan Karyawan Aktif,Guru,6,0.5455
+Distribusi Jabatan Karyawan Aktif,Ketua Yayasan,1,0.0909
+Distribusi Jabatan Karyawan Aktif,Kepsek,1,0.0909
+Distribusi Jabatan Karyawan Aktif,Wakasek,1,0.0909
+Distribusi Jabatan Karyawan Aktif,Prompter,1,0.0909
+Distribusi Jabatan Karyawan Aktif,Konsultan,1,0.0909
+Distribusi Jabatan Karyawan Aktif,Total,11,1.0
+Pendidikan Terakhir Karyawan Aktif,S2,1,0.0909
+Pendidikan Terakhir Karyawan Aktif,S1,4,0.3636
+Pendidikan Terakhir Karyawan Aktif,D3,1,0.0909
+Pendidikan Terakhir Karyawan Aktif,SMA,1,0.0909
+Pendidikan Terakhir Karyawan Aktif,SMK,2,0.1818
+Pendidikan Terakhir Karyawan Aktif,SMP,2,0.1818
+Pendidikan Terakhir Karyawan Aktif,Total,11,1.0

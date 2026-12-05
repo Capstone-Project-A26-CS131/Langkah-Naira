@@ -1,0 +1,15 @@
+siswa_id,nis,nama_siswa,usia_tahun,diagnosa_raw,tahun_daftar,periode_daftar,kanal_daftar_lama,durasi_input_manual_menit,status_siswa,label_data
+SIS-001,201704001,Dyah Ayu Damar Kencana,20,ASD,2017,2017-04,Datang Langsung,14.9,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-002,201910025,Muhammad Naufal,17,ASD,2019,2019-10,Rujukan Dokter/Sekolah,21.8,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-003,202207029,Kenzie Danendra Alvano,17,ADD/ADHD,2022,2022-07,WhatsApp Admin,21.6,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-004,202208030,Evano Putra Cassendra,14,ASD,2022,2022-08,Datang Langsung,17.4,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-005,202307034,Muhammad Azzam Azharie,11,ADHD,2023,2023-07,WhatsApp Admin,23.7,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-006,202308035,Kenzie Raffi Khumaini,11,ASD,2023,2023-08,WhatsApp Admin,31.0,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-007,202408039,Rafardhan pradipta handoko,10,ASD,2024,2024-08,Datang Langsung,,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-008,202506041,Achmad Abid Jusuf Heynckes,9,ASD,2025,2025-06,WhatsApp Admin,23.6,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-009,202601043,Alesha Fadheela Patria,8,GDD,2026,2026-01,WhatsApp Admin,23.2,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-010,202603044,Angelina Alagia,18,DS,2026,2026-03,Datang Langsung,18.3,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-011,202607045,Reygatama Khalif Alfarezel,6,ASD,2026,2026-07,Datang Langsung,16.1,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-012,202607046,El Hafs Atthara Fuaddani,9,ASD,2026,2026-07,Rujukan Dokter/Sekolah,18.0,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-013,202608047,Aufar Faeyza Asmara,14,ADD/ADHD,2026,2026-08,Datang Langsung,17.3,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI
+SIS-014,202609048,Luke Vincent Barutu,14,ASD,2026,2026-09,WhatsApp Admin,29.1,Aktif,DATA_ASLI_TERAPIS + DUMMY_DURASI

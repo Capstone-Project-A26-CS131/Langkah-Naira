@@ -1,16 +1,16 @@
 import {
-  CalendarDays,
   CheckCircle2,
   ClipboardList,
   Clock3,
-  FileText,
+  History,
+  Users,
   XCircle,
 } from "lucide-react";
 
 export const PARENT_PORTAL_TABS = [
-  { id: "status", label: "Status & Anak Saya", icon: ClipboardList },
-  { id: "register", label: "Formulir Siswa", icon: FileText },
-  { id: "schedule", label: "Jadwal Terapi", icon: CalendarDays },
+  { id: "students", label: "Data Siswa", icon: Users },
+  { id: "status", label: "Status Pendaftaran", icon: ClipboardList },
+  { id: "history", label: "Riwayat Jadwal", icon: History },
 ];
 
 export const STUDENT_STATUS_META = {

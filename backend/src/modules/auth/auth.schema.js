@@ -63,8 +63,53 @@ const loginSchema = Joi.object({
   }),
 });
 
+const updateMeSchema = Joi.object({
+  name: Joi.string().trim().min(3).max(150).messages({
+    'string.base': 'Nama harus berupa teks.',
+    'string.empty': 'Nama tidak boleh kosong.',
+    'string.min': 'Nama minimal 3 karakter.',
+    'string.max': 'Nama maksimal 150 karakter.',
+  }),
+  phone: Joi.string()
+    .trim()
+    .pattern(/^[0-9+() -]{9,20}$/)
+    .allow(null, '')
+    .messages({
+      'string.pattern.base': 'Format nomor telepon tidak valid.',
+    }),
+  current_password: Joi.string().allow(null, '').when('new_password', {
+    is: Joi.string().min(1).required(),
+    then: Joi.string().min(1).required().messages({
+      'any.required': 'Password saat ini wajib diisi untuk mengganti password.',
+      'string.empty': 'Password saat ini wajib diisi untuk mengganti password.',
+    }),
+  }),
+  new_password: Joi.string()
+    .min(6)
+    .max(50)
+    .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)
+    .allow(null, '')
+    .messages({
+      'string.min': 'Password baru minimal 6 karakter.',
+      'string.max': 'Password baru maksimal 50 karakter.',
+      'string.pattern.base': 'Password baru harus mengandung huruf besar, huruf kecil, dan angka.',
+    }),
+}).custom((value, helpers) => {
+  const hasCurrent = typeof value.current_password === 'string' && value.current_password.length > 0;
+  const hasNew = typeof value.new_password === 'string' && value.new_password.length > 0;
+
+  if (hasCurrent && !hasNew) {
+    return helpers.message({ custom: 'Password baru wajib diisi.' });
+  }
+  if (value.name === undefined && value.phone === undefined && !hasNew) {
+    return helpers.message({ custom: 'Minimal satu data profil (nama, nomor telepon, atau password baru) harus diisi.' });
+  }
+  return value;
+});
+
 module.exports = {
   registerSchema,
   createUserByAdminSchema,
   loginSchema,
+  updateMeSchema,
 };

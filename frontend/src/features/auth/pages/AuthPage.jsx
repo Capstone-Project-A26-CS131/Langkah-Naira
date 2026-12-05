@@ -11,8 +11,14 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getFriendlyApiError } from "../../../lib/apiError";
 
-export default function AuthPage({ onNavigate, onAuthenticated }) {
+export default function AuthPage({
+  onNavigate,
+  onAuthenticated,
+  sessionNotice = "",
+  onClearSessionNotice,
+}) {
   const [mode, setMode] = React.useState("login");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -75,6 +81,7 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
   const submit = async (event) => {
     event.preventDefault();
     setError("");
+    onClearSessionNotice?.();
 
     const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
     const isRegister = mode === "register";
@@ -95,6 +102,10 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
       }
       if (form.password.length < 6 || form.password.length > 50) {
         setError("Password minimal 6 karakter (maksimal 50 karakter).");
+        return;
+      }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(form.password)) {
+        setError("Password harus mengandung huruf besar, huruf kecil, dan angka.");
         return;
       }
     }
@@ -131,15 +142,12 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
         onNavigate("portal");
       }
     } catch (requestError) {
-      const details = requestError.response?.data?.details;
-      if (Array.isArray(details) && details.length > 0) {
-        setError(details.map((detail) => detail.message).join(" "));
-      } else {
-        setError(
-          requestError.response?.data?.message ||
-          "Login atau registrasi gagal. Periksa koneksi dan coba lagi.",
-        );
-      }
+      setError(
+        getFriendlyApiError(
+          requestError,
+          "Login atau registrasi gagal. Silakan coba lagi.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -185,6 +193,7 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
               onClick={() => {
                 setMode("login");
                 setError("");
+    onClearSessionNotice?.();
                 setShowPassword(false);
               }}
             >
@@ -203,6 +212,7 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
               onClick={() => {
                 setMode("register");
                 setError("");
+    onClearSessionNotice?.();
                 setShowPassword(false);
               }}
             >
@@ -325,6 +335,15 @@ export default function AuthPage({ onNavigate, onAuthenticated }) {
                 </div>
               )}
             </label>
+
+            {sessionNotice && !error && (
+              <p
+                className="text-xs font-semibold text-[#7A610A] bg-[#FFF8DD] p-3 rounded-xl border border-[#FDECB0]"
+                role="status"
+              >
+                {sessionNotice}
+              </p>
+            )}
 
             {error && <p className="auth-error text-xs font-semibold text-[#D93838] bg-[#FDF2F2] p-3 rounded-xl border border-[#FAD7D7]" role="alert">{error}</p>}
 

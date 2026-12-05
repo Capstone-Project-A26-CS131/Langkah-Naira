@@ -1,0 +1,15 @@
+{
+  "project_name": "Langkah Naira",
+  "partner_umkm": "LK Naira Kencana (Pendidikan Nonformal & Terapi ABK)",
+  "team_id": "A26-CS131",
+  "privacy_compliance": "Tanpa data diagnosis medis lanjut",
+  "random_state": 42,
+  "python_version": "3.15.2",
+  "platform": "Windows",
+  "libraries": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2",
+    "seaborn": "0.13.2"
+  }
+}

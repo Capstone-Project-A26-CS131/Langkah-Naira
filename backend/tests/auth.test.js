@@ -1,4 +1,5 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const app = require('../src/app');
 const pool = require('../src/config/db');
@@ -14,6 +15,7 @@ describe('Authentication API (/api/auth)', () => {
     role: 'parent',
   };
   const therapistEmail = `terapis.test.${uniqueSuffix}@example.com`;
+  const inactiveEmail = `inactive.test.${uniqueSuffix}@example.com`;
 
   let tokenParent = '';
   let tokenAdmin = '';
@@ -26,7 +28,11 @@ describe('Authentication API (/api/auth)', () => {
   });
 
   afterAll(async () => {
-    await pool.query('DELETE FROM users WHERE email IN ($1, $2)', [testUser.email, therapistEmail]);
+    await pool.query('DELETE FROM users WHERE email IN ($1, $2, $3)', [
+      testUser.email,
+      therapistEmail,
+      inactiveEmail,
+    ]);
     await pool.end();
   });
 
@@ -184,7 +190,7 @@ describe('Authentication API (/api/auth)', () => {
     });
   });
 
-  describe('GET /api/auth/me', () => {
+  describe('GET /api/auth/me & Edge Cases Token/Status Akun', () => {
     test('[+] Berhasil mengambil profil diri dengan Bearer token valid (200)', async () => {
       const res = await request(app)
         .get('/api/auth/me')
@@ -209,6 +215,175 @@ describe('Authentication API (/api/auth)', () => {
 
       expect(res.statusCode).toBe(401);
       expect(res.body.error).toBe('INVALID_TOKEN');
+    });
+
+    test('[-] Gagal jika token sudah kadaluarsa (401 TOKEN_EXPIRED)', async () => {
+      const expiredToken = jwt.sign(
+        { id: '00000000-0000-4000-8000-000000000000', role: 'parent' },
+        process.env.JWT_SECRET,
+        { expiresIn: -10 }
+      );
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${expiredToken}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toBe('TOKEN_EXPIRED');
+    });
+
+    test('[-] Gagal jika user dari token sudah tidak ada di database (401 USER_NOT_FOUND)', async () => {
+      const orphanToken = jwt.sign(
+        { id: '00000000-0000-4000-8000-000000000000', role: 'parent' },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${orphanToken}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toBe('USER_NOT_FOUND');
+    });
+
+    test('[-] Akun nonaktif ditolak saat login dan saat akses endpoint terproteksi (403 ACCOUNT_INACTIVE)', async () => {
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .send({
+          name: 'Akun Nonaktif',
+          email: inactiveEmail,
+          password: 'Password123!',
+          role: 'parent',
+        });
+      expect(regRes.statusCode).toBe(201);
+      const inactiveToken = regRes.body.data.token;
+
+      await pool.query('UPDATE users SET is_active = FALSE WHERE email = $1', [inactiveEmail]);
+
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ email: inactiveEmail, password: 'Password123!' });
+      expect(loginRes.statusCode).toBe(403);
+      expect(loginRes.body.error).toBe('ACCOUNT_INACTIVE');
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${inactiveToken}`);
+      expect(meRes.statusCode).toBe(403);
+      expect(meRes.body.error).toBe('ACCOUNT_INACTIVE');
+    });
+  });
+
+  describe('PUT /api/auth/me', () => {
+    test('[-] Gagal jika request tanpa token (401)', async () => {
+      const res = await request(app)
+        .put('/api/auth/me')
+        .send({ name: 'Tanpa Token' });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toBe('UNAUTHORIZED');
+    });
+
+    test('[-] Gagal jika body kosong atau hanya current_password tanpa new_password (400)', async () => {
+      const emptyRes = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({});
+      expect(emptyRes.statusCode).toBe(400);
+      expect(emptyRes.body.error).toBe('VALIDATION_ERROR');
+
+      const missingNewRes = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({ current_password: testUser.password });
+      expect(missingNewRes.statusCode).toBe(400);
+      expect(missingNewRes.body.error).toBe('VALIDATION_ERROR');
+    });
+
+    test('[+] Berhasil update nama dan nomor telepon (200)', async () => {
+      const res = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          name: 'Wali Murid Updated',
+          phone: '081999888777',
+          current_password: '',
+          new_password: '',
+        });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user).toMatchObject({
+        name: 'Wali Murid Updated',
+        email: testUser.email,
+        role: 'parent',
+        phone: '081999888777',
+        is_active: true,
+      });
+      expect(res.body.data.user).not.toHaveProperty('password');
+    });
+
+    test('[-] Gagal ganti password jika current_password tidak diisi atau salah (400)', async () => {
+      const missingCurrent = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          new_password: 'NewPassword123!',
+        });
+
+      expect(missingCurrent.statusCode).toBe(400);
+      expect(missingCurrent.body.error).toBe('VALIDATION_ERROR');
+
+      const wrongCurrent = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          current_password: 'SalahPassword123',
+          new_password: 'NewPassword123!',
+        });
+
+      expect(wrongCurrent.statusCode).toBe(400);
+      expect(wrongCurrent.body.error).toBe('INVALID_CURRENT_PASSWORD');
+    });
+
+    test('[-] Gagal ganti password jika password baru lemah (400)', async () => {
+      const res = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          current_password: testUser.password,
+          new_password: 'lemah',
+        });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toBe('VALIDATION_ERROR');
+    });
+
+    test('[+] Berhasil ganti password dan login dengan password baru (200)', async () => {
+      const newPassword = 'NewPassword123!';
+      const updateRes = await request(app)
+        .put('/api/auth/me')
+        .set('Authorization', `Bearer ${tokenParent}`)
+        .send({
+          name: 'Wali Murid Final',
+          phone: '081999888777',
+          current_password: testUser.password,
+          new_password: newPassword,
+        });
+
+      expect(updateRes.statusCode).toBe(200);
+      expect(updateRes.body.data.user.name).toBe('Wali Murid Final');
+
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: testUser.email,
+          password: newPassword,
+        });
+
+      expect(loginRes.statusCode).toBe(200);
+      expect(loginRes.body.data).toHaveProperty('token');
     });
   });
 
