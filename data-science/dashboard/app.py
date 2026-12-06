@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from io import BytesIO
 
 import pandas as pd
 import plotly.express as px
@@ -177,6 +178,39 @@ CUSTOM_CSS = f"""
     .stButton > button p,
     .stDownloadButton > button p {{
         color: #FFFFFF !important;
+    }}
+
+    /* Styling File Uploader agar selaras dengan tombol ungu #2D2258 */
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {{
+        background-color: #F8FAFC !important;
+        border: 1.5px dashed #A78BFA !important;
+        border-radius: 8px !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]:hover {{
+        background-color: #EEF2FF !important;
+        border-color: #2D2258 !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {{
+        background-color: #2D2258 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 6px !important;
+        font-weight: 600 !important;
+        padding: 0.45rem 1rem !important;
+        transition: background-color 0.2s ease;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button:hover {{
+        background-color: #3F317A !important;
+        color: #FFFFFF !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button *,
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button svg {{
+        color: #FFFFFF !important;
+        fill: #FFFFFF !important;
+        stroke: #FFFFFF !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] small {{
+        color: #475569 !important;
     }}
 
     /* Header halaman bergaya SaaS modern */
@@ -566,6 +600,65 @@ if df_raw.empty:
 
 # 3. SIDEBAR FILTER INTERAKTIF (TERMASUK FILTER LABEL & RUANGAN TERBARU)
 with st.sidebar:
+
+    st.markdown("#### Pembaruan Sumber Data")
+    uploaded_file = st.file_uploader(
+        "Unggah Data Terbaru (CSV / XLSX)",
+        type=["csv", "xlsx"],
+        help="Unggah file fact_sesi_terapi_clean.csv atau file Excel Multi-Sheet untuk Memperbarui Dasbor.",
+    )
+    if uploaded_file is not None:
+        try:
+            updated_tables = {k: v.copy() for k, v in raw_tables.items()}
+            if uploaded_file.name.lower().endswith(".csv"):
+                df_up = pd.read_csv(uploaded_file)
+                if _find_col(df_up, ["tanggal_sesi", "tanggal", "date", "tgl_sesi", "session_date"]) is None:
+                    st.error("Kolom tanggal sesi tidak ditemukan pada file CSV.")
+                else:
+                    updated_tables["fact_sesi_terapi_clean"] = df_up
+                    raw_tables = updated_tables
+                    df_raw = _prepare_star_schema(
+                        raw_tables["fact_sesi_terapi_clean"],
+                        raw_tables.get("dim_terapis_clean", pd.DataFrame()),
+                        raw_tables.get("dim_siswa_clean", pd.DataFrame()),
+                        raw_tables.get("dim_ruangan_clean", pd.DataFrame()),
+                    )
+                    data_source_label = f"File Unggahan ({uploaded_file.name})"
+                    st.success(f"Data berhasil dimuat ({len(df_raw):,} sesi).")
+            else:
+                xls = pd.ExcelFile(uploaded_file)
+                sheet_keys = [
+                    "fact_sesi_terapi_clean",
+                    "dim_terapis_clean",
+                    "dim_siswa_clean",
+                    "dim_ruangan_clean",
+                ]
+                matched = [s for s in sheet_keys if s in xls.sheet_names]
+                if matched:
+                    for s in matched:
+                        updated_tables[s] = pd.read_excel(xls, sheet_name=s)
+                else:
+                    updated_tables["fact_sesi_terapi_clean"] = pd.read_excel(xls, sheet_name=0)
+
+                if _find_col(
+                    updated_tables["fact_sesi_terapi_clean"],
+                    ["tanggal_sesi", "tanggal", "date", "tgl_sesi", "session_date"],
+                ) is None:
+                    st.error("Kolom tanggal sesi tidak ditemukan pada file Excel.")
+                else:
+                    raw_tables = updated_tables
+                    df_raw = _prepare_star_schema(
+                        raw_tables["fact_sesi_terapi_clean"],
+                        raw_tables.get("dim_terapis_clean", pd.DataFrame()),
+                        raw_tables.get("dim_siswa_clean", pd.DataFrame()),
+                        raw_tables.get("dim_ruangan_clean", pd.DataFrame()),
+                    )
+                    data_source_label = f"File Unggahan ({uploaded_file.name})"
+                    st.success(f"Data Excel berhasil dimuat ({len(df_raw):,} sesi).")
+        except Exception as exc:
+            st.error(f"Gagal memproses file unggahan: {exc}")
+
+    st.divider()
     st.markdown("#### Filter Data")
     st.caption("Pilih rentang waktu, ruangan, layanan, dan label data untuk menyesuaikan tampilan analitik.")
 
@@ -1102,20 +1195,111 @@ with tab4:
     st.plotly_chart(fig_therapist, use_container_width=True, config=PLOT_CONFIG)
 
     st.markdown("#### Audit Deteksi Bentrok Jadwal & Switch Ruangan")
-    df_bentrok = df[df["is_bentrok_flag"]].copy()
+
+    df_audit = df.copy()
+    df_audit["_jml_ruangan"] = df_audit.groupby(["tanggal", "slot_jam", "nama_ruangan"])["tanggal"].transform("count")
+    df_audit["_jml_terapis"] = df_audit.groupby(["tanggal", "slot_jam", "nama_terapis"])["tanggal"].transform("count")
+
+    df_bentrok = df_audit[df_audit["is_bentrok_flag"]].copy()
+
+    def _label_audit(row):
+        bentrok_r = row["_jml_ruangan"] > 1
+        bentrok_t = row["_jml_terapis"] > 1
+        if bentrok_r and bentrok_t:
+            return "Bentrok Ruangan & Terapis"
+        if bentrok_r:
+            return "Bentrok Ruangan"
+        if bentrok_t:
+            return "Bentrok Terapis"
+        return "Switch Sesi"
+
     if df_bentrok.empty:
         st.info("Tidak ditemukan Sesi dengan Status Bentrok/Switch pada Filter Aktif.")
     else:
-        bentrok_view = pd.DataFrame({
-            "Tanggal": df_bentrok["tanggal"].dt.strftime("%Y-%m-%d"),
-            "Hari & Jam": df_bentrok["hari"] + " (" + df_bentrok["slot_jam"] + ")",
-            "Terapis": df_bentrok["nama_terapis"],
-            "Ruangan": df_bentrok["nama_ruangan"],
-            "Layanan": df_bentrok["jenis_layanan"],
-            "Tag Data": df_bentrok["label_data"],
-            "Status Audit": "Bentrok / Switch",
-        })
-        _render_clean_table(bentrok_view, status_col="Status Audit")
+        df_bentrok["Status Audit"] = df_bentrok.apply(_label_audit, axis=1)
+        df_bentrok = df_bentrok.sort_values(by=["tanggal", "slot_jam", "nama_ruangan", "nama_terapis"])
+
+        filter_audit = st.radio(
+            "Tampilkan Kategori Audit:",
+            ["Semua", "Bentrok Jadwal", "Switch Sesi"],
+            horizontal=True,
+            key="filter_kategori_audit",
+        )
+        if filter_audit == "Bentrok Jadwal":
+            df_bentrok = df_bentrok[df_bentrok["Status Audit"].str.startswith("Bentrok")]
+        elif filter_audit == "Switch Sesi":
+            df_bentrok = df_bentrok[df_bentrok["Status Audit"] == "Switch Sesi"]
+
+        if df_bentrok.empty:
+            st.info(f"Tidak ada data untuk kategori '{filter_audit}' pada filter saat ini.")
+        else:
+            col_siswa = next((c for c in ["nama_siswa", "siswa_id", "id_siswa"] if c in df_bentrok.columns), None)
+            data_tabel = {
+                "Tanggal": df_bentrok["tanggal"].dt.strftime("%Y-%m-%d"),
+                "Hari & Jam": df_bentrok["hari"] + " (" + df_bentrok["slot_jam"] + ")",
+            }
+            if col_siswa:
+                data_tabel["Siswa"] = df_bentrok[col_siswa]
+            data_tabel.update({
+                "Terapis": df_bentrok["nama_terapis"],
+                "Ruangan": df_bentrok["nama_ruangan"],
+                "Layanan": df_bentrok["jenis_layanan"],
+                "Tag Data": df_bentrok["label_data"],
+                "Status Audit": df_bentrok["Status Audit"],
+            })
+
+            bentrok_view = pd.DataFrame(data_tabel)
+            _render_clean_table(bentrok_view, status_col="Status Audit")
+
+
+    st.markdown("#### Rekomendasi Pindah Ruangan")
+    st.markdown(
+        '<div style="background-color:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid #2D2258; '
+        'border-radius:8px; padding:14px 18px; margin:6px 0 14px 0; color:#334155; font-size:0.86rem; line-height:1.6;">'
+        '<div style="font-weight:600; color:#0F172A; margin-bottom:6px;">Ketentuan Penggunaan Rekomendasi</div>'
+        '<ul style="margin:0; padding-left:18px;">'
+        '<li style="margin-bottom:4px;"><b>Kapasitas Ruangan:</b> Menyediakan Saran Ruangan Pengganti untuk Sesi yang Melebihi Kapasitas Ruangan saat Ini.</li>'
+        '<li style="margin-bottom:4px;"><b>Batasan Bentrok Terapis:</b> Bentrok Jadwal Terapis tidak dapat diselesaikan hanya dengan Pindah Ruangan (perlu penyesuaian jam atau terapis).</li>'
+        '<li><b>Wewenang Admin:</b> Rekomendasi dihitung berdasarkan Sumber Data Aktif dan Keputusan Akhir tetap berada di tangan Admin.</li>'
+        '</ul>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    rek = None
+    try:
+        from rekomendasi_ruangan import rekomendasi_untuk_bentrok
+
+        rek = rekomendasi_untuk_bentrok(
+            raw_tables["fact_sesi_terapi_clean"],
+            raw_tables["dim_ruangan_clean"],
+        )
+        if not rek.empty:
+            nama_ruang = raw_tables["dim_ruangan_clean"].set_index("ruangan_id")["nama_ruangan"]
+            rek["ruangan_asal"] = rek["ruangan_id"].map(nama_ruang).fillna(rek["ruangan_id"])
+            tgl_rek = pd.to_datetime(rek["tanggal_sesi"])
+            rek = rek[(tgl_rek >= df["tanggal"].min()) & (tgl_rek <= df["tanggal"].max())]
+    except Exception as exc:
+        st.info(f"Rekomendasi ruangan belum dapat dihitung: {exc}")
+
+    if rek is not None:
+        if rek.empty:
+            st.success("Tidak ada sesi yang melebihi kapasitas ruangan pada rentang tanggal aktif.")
+        else:
+            st.dataframe(
+                rek[[
+                    "tanggal_sesi", "jam_mulai", "jam_selesai", "ruangan_asal",
+                    "jenis_terapi", "rekomendasi_nama_ruangan", "alternatif_lain",
+                    "alasan", "catatan",
+                ]].rename(columns={
+                    "tanggal_sesi": "Tanggal", "jam_mulai": "Mulai", "jam_selesai": "Selesai",
+                    "ruangan_asal": "Ruangan Saat Ini", "jenis_terapi": "Layanan",
+                    "rekomendasi_nama_ruangan": "Rekomendasi Ruangan",
+                    "alternatif_lain": "Alternatif (ID)", "alasan": "Alasan", "catatan": "Catatan",
+                }),
+                use_container_width=True,
+                hide_index=True,
+            )
+
 
 with tab5:
     risk_df = (
@@ -1262,10 +1446,52 @@ with tab5:
 
     _render_clean_table(display_risk, status_col="Status Pemantauan")
 
-    csv_export = display_risk.to_csv(index=False).encode("utf-8")
+    def _buat_laporan_excel(df_monitoring: pd.DataFrame, df_sesi: pd.DataFrame) -> bytes:
+        output = BytesIO()
+
+        df_sesi_export = df_sesi.copy()
+        if "tanggal" in df_sesi_export.columns and pd.api.types.is_datetime64_any_dtype(df_sesi_export["tanggal"]):
+            df_sesi_export["tanggal"] = df_sesi_export["tanggal"].dt.strftime("%Y-%m-%d")
+        if "pekan" in df_sesi_export.columns and pd.api.types.is_datetime64_any_dtype(df_sesi_export["pekan"]):
+            df_sesi_export["pekan"] = df_sesi_export["pekan"].dt.strftime("%Y-%m-%d")
+
+        kolom_bersih = [c for c in df_sesi_export.columns if not str(c).startswith("_")]
+        df_sesi_export = df_sesi_export[kolom_bersih]
+
+        df_ringkasan = pd.DataFrame({
+            "Metrik Operasional": [
+                "Total Sesi Terfilter",
+                "Total Siswa Aktif",
+                "Tingkat Kehadiran (%)",
+                "Total Temuan Bentrok / Switch",
+                "Efisiensi Pencatatan (%)",
+            ],
+            "Nilai": [
+                total_sesi,
+                total_siswa,
+                round(attendance_rate, 1),
+                bentrok_count,
+                round(efisiensi_pct, 1),
+            ],
+        })
+
+        with pd.ExcelWriter(output, engine="openpyxl") as writer:
+            df_monitoring.to_excel(writer, sheet_name="Monitoring_Siswa", index=False)
+            df_ringkasan.to_excel(writer, sheet_name="Ringkasan_KPI", index=False)
+            df_sesi_export.to_excel(writer, sheet_name="Data_Sesi_Lengkap", index=False)
+
+            for sheet_name in writer.sheets:
+                ws = writer.sheets[sheet_name]
+                for col in ws.columns:
+                    max_len = max(len(str(cell.value or "")) for cell in col)
+                    ws.column_dimensions[col[0].column_letter].width = min(max_len + 4, 42)
+
+        return output.getvalue()
+
+    excel_export = _buat_laporan_excel(display_risk, df)
     st.download_button(
-        label="Unduh Laporan Lengkap (CSV)",
-        data=csv_export,
-        file_name="laporan_monitoring_siswa_langkah_naira.csv",
-        mime="text/csv",
+        label="Unduh Laporan Lengkap (Excel)",
+        data=excel_export,
+        file_name="laporan_operasional_langkah_naira.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
