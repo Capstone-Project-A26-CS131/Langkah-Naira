@@ -14,6 +14,11 @@ Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)*
 - `Content-Type: application/json`
 - `Authorization: Bearer <JWT_TOKEN>` *(untuk endpoint protected)*
 
+### CORS untuk Integrasi Frontend
+- Backend mengizinkan origin `https://langkah-naira.vercel.app` dan `http://localhost:5173`.
+- Origin tambahan dapat diatur melalui `CLIENT_ORIGIN`. Jika lebih dari satu, pisahkan dengan koma tanpa trailing slash.
+- Request dengan credentials diizinkan. Origin harus cocok dengan allowlist; wildcard `*` tidak digunakan.
+
 ### Format Respons Sukses
 ```json
 {
@@ -52,6 +57,8 @@ Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)*
 - `400 CHECK_CONSTRAINT_VIOLATION` / `INVALID_DATA_FORMAT` / `NULL_VALUE_VIOLATION` / `DATA_TOO_LONG` — Error batasan/format data database.
 - `403 STUDENT_LOCKED` — Orang tua mencoba mengubah, mengunggah foto, atau menghapus formulir yang sudah `approved`/`active`.
 - `429 TOO_MANY_REQUESTS` — Rate limiter pada endpoint autentikasi terlampaui.
+- `422 OUT_OF_CONTEXT` — AI Service tidak mengenali data pendaftaran pada teks.
+- `503 SERVICE_UNAVAILABLE` — AI Service atau model tidak tersedia.
 
 ---
 
@@ -1006,7 +1013,101 @@ Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> ca
 
 ---
 
-## 5. Microservice AI (FastAPI)
+## 5. Analytics (`/api/analytics`)
+
+### `GET /api/analytics/overview`
+Mengambil ringkasan booking dan slot pada periode tertentu.
+**Otorisasi:** hanya `admin` dengan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+**Query Parameters:**
+- `start_date` *(wajib)*: tanggal awal, format `YYYY-MM-DD`.
+- `end_date` *(wajib)*: tanggal akhir, format `YYYY-MM-DD`; tidak boleh sebelum `start_date`.
+- `status` *(opsional)*: `confirmed` | `completed` | `cancelled`.
+- `service_type` *(opsional)*: jenis layanan, maksimal 100 karakter.
+- `therapist_id` *(opsional)*: UUID terapis.
+- `room` *(opsional)*: nama ruangan, maksimal 100 karakter.
+
+Periode maksimal 366 hari kalender (inklusif). Filter `status` dan `service_type` membatasi data booking. Filter `therapist_id` dan `room` membatasi data booking serta slot. Jika data kosong, KPI bernilai `0`; seri kategori dapat berupa array kosong dan seri harian tetap berisi hitungan `0` untuk tanggal dalam periode.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Ringkasan analytics berhasil diambil.",
+  "data": {
+    "period": {
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-02"
+    },
+    "calculated_at": "2026-12-06T09:00:00.000Z",
+    "filters": {
+      "status": null,
+      "service_type": null,
+      "therapist_id": null,
+      "room": null
+    },
+    "summary": {
+      "total_bookings": 2,
+      "confirmed_bookings": 1,
+      "completed_bookings": 1,
+      "cancelled_bookings": 0,
+      "therapists_with_bookings": 1,
+      "rooms_with_bookings": 1,
+      "total_slots": 3,
+      "available_slots": 1,
+      "full_slots": 1,
+      "closed_slots": 1
+    },
+    "series": {
+      "bookings_by_date": [
+        { "date": "2026-12-01", "count": 1 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "bookings_by_status": [
+        { "status": "confirmed", "count": 1 },
+        { "status": "completed", "count": 1 },
+        { "status": "cancelled", "count": 0 }
+      ],
+      "bookings_by_service": [
+        { "service_type": "Terapi Wicara Individual", "count": 2 }
+      ],
+      "bookings_by_therapist": [
+        {
+          "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+          "therapist_name": "dr. Rania Kusuma",
+          "count": 2
+        }
+      ],
+      "bookings_by_room": [
+        { "room": "Ruang Melati 01", "count": 2 }
+      ],
+      "bookings_by_start_time": [
+        { "start_time": "09:00", "count": 2 }
+      ],
+      "slots_by_date": [
+        { "date": "2026-12-01", "count": 2 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "slots_by_status": [
+        { "status": "available", "count": 1 },
+        { "status": "full", "count": 1 },
+        { "status": "closed", "count": 1 }
+      ]
+    }
+  }
+}
+```
+
+`completed_bookings` menghitung booking dengan status `completed`; status tersebut **bukan bukti kehadiran siswa**. Endpoint ini tidak menghitung kehadiran, switch jadwal, atau durasi pengisian karena data tersebut belum tersedia pada skema saat ini.
+
+**Error yang Mungkin Terjadi:**
+- `401 UNAUTHORIZED` — Token tidak ada atau tidak valid.
+- `403 FORBIDDEN` — Pengguna bukan admin.
+- `400 VALIDATION_ERROR` — Parameter wajib hilang, format/tanggal tidak valid, filter tidak valid, atau periode melebihi batas.
+
+---
+
+## 6. Microservice AI (FastAPI)
 
 ### `POST /api/v1/extract-registration`
 Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur untuk autofill formulir web.
@@ -1017,6 +1118,7 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
   "raw_text": "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 081234567890."
 }
 ```
+`raw_text` wajib berupa string 1–5000 karakter dan tidak boleh kosong atau hanya berisi spasi.
 
 **Response (200 OK):**
 ```json
@@ -1032,3 +1134,22 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
   }
 }
 ```
+Field dalam `parsed` yang tidak dikenali dapat bernilai `null`. Response sukses menggunakan predictor dummy saat ini; hasilnya belum mewakili model AI produksi.
+
+**Error yang Mungkin Terjadi:**
+- `422 VALIDATION_ERROR` — Request tidak valid; `details` berisi field dan pesan validasi.
+```json
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Data yang dikirim tidak valid.",
+  "details": [
+    { "field": "raw_text", "message": "String should have at least 1 character" }
+  ]
+}
+```
+- `422 OUT_OF_CONTEXT` — Teks valid, tetapi tidak ada data pendaftaran yang dikenali.
+- `503 SERVICE_UNAVAILABLE` — Model atau layanan ekstraksi tidak tersedia.
+- `500 INTERNAL_ERROR` — Terjadi kesalahan internal yang tidak terduga.
+
+Error AI menggunakan format respons error standar pada dokumen ini. AI Service adalah microservice terpisah; gunakan base URL deployment AI Service yang dikonfigurasi untuk lingkungan terkait, lalu tambahkan path `/api/v1/extract-registration`.
