@@ -8,7 +8,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import DataScienceInsightsCard from "./DataScienceInsightsCard";
 
 import bq1Chart from "../../../assets/ds-charts/bq1_kehadiran_switch.png";
 import bq2Chart from "../../../assets/ds-charts/bq2_utilisasi_terapis.png";
@@ -70,12 +69,7 @@ function buildEmbedUrl(rawUrl) {
   }
 }
 
-export default function StreamlitDashboardSection({
-  kpiSummary,
-  periodLabel = "",
-  onOpenSchedule,
-  onOpenTherapists,
-}) {
+export default function StreamlitDashboardSection() {
   const defaultEnvUrl =
     import.meta.env.VITE_DS_DASHBOARD_URL ||
     (import.meta.env.DEV ? "http://localhost:8501" : "");
@@ -137,7 +131,10 @@ export default function StreamlitDashboardSection({
               Dashboard Analitik &amp; Streamlit (DS)
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              Pratinjau langsung hasil analisis Data Science (BQ1–BQ5) beserta mode semat interaktif Streamlit (`?embed=true`).
+              Tampilkan dashboard Streamlit DS (BQ1–BQ5) di halaman ini. Angka mengikuti sumber data yang sedang digunakan Streamlit.
+            </p>
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Streamlit dapat membaca tabel PostgreSQL jika DATABASE_URL tersedia; jika tidak, ia memakai file olahan. Galeri gambar BQ1–BQ5 di bawah selalu berupa snapshot. Periksa “Sumber Data Aktif” di sidebar Streamlit untuk melihat sumber yang sedang digunakan.
             </p>
           </div>
 
@@ -276,14 +273,6 @@ export default function StreamlitDashboardSection({
           </div>
         )}
       </div>
-
-      {/* Ringkasan KPI Interaktif Native React */}
-      <DataScienceInsightsCard
-        kpiSummary={kpiSummary}
-        periodLabel={periodLabel}
-        onOpenSchedule={onOpenSchedule}
-        onOpenTherapists={onOpenTherapists}
-      />
 
       {/* Galeri Chart Hasil Output DS (data-science/dashboard/charts) */}
       <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)] space-y-4">

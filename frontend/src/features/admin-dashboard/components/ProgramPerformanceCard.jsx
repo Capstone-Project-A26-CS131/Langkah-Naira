@@ -11,10 +11,15 @@ export default function ProgramPerformanceCard({ programs }) {
           Performa Program Terapi
         </h2>
         <span className="text-[10px] font-medium text-[#8E89A8]">
-          Semua data dalam persentase (%)
+          Proporsi booking dari server
         </span>
       </div>
 
+      {programs.length === 0 ? (
+        <p className="py-8 text-center text-xs text-[#8E89A8]">
+          Belum ada data booking dari server.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
         <div className="sm:col-span-5 space-y-4">
           {programs.map((prog) => (
@@ -87,6 +92,7 @@ export default function ProgramPerformanceCard({ programs }) {
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

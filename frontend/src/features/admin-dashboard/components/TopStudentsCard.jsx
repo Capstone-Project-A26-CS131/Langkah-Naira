@@ -12,6 +12,11 @@ export default function TopStudentsCard({ students, periodLabel = "12 Pekan" }) 
         </span>
       </div>
 
+      {students.length === 0 ? (
+        <p className="py-8 text-center text-xs text-[#8E89A8]">
+          Belum ada booking siswa dari server.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {students.map((st) => (
           <div
@@ -43,6 +48,7 @@ export default function TopStudentsCard({ students, periodLabel = "12 Pekan" }) 
           </div>
         ))}
       </div>
+      )}
     </section>
   );
 }

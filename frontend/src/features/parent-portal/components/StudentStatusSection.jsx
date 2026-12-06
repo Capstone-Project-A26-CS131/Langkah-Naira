@@ -1,13 +1,9 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { CheckCircle2, ClipboardList, Plus, RefreshCw, ShieldCheck, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import ChildStatusCard from "./ChildStatusCard";
-import {
-  ensureDemoBookingsForStudents,
-  getEffectiveBookingStatus,
-  useBookings,
-} from "../../booking/lib/bookingStorage";
+import { getEffectiveBookingStatus, useBookings } from "../../booking/lib/bookingStorage";
 
 export default function StudentStatusSection({
   mode = "students",
@@ -35,12 +31,6 @@ export default function StudentStatusSection({
   const pendingSubmissions = students.filter(
     (s) => s.status !== "approved" && s.status !== "active",
   );
-
-  useEffect(() => {
-    if (registeredStudents.length > 0) {
-      ensureDemoBookingsForStudents(registeredStudents);
-    }
-  }, [registeredStudents]);
 
   const isStatusTab = mode === "status";
   const activeList = isStatusTab ? pendingSubmissions : registeredStudents;

@@ -1,8 +1,16 @@
-import { useEffect, useState } from "react";
-import { employeesData, SERVICE_META } from "../data/dashboardData";
+import axios from "axios";
+import { useCallback, useEffect, useState } from "react";
+import { SERVICE_META } from "../data/dashboardData";
+import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
+import { getFriendlyApiError } from "../../../lib/apiError";
 
-const STORAGE_KEY = "ln_employees_v2";
-const EMPLOYEES_UPDATED_EVENT = "ln:employees-updated";
+const ACCENT_CLASSES = [
+  { accentCls: "bg-[#EFE5FB] text-[#5B4B9A]", barCls: "bg-[#5B4B9A]" },
+  { accentCls: "bg-[#E9F9EF] text-[#1E974B]", barCls: "bg-[#22B559]" },
+  { accentCls: "bg-[#E0F2FE] text-[#0077B6]", barCls: "bg-[#0077B6]" },
+  { accentCls: "bg-[#FFF7DC] text-[#B8860B]", barCls: "bg-[#F5BE1A]" },
+  { accentCls: "bg-[#FFF0EF] text-[#EE726F]", barCls: "bg-[#EE726F]" },
+];
 
 export const JABATAN_OPTIONS = [
   "Guru",
@@ -31,23 +39,44 @@ function getInitials(fullName = "") {
   return baseName.slice(0, 2).toUpperCase() || "KR";
 }
 
-function saveEmployees(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  window.dispatchEvent(new CustomEvent(EMPLOYEES_UPDATED_EVENT));
-}
+function mapTherapist(row, index = 0) {
+  const jabatan = String(row.jabatan || "Guru").trim();
+  const normalizedRole = jabatan.toLowerCase();
+  const canTeach = normalizedRole === "guru";
+  const isPractitioner = ["guru", "prompter", "konsultan"].includes(normalizedRole);
+  const isManagement = ["wakasek", "kepsek", "ketua yayasan"].includes(normalizedRole);
+  const maxSlots = Number(row.maxSlots ?? row.default_max_slots) || 10;
+  const usedSlots = Number(row.usedSlots) || 0;
+  const classes = ACCENT_CLASSES[index % ACCENT_CLASSES.length];
 
-export function getEmployees() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw !== null) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(employeesData));
-    return employeesData;
-  } catch {
-    return employeesData;
-  }
+  return {
+    id: row.id,
+    userId: row.user_id || "",
+    nip: row.nip || "",
+    name: row.name || "",
+    jabatan,
+    canTeach,
+    isPractitioner,
+    isManagement,
+    initials: getInitials(row.name),
+    email: row.email || "",
+    phone: row.phone || "",
+    education: row.education || "",
+    specialty: row.specialty || "",
+    room: row.room || "",
+    scheduleDays: row.scheduleDays || row.schedule_days || "",
+    usedSlots,
+    maxSlots,
+    status: canTeach
+      ? usedSlots >= maxSlots
+        ? "Penuh"
+        : "Tersedia"
+      : isPractitioner
+        ? "Praktisi Pendamping"
+        : "Non-Pengajar",
+    accentCls: classes.accentCls,
+    barCls: classes.barCls,
+  };
 }
 
 export function validateEmployeeEdit(
@@ -67,10 +96,10 @@ export function validateEmployeeEdit(
   }
 
   const nip = String(draft.nip || "").trim();
-  if (nip.length < 4 || nip.length > 40) {
-    return { error: "NIP wajib diisi (4–40 karakter)." };
+  if (nip.length > 50) {
+    return { error: "NIP maksimal 50 karakter." };
   }
-  const duplicateNip = currentList.some(
+  const duplicateNip = nip && currentList.some(
     (e) => e.id !== targetId && String(e.nip || "").trim().toLowerCase() === nip.toLowerCase(),
   );
   if (duplicateNip) {
@@ -223,59 +252,130 @@ export function validateEmployeeDelete(
   return "";
 }
 
-export function updateEmployee(targetId, draft, activeBookings = []) {
-  const current = getEmployees();
-  const { error, cleanPatch } = validateEmployeeEdit(
-    current,
-    targetId,
-    draft,
-    activeBookings,
-  );
-  if (error) {
-    throw new Error(error);
-  }
-  const next = current.map((emp) =>
-    emp.id === targetId ? { ...emp, ...cleanPatch } : emp,
-  );
-  saveEmployees(next);
-  return next.find((emp) => emp.id === targetId);
-}
-
-export function deleteEmployee(targetId, activeBookings = []) {
-  const current = getEmployees();
-  const error = validateEmployeeDelete(current, targetId, activeBookings);
-  if (error) {
-    throw new Error(error);
-  }
-  const target = current.find((e) => e.id === targetId);
-  const next = current.filter((e) => e.id !== targetId);
-  saveEmployees(next);
-  return target;
-}
-
-export function resetEmployees() {
-  saveEmployees(employeesData);
-  return employeesData;
-}
-
 export function useEmployees() {
-  const [employees, setEmployees] = useState(() => getEmployees());
+  const token = getAuthToken();
+  const usingApi = Boolean(token);
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(usingApi);
+  const [error, setError] = useState(
+    usingApi ? "" : "Silakan masuk untuk memuat data karyawan dari server.",
+  );
+
+  const refreshEmployees = useCallback(async () => {
+    const currentToken = getAuthToken();
+    if (!currentToken) {
+      setEmployees([]);
+      setError("Silakan masuk untuk memuat data karyawan dari server.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API_URL}/api/therapists`, getAuthConfig(currentToken));
+      const rows = response.data?.data;
+      if (!Array.isArray(rows)) {
+        throw new Error("Respons daftar terapis dari server tidak valid.");
+      }
+      setEmployees(rows.map(mapTherapist));
+      setError("");
+    } catch (requestError) {
+      setEmployees([]);
+      setError(getFriendlyApiError(requestError, "Gagal memuat data terapis."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const sync = () => setEmployees(getEmployees());
-    window.addEventListener(EMPLOYEES_UPDATED_EVENT, sync);
+    const sync = () => {
+      if (getAuthToken()) {
+        refreshEmployees();
+      } else {
+        setEmployees([]);
+        setError("Silakan masuk untuk memuat data karyawan dari server.");
+      }
+    };
     window.addEventListener("storage", sync);
+    refreshEmployees();
     return () => {
-      window.removeEventListener(EMPLOYEES_UPDATED_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [refreshEmployees, usingApi]);
+
+  const updateEmployeeRecord = async (targetId, draft, activeBookings = []) => {
+    if (!getAuthToken()) {
+      throw new Error("Silakan masuk untuk memperbarui data karyawan.");
+    }
+
+    const { error: validationError, cleanPatch } = validateEmployeeEdit(
+      employees,
+      targetId,
+      draft,
+      activeBookings,
+    );
+    if (validationError) throw new Error(validationError);
+
+    const existing = employees.find((employee) => employee.id === targetId);
+    const payload = {
+      name: cleanPatch.name,
+      nip: cleanPatch.nip || null,
+      jabatan: cleanPatch.jabatan,
+      education: cleanPatch.education || null,
+      specialty: cleanPatch.specialty || existing?.specialty || "Layanan Terapi",
+      phone: cleanPatch.phone || null,
+      email: cleanPatch.email || null,
+      room: cleanPatch.room || existing?.room || "Ruang Terapi",
+      schedule_days:
+        cleanPatch.scheduleDays || existing?.scheduleDays || "Senin - Jumat",
+      default_max_slots: cleanPatch.canTeach
+        ? cleanPatch.maxSlots
+        : existing?.maxSlots || 10,
+    };
+
+    try {
+      const response = await axios.put(
+        `${API_URL}/api/therapists/${targetId}`,
+        payload,
+        getAuthConfig(),
+      );
+      const updated = mapTherapist(response.data?.data, employees.indexOf(existing));
+      setEmployees((current) =>
+        current.map((employee) => (employee.id === targetId ? updated : employee)),
+      );
+      setError("");
+      await refreshEmployees();
+      return updated;
+    } catch (requestError) {
+      throw new Error(getFriendlyApiError(requestError, "Gagal memperbarui data terapis."));
+    }
+  };
+
+  const deleteEmployeeRecord = async (targetId, activeBookings = []) => {
+    if (!getAuthToken()) {
+      throw new Error("Silakan masuk untuk menghapus data karyawan.");
+    }
+    const validationError = validateEmployeeDelete(employees, targetId, activeBookings);
+    if (validationError) throw new Error(validationError);
+
+    try {
+      await axios.delete(`${API_URL}/api/therapists/${targetId}`, getAuthConfig());
+      const removed = employees.find((employee) => employee.id === targetId);
+      await refreshEmployees();
+      return removed;
+    } catch (requestError) {
+      throw new Error(getFriendlyApiError(requestError, "Tidak dapat menghapus data terapis."));
+    }
+  };
 
   return {
     employees,
     teachingEmployees: employees.filter((e) => e.canTeach !== false),
-    updateEmployee,
-    deleteEmployee,
-    resetEmployees,
+    updateEmployee: updateEmployeeRecord,
+    deleteEmployee: deleteEmployeeRecord,
+    refreshEmployees,
+    loading,
+    error,
+    usingApi,
   };
 }
