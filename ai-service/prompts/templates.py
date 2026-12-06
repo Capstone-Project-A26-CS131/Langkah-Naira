@@ -1,5 +1,10 @@
 """
-Modul prompt terstruktur untuk AI Service — Langkah Naira
+CATATAN: ini rancangan Week 1 dan belum dipakai oleh API. Konvensi "rejected"
+di bawah sudah digantikan keputusan Backend: input di luar konteks dibalas
+HTTP 422 (kode OUT_OF_CONTEXT). Bila prompt ini kelak dipakai, keluaran
+"rejected" dipetakan menjadi 422 oleh service.
+
+Modul prompt terstruktur untuk AI Service
 Tim A26-CS131 | Next-Gen AI Engineer
 
 Endpoint terkait:

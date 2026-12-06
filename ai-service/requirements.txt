@@ -6,3 +6,5 @@ google-generativeai>=0.8.3
 python-dotenv>=1.0.1
 httpx>=0.28.0
 
+# Model CRF untuk ekstraksi (training dan inference)
+sklearn-crfsuite>=0.5.0 
