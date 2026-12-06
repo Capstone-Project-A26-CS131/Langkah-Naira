@@ -22,8 +22,17 @@ app.set('trust proxy', 1);
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }, // allow frontend origin to load uploaded images
 }));
+
+const allowedOrigins = Array.from(new Set([
+  'https://langkah-naira.vercel.app',
+  'http://localhost:5173',
+  ...(process.env.CLIENT_ORIGIN
+    ? process.env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean)
+    : []),
+]));
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || '*',
+  origin: allowedOrigins,
   credentials: true,
 }));
 app.use(express.json());
