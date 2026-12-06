@@ -740,6 +740,29 @@ Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif
 
 ---
 
+### `POST /api/therapists/:id/ensure-week-slots`
+Menyiapkan slot booking secara idempoten dari `schedule_days` pada profil terapis. Frontend memanggil endpoint ini otomatis sebelum mengambil slot mingguan; Admin/Orang Tua tidak perlu membuat slot satu per satu.
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+Jadwal profil harus berisi hari kerja dan satu rentang jam, misalnya `Senin–Jumat · 08.00–15.00 WIB`. Backend membentuk slot berdurasi 60 menit dengan kuota 1, melewati sisa jam yang kurang dari 60 menit, waktu lampau, dan rentang yang sudah tumpang tindih. Slot yang sudah ada (termasuk yang sudah terbooking/ditutup) tidak diubah.
+
+**Request Body:**
+```json
+{
+  "start_date": "2026-12-07",
+  "end_date": "2026-12-11"
+}
+```
+Rentang tanggal maksimal satu minggu.
+
+**Error yang Mungkin Terjadi:**
+- `400 INVALID_DATE_RANGE` — Rentang tanggal tidak valid atau lebih dari satu minggu.
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
+- `409 THERAPIST_NOT_ACTIVE` — Terapis tidak aktif.
+- `409 THERAPIST_SCHEDULE_INVALID` — Jadwal profil tidak memuat hari dan satu rentang jam yang dapat dibaca.
+
+---
+
 ### `GET /api/therapists/slots`
 Mengambil daftar slot jam praktik terapis beserta sisa kuota.
 **Otorisasi:** `admin`, `therapist`, `parent`

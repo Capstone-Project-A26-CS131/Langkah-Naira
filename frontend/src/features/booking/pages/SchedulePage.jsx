@@ -192,6 +192,14 @@ export default function SchedulePage({
     setSlotsError("");
     setServerSlots([]);
     try {
+      await axios.post(
+        `${apiUrl}/api/therapists/${activeTherapist.id}/ensure-week-slots`,
+        {
+          start_date: weekDays[0]?.isoDate,
+          end_date: weekDays[weekDays.length - 1]?.isoDate,
+        },
+        getAuthConfig(),
+      );
       const responses = await Promise.all(
         weekDays.map((date) =>
           axios.get(`${apiUrl}/api/therapists/slots`, {
@@ -549,7 +557,7 @@ export default function SchedulePage({
             )}
             {slotsLoading && (
               <p className="mb-3 text-xs text-[#6E698A]" role="status">
-                Memuat slot dari server…
+                Menyiapkan dan memuat jadwal mingguan…
               </p>
             )}
             <div className="slot-grid">
@@ -569,13 +577,17 @@ export default function SchedulePage({
 
                 if (daySlots.length === 0) {
                   return (
-                    <p
+                    <div
                       key={date.isoDate}
-                      className="text-xs text-[#7B7696] py-2"
+                      className="slot flex min-h-24 flex-col justify-center border-dashed bg-slate-50 text-slate-500"
                     >
-                      {date.day}, {date.shortLabel}:{" "}
-                      "Belum ada slot dari admin."
-                    </p>
+                      <strong className="text-xs text-[#2D2258]">
+                        {date.day}, {date.fullDateLabel}
+                      </strong>
+                      <span className="mt-2 text-[10px]">
+                        Belum ada slot tersedia
+                      </span>
+                    </div>
                   );
                 }
 
@@ -594,7 +606,7 @@ export default function SchedulePage({
                     <Button
                       key={slot.id || `${date.isoDate}-${time}`}
                       variant={isSelected ? "default" : available ? "outline" : "ghost"}
-                      className={`slot h-auto flex flex-col p-3 rounded-xl border text-left items-start transition-all ${
+                      className={`slot h-auto min-w-0 flex flex-col whitespace-normal p-3 rounded-xl border text-left items-start transition-all ${
                         isSelected
                           ? "bg-[#0077B6] text-white border-[#0077B6] shadow-md hover:bg-[#006399] hover:text-white"
                           : available

@@ -418,7 +418,7 @@ export default function TherapistsQuotaSection({
               Buat Slot Jadwal Terapi
             </h2>
             <p className="text-xs text-[#7B7696] mt-1">
-              Slot yang dibuat akan langsung tersedia di halaman pemesanan jika kuotanya masih ada.
+              Slot rutin dibuat otomatis dari jadwal kerja profil. Form ini untuk menambahkan slot khusus.
             </p>
           </div>
           {loading && (
@@ -962,6 +962,26 @@ export default function TherapistsQuotaSection({
                   }
                   className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
                 />
+              </label>
+
+              <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
+                <span>Hari &amp; Jam Kerja *</span>
+                <input
+                  required
+                  maxLength={150}
+                  value={editForm.scheduleDays}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      scheduleDays: e.target.value,
+                    }))
+                  }
+                  placeholder="Senin–Jumat · 08.00–15.00 WIB"
+                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
+                />
+                <small className="text-[10px] font-medium text-[#7B7696]">
+                  Sistem menampilkan slot 60 menit dari hari dan jam ini.
+                </small>
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
