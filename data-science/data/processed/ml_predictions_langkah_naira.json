@@ -1,0 +1,326 @@
+{
+  "project": "Capstone-Project-A26-CS131 - Langkah-Naira",
+  "generated_at": "2026-12-06 16:26:02",
+  "classification_ablation_metrics": [
+    {
+      "Set_Fitur": "Engineered Features (10 fitur)",
+      "Model": "HistGradientBoosting Classifier",
+      "F1_Score": 0.4,
+      "Precision": 0.6,
+      "Recall": 0.3,
+      "ROC_AUC": 0.623
+    },
+    {
+      "Set_Fitur": "Engineered Features (10 fitur)",
+      "Model": "Random Forest Classifier",
+      "F1_Score": 0.32,
+      "Precision": 0.2667,
+      "Recall": 0.4,
+      "ROC_AUC": 0.6
+    },
+    {
+      "Set_Fitur": "Engineered Features (10 fitur)",
+      "Model": "Logistic Regression (Balanced)",
+      "F1_Score": 0.3077,
+      "Precision": 0.1905,
+      "Recall": 0.8,
+      "ROC_AUC": 0.59
+    },
+    {
+      "Set_Fitur": "Baseline Features (5 fitur)",
+      "Model": "Logistic Regression (Balanced)",
+      "F1_Score": 0.3529,
+      "Precision": 0.25,
+      "Recall": 0.6,
+      "ROC_AUC": 0.593
+    },
+    {
+      "Set_Fitur": "Baseline Features (5 fitur)",
+      "Model": "Random Forest Classifier",
+      "F1_Score": 0.129,
+      "Precision": 0.0952,
+      "Recall": 0.2,
+      "ROC_AUC": 0.467
+    },
+    {
+      "Set_Fitur": "Baseline Features (5 fitur)",
+      "Model": "HistGradientBoosting Classifier",
+      "F1_Score": 0.0,
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "ROC_AUC": 0.581
+    }
+  ],
+  "selected_classification_model": {
+    "model_artifact": "models/switch_risk_pipeline.joblib",
+    "features_categorical": [
+      "jenis_terapi",
+      "ruangan_id",
+      "kategori_abk"
+    ],
+    "features_numerical": [
+      "hari_ke",
+      "jam_angka",
+      "is_jam_sibuk",
+      "hist_sesi_siswa",
+      "hist_intervensi_siswa",
+      "beban_harian_terapis_sebelumnya",
+      "selisih_hari_sesi_terakhir"
+    ],
+    "risk_thresholds": {
+      "Rendah": "<= 0.35",
+      "Sedang": "0.36 - 0.60",
+      "Tinggi": "> 0.60"
+    }
+  },
+  "forecasting_metrics": [
+    {
+      "Model": "Naive Baseline (Lag-1)",
+      "MAE": 0.0,
+      "RMSE": 0.0
+    },
+    {
+      "Model": "Random Forest Regressor",
+      "MAE": 0.9467,
+      "RMSE": 0.9467
+    },
+    {
+      "Model": "Ridge Regression (alpha=1.0)",
+      "MAE": 1.5582,
+      "RMSE": 1.5583
+    }
+  ],
+  "weekly_forecast_holdout": [
+    {
+      "pekan_ke": 10,
+      "Aktual_Sesi": 20,
+      "Pred_Naive_Lag1": 20.0,
+      "Pred_Ridge": 21.59,
+      "Pred_RandomForest": 20.95
+    },
+    {
+      "pekan_ke": 11,
+      "Aktual_Sesi": 20,
+      "Pred_Naive_Lag1": 20.0,
+      "Pred_Ridge": 21.54,
+      "Pred_RandomForest": 20.95
+    },
+    {
+      "pekan_ke": 12,
+      "Aktual_Sesi": 20,
+      "Pred_Naive_Lag1": 20.0,
+      "Pred_Ridge": 21.54,
+      "Pred_RandomForest": 20.95
+    }
+  ],
+  "next_week_projection": {
+    "pekan_ke": 13,
+    "predicted_total_sessions": 20.08,
+    "recommended_slot_capacity": 20,
+    "model_artifact": "models/weekly_demand_forecaster.joblib"
+  },
+  "feature_importance_roc_auc": [
+    {
+      "Fitur": "selisih_hari_sesi_terakhir",
+      "Importance_Mean": 0.1122,
+      "Importance_Std": 0.0632
+    },
+    {
+      "Fitur": "jenis_terapi",
+      "Importance_Mean": 0.0196,
+      "Importance_Std": 0.0269
+    },
+    {
+      "Fitur": "ruangan_id",
+      "Importance_Mean": 0.0,
+      "Importance_Std": 0.0
+    },
+    {
+      "Fitur": "kategori_abk",
+      "Importance_Mean": 0.0,
+      "Importance_Std": 0.0
+    },
+    {
+      "Fitur": "is_jam_sibuk",
+      "Importance_Mean": 0.0,
+      "Importance_Std": 0.0
+    },
+    {
+      "Fitur": "beban_harian_terapis_sebelumnya",
+      "Importance_Mean": -0.0029,
+      "Importance_Std": 0.0269
+    },
+    {
+      "Fitur": "jam_angka",
+      "Importance_Mean": -0.0083,
+      "Importance_Std": 0.0143
+    },
+    {
+      "Fitur": "hari_ke",
+      "Importance_Mean": -0.0102,
+      "Importance_Std": 0.0244
+    },
+    {
+      "Fitur": "hist_intervensi_siswa",
+      "Importance_Mean": -0.0245,
+      "Importance_Std": 0.049
+    },
+    {
+      "Fitur": "hist_sesi_siswa",
+      "Importance_Mean": -0.0523,
+      "Importance_Std": 0.029
+    }
+  ],
+  "top_high_risk_test_sessions": [
+    {
+      "tanggal_sesi": "2026-10-12",
+      "jam_mulai": "09:20",
+      "siswa_id": "SIS-005",
+      "terapis_id": "TRP-006",
+      "ruangan_id": "RNG-02",
+      "jenis_terapi": "Terapi Wicara",
+      "risk_probability": 0.6296,
+      "risk_tier": "Tinggi"
+    },
+    {
+      "tanggal_sesi": "2026-10-05",
+      "jam_mulai": "08:45",
+      "siswa_id": "SIS-007",
+      "terapis_id": "TRP-009",
+      "ruangan_id": "RNG-01",
+      "jenis_terapi": "Terapi ABA",
+      "risk_probability": 0.5832,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-12",
+      "jam_mulai": "08:45",
+      "siswa_id": "SIS-006",
+      "terapis_id": "TRP-005",
+      "ruangan_id": "RNG-01",
+      "jenis_terapi": "Terapi ABA",
+      "risk_probability": 0.5832,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-05",
+      "jam_mulai": "10:15",
+      "siswa_id": "SIS-012",
+      "terapis_id": "TRP-009",
+      "ruangan_id": "RNG-01",
+      "jenis_terapi": "Terapi ABA",
+      "risk_probability": 0.5369,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-19",
+      "jam_mulai": "09:20",
+      "siswa_id": "SIS-007",
+      "terapis_id": "TRP-010",
+      "ruangan_id": "RNG-02",
+      "jenis_terapi": "Terapi Wicara",
+      "risk_probability": 0.5046,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-05",
+      "jam_mulai": "08:00",
+      "siswa_id": "SIS-005",
+      "terapis_id": "TRP-009",
+      "ruangan_id": "RNG-01",
+      "jenis_terapi": "Terapi ABA",
+      "risk_probability": 0.4909,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-19",
+      "jam_mulai": "10:00",
+      "siswa_id": "SIS-006",
+      "terapis_id": "TRP-010",
+      "ruangan_id": "RNG-02",
+      "jenis_terapi": "Terapi Wicara",
+      "risk_probability": 0.4445,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-13",
+      "jam_mulai": "09:30",
+      "siswa_id": "SIS-004",
+      "terapis_id": "TRP-008",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.4401,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-12",
+      "jam_mulai": "08:40",
+      "siswa_id": "SIS-004",
+      "terapis_id": "TRP-006",
+      "ruangan_id": "RNG-02",
+      "jenis_terapi": "Terapi Wicara",
+      "risk_probability": 0.4313,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-12",
+      "jam_mulai": "10:15",
+      "siswa_id": "SIS-002",
+      "terapis_id": "TRP-005",
+      "ruangan_id": "RNG-01",
+      "jenis_terapi": "Terapi ABA",
+      "risk_probability": 0.3685,
+      "risk_tier": "Sedang"
+    },
+    {
+      "tanggal_sesi": "2026-10-20",
+      "jam_mulai": "09:30",
+      "siswa_id": "SIS-004",
+      "terapis_id": "TRP-011",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.3484,
+      "risk_tier": "Rendah"
+    },
+    {
+      "tanggal_sesi": "2026-10-19",
+      "jam_mulai": "09:30",
+      "siswa_id": "SIS-003",
+      "terapis_id": "TRP-011",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.3204,
+      "risk_tier": "Rendah"
+    },
+    {
+      "tanggal_sesi": "2026-10-07",
+      "jam_mulai": "08:45",
+      "siswa_id": "SIS-007",
+      "terapis_id": "TRP-011",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.301,
+      "risk_tier": "Rendah"
+    },
+    {
+      "tanggal_sesi": "2026-10-05",
+      "jam_mulai": "08:45",
+      "siswa_id": "SIS-002",
+      "terapis_id": "TRP-011",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.2947,
+      "risk_tier": "Rendah"
+    },
+    {
+      "tanggal_sesi": "2026-10-21",
+      "jam_mulai": "09:30",
+      "siswa_id": "SIS-006",
+      "terapis_id": "TRP-011",
+      "ruangan_id": "RNG-03",
+      "jenis_terapi": "Sensory Integration (SI)",
+      "risk_probability": 0.264,
+      "risk_tier": "Rendah"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
   Activity,
+  BarChart3,
   CalendarDays,
   FileText,
   HeartHandshake,
@@ -18,10 +19,6 @@ import SchedulePage from "../../booking/pages/SchedulePage";
 import BookingHistoryList from "../../booking/components/BookingHistoryList";
 import { useBookings } from "../../booking/lib/bookingStorage";
 import { useEmployees } from "../lib/employeeStorage";
-import {
-  applyParentProfileOverride,
-  useParentProfileSync,
-} from "../../../lib/parentProfileSync";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import StatCardsGrid from "../components/StatCardsGrid";
@@ -32,14 +29,8 @@ import TopStudentsCard from "../components/TopStudentsCard";
 import StudentTableSection from "../components/StudentTableSection";
 import StudentVerifyModal from "../components/StudentVerifyModal";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
-import {
-  calendarDays,
-  dashboardStats,
-  initialStudents,
-  programPerformance,
-  recentActivities,
-  topStudents,
-} from "../data/dashboardData";
+import StreamlitDashboardSection from "../components/StreamlitDashboardSection";
+import { dashboardStats } from "../data/dashboardData";
 
 import logoImage from "../../../assets/images/logo-naira-kencana.webp";
 
@@ -55,10 +46,10 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
   const [apiStudents, setApiStudents] = useState([]);
   const [studentsMeta, setStudentsMeta] = useState({ page: 1, total: 0, totalPages: 1 });
-  const [kpiTotals, setKpiTotals] = useState({ totalStudents: null, pendingVerify: null });
+  const [kpiTotals, setKpiTotals] = useState({ totalStudents: 0, pendingVerify: 0 });
   const [currentPage, setCurrentPage] = useState(1);
   const [studentsLoading, setStudentsLoading] = useState(false);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [studentsError, setStudentsError] = useState("");
   const [verifyTargetId, setVerifyTargetId] = useState(null);
   const [verifyNotice, setVerifyNotice] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -70,18 +61,18 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     activeBookings,
     cancelBooking,
     completeBooking,
-    resetDemoBookings,
+    error: bookingsError,
   } = useBookings();
   const {
     employees,
     teachingEmployees,
     updateEmployee,
     deleteEmployee,
-    resetEmployees,
+    refreshEmployees,
+    loading: employeesLoading,
+    error: employeesError,
+    usingApi: employeesUsingApi,
   } = useEmployees();
-  const { overrides: parentProfileOverrides, activities: parentActivities } =
-    useParentProfileSync();
-
   const adminIdentity = useMemo(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem("user") || "null");
@@ -118,11 +109,15 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     const token =
       localStorage.getItem("token") || localStorage.getItem("parent_token");
     if (!token) {
-      setUsingFallback(true);
+      setApiStudents([]);
+      setStudentsMeta({ page: 1, total: 0, totalPages: 1 });
+      setKpiTotals({ totalStudents: 0, pendingVerify: 0 });
+      setStudentsError("Silakan masuk untuk memuat data siswa dari server.");
       return;
     }
 
     setStudentsLoading(true);
+    setStudentsError("");
     try {
       const params = { page: currentPage, limit: 8 };
       if (selectedFilter !== "all") params.status = selectedFilter;
@@ -143,7 +138,12 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         }),
       ]);
 
-      setApiStudents(listRes.data?.data || []);
+      const studentRows = listRes.data?.data;
+      if (!Array.isArray(studentRows)) {
+        throw new Error("Respons daftar siswa dari server tidak valid.");
+      }
+
+      setApiStudents(studentRows);
       setStudentsMeta(
         listRes.data?.pagination ||
         listRes.data?.meta || { page: currentPage, total: 0, totalPages: 1 },
@@ -154,9 +154,13 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         pendingVerify:
           pendingRes.data?.pagination?.total ?? pendingRes.data?.meta?.total ?? 0,
       });
-      setUsingFallback(false);
-    } catch {
-      setUsingFallback(true);
+    } catch (requestError) {
+      setApiStudents([]);
+      setStudentsMeta({ page: currentPage, total: 0, totalPages: 1 });
+      setKpiTotals({ totalStudents: 0, pendingVerify: 0 });
+      setStudentsError(
+        getFriendlyApiError(requestError, "Gagal memuat data siswa."),
+      );
     } finally {
       setStudentsLoading(false);
     }
@@ -168,62 +172,32 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     }
   }, [activeTab, fetchStudents]);
 
-  const fallbackMapped = useMemo(() => {
-    const mapStatus = {
-      Terkonfirmasi: "approved",
-      "Belum terjadwal": "pending_verification",
-    };
-    return initialStudents
-      .map((s) => ({
-        id: s.id,
-        full_name: s.name,
-        registeredLabel: `Terdaftar ${s.registered}`,
-        diagnosis: s.diagnosis,
-        therapist: s.therapist,
-        date: s.date,
-        time: s.time,
-        preferred_schedule: s.time !== "-" ? s.time : "Belum dijadwalkan",
-        status: mapStatus[s.status] || "pending_verification",
-        isSample: true,
-      }))
-      .filter((student) => {
-        const matchesQuery = `${student.full_name} ${student.id} ${student.diagnosis} ${student.therapist}`
-          .toLowerCase()
-          .includes(query.toLowerCase());
-        const matchesFilter =
-          selectedFilter === "all" || student.status === selectedFilter;
-        return matchesQuery && matchesFilter;
-      });
-  }, [query, selectedFilter]);
-
   const displayedStudents = useMemo(() => {
-    if (usingFallback) return fallbackMapped;
-    return apiStudents.map((rawStudent) => {
-      const s = applyParentProfileOverride(rawStudent, parentProfileOverrides);
+    return apiStudents.map((s) => {
       return {
         ...s,
         registeredLabel: s.parent_name
           ? `Wali: ${s.parent_name}`
-          : `Terdaftar ${new Date(s.created_at).toLocaleDateString("id-ID")}`,
-        diagnosis: s.nickname
-          ? `Panggilan: ${s.nickname}`
-          : s.gender === "P"
-            ? "Perempuan"
-            : "Laki-laki",
-        therapist: s.parent_phone || "-",
+          : s.created_at
+            ? `Terdaftar ${new Date(s.created_at).toLocaleDateString("id-ID")}`
+            : "Tanggal pendaftaran tidak tersedia",
+        diagnosis:
+          s.diagnosis ||
+          s.nickname ||
+          (s.gender === "P" ? "Perempuan" : "Laki-laki"),
+        therapist: s.parent_phone || s.parent_email || "-",
         date: s.preferred_schedule ? `Sesi ${s.preferred_schedule}` : "Belum dipilih",
-        time: s.parent_email || "",
-        isSample: false,
+        time: "",
       };
     });
-  }, [usingFallback, fallbackMapped, apiStudents, parentProfileOverrides]);
+  }, [apiStudents]);
 
   const resolvedStats = useMemo(() => {
     return dashboardStats.map((stat) => {
-      if (stat.id === "students" && kpiTotals.totalStudents !== null) {
+      if (stat.id === "students") {
         return { ...stat, value: String(kpiTotals.totalStudents) };
       }
-      if (stat.id === "pending" && kpiTotals.pendingVerify !== null) {
+      if (stat.id === "pending") {
         return { ...stat, value: String(kpiTotals.pendingVerify) };
       }
       if (stat.id === "sessions") {
@@ -236,33 +210,96 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     });
   }, [kpiTotals, activeBookings, teachingEmployees.length]);
 
-  const resolvedEmployees = useMemo(() => {
-    return employees.map((emp) => {
+  const resolvedEmployees = useMemo(
+    () =>
+      employees.map((emp) => {
       if (!emp.canTeach) return emp;
       const addedCount = activeBookings.filter(
-        (b) => !b.is_dummy && b.therapist === emp.name,
+        (booking) => booking.therapist_id === emp.id,
       ).length;
-      const usedSlots = Math.min(emp.maxSlots, emp.usedSlots + addedCount);
+      const usedSlots = Math.min(emp.maxSlots, addedCount);
       return {
         ...emp,
         usedSlots,
         status: usedSlots >= emp.maxSlots ? "Penuh" : "Tersedia",
       };
-    });
-  }, [employees, activeBookings]);
+      }),
+    [employees, activeBookings],
+  );
 
   const resolvedActivities = useMemo(() => {
-    const bookingActivities = activeBookings
-      .filter((b) => !b.is_dummy)
-      .slice(0, 3)
-      .map((b) => ({
-        id: `booking-${b.id}`,
-        title: `Booking Jadwal — ${b.student_name}`,
-        date: `${b.day}, ${b.short_label || b.date} · ${b.time}`,
-        desc: `Sesi ${b.service || "Terapi"} bersama ${b.therapist} (${b.room || "Ruang Terapi"}) telah dicatat (${b.id}).`,
+    const bookingActivities = bookings
+      .slice(0, 5)
+      .map((booking) => ({
+        id: `booking-${booking.id}`,
+        title: `Booking Jadwal — ${booking.student_name}`,
+        date: `${booking.day}, ${booking.short_label || booking.date} · ${booking.time}`,
+        desc: `Sesi ${booking.service || "Terapi"} bersama ${booking.therapist} (${booking.room || "Ruang Terapi"}) · ${booking.id}.`,
       }));
-    return [...parentActivities, ...bookingActivities, ...recentActivities].slice(0, 5);
-  }, [activeBookings, parentActivities]);
+    return bookingActivities;
+  }, [bookings]);
+
+  const resolvedProgramPerformance = useMemo(() => {
+    const counts = bookings.reduce((result, booking) => {
+      if (booking.status === "cancelled") return result;
+      const service = booking.service || "Layanan lainnya";
+      result[service] = (result[service] || 0) + 1;
+      return result;
+    }, {});
+    const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    const colors = [
+      { dotColor: "bg-[#5B4B9A]", topColor: "#8B78C6", barColor: "#5B4B9A", sideColor: "#40336F" },
+      { dotColor: "bg-[#22B559]", topColor: "#65D88C", barColor: "#22B559", sideColor: "#17833E" },
+      { dotColor: "bg-[#0077B6]", topColor: "#4BB5EB", barColor: "#0077B6", sideColor: "#005783" },
+      { dotColor: "bg-[#EE726F]", topColor: "#F5A09E", barColor: "#EE726F", sideColor: "#B64C49" },
+    ];
+
+    return Object.entries(counts)
+      .sort(([, first], [, second]) => second - first)
+      .map(([label, count], index) => ({
+        label,
+        sublabel: `${count} booking`,
+        percent: total ? Number(((count / total) * 100).toFixed(1)) : 0,
+        ...colors[index % colors.length],
+      }));
+  }, [bookings]);
+
+  const resolvedTopStudents = useMemo(() => {
+    const counts = bookings.reduce((result, booking) => {
+      if (booking.status === "cancelled" || !booking.student_id) return result;
+      const current = result[booking.student_id] || {
+        id: booking.student_id,
+        name: booking.student_name || "Siswa",
+        count: 0,
+      };
+      current.count += 1;
+      result[booking.student_id] = current;
+      return result;
+    }, {});
+    const colors = [
+      { cardBg: "bg-gradient-to-br from-[#5B4B9A] to-[#8673C4]", badgeBg: "bg-white/20" },
+      { cardBg: "bg-gradient-to-br from-[#0077B6] to-[#32A5DD]", badgeBg: "bg-white/20" },
+      { cardBg: "bg-gradient-to-br from-[#168A47] to-[#39B86C]", badgeBg: "bg-white/20" },
+    ];
+
+    return Object.values(counts)
+      .sort((first, second) => second.count - first.count)
+      .slice(0, 3)
+      .map((student, index) => ({
+        ...student,
+        initials: student.name
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((part) => part[0])
+          .join("")
+          .toUpperCase(),
+        detail: `ID ${student.id}`,
+        score: `${student.count} sesi`,
+        rank: `Top ${index + 1}`,
+        ...colors[index],
+      }));
+  }, [bookings]);
 
   const filteredAdminBookings = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -281,6 +318,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     { id: "bookingHistory", label: "Riwayat Booking", icon: <History size={16} />, tab: "bookingHistory" },
     { id: "students", label: "Data Siswa ABK", icon: <Users size={16} />, tab: "students" },
     { id: "therapists", label: "Daftar Karyawan", icon: <HeartHandshake size={16} />, tab: "therapists" },
+    { id: "dsAnalytics", label: "Analitik DS", icon: <BarChart3 size={16} />, tab: "dsAnalytics" },
   ];
 
   const handleMenuSelect = (item) => {
@@ -307,7 +345,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       target === "register" ||
       target === "schedule" ||
       target === "students" ||
-      target === "therapists"
+      target === "therapists" ||
+      target === "dsAnalytics"
     ) {
       setActiveTab(target);
       setActiveNavId(target);
@@ -447,6 +486,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               </div>
 
               <BookingHistoryList
+                subtitle="Daftar sesi booking yang tersimpan di server."
                 bookings={filteredAdminBookings}
                 title="Daftar Semua Jadwal Terbooking"
                 emptyText={
@@ -468,18 +508,14 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                       <CalendarDays size={12} />
                       <span>Booking Baru</span>
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => resetDemoBookings()}
-                      className="h-7 rounded-full border-[#DCE8F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
-                    >
-                      Reset Dummy
-                    </Button>
                   </div>
                 }
               />
+              {bookingsError && (
+                <p className="mt-3 text-xs font-semibold text-red-600" role="alert">
+                  {bookingsError}
+                </p>
+              )}
             </div>
           ) : activeTab === "students" ? (
             <div className="space-y-5">
@@ -494,7 +530,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
               <StudentTableSection
                 students={displayedStudents}
-                totalSampleCount={initialStudents.length}
                 meta={studentsMeta}
                 currentPage={currentPage}
                 onPageChange={setCurrentPage}
@@ -505,7 +540,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 }}
                 query={query}
                 loading={studentsLoading}
-                usingFallback={usingFallback}
                 verifyNotice={verifyNotice}
                 onDismissNotice={() => setVerifyNotice("")}
                 onRefresh={fetchStudents}
@@ -524,29 +558,49 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                   handleEmbeddedNavigate("schedule");
                 }}
               />
+              {studentsError && (
+                <p className="text-xs font-semibold text-red-600" role="alert">
+                  {studentsError}
+                </p>
+              )}
             </div>
           ) : activeTab === "therapists" ? (
             <div className="space-y-5">
               <TherapistsQuotaSection
                 therapists={resolvedEmployees}
                 query={query}
+                usingApi={employeesUsingApi}
+                loading={employeesLoading}
+                error={employeesError}
+                onRefreshEmployees={refreshEmployees}
                 onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
                 onEditEmployee={(id, draft) =>
                   updateEmployee(id, draft, activeBookings)
                 }
                 onDeleteEmployee={(id) => deleteEmployee(id, activeBookings)}
-                onResetEmployees={() => resetEmployees()}
               />
-              <ProgramPerformanceCard programs={programPerformance} />
+              <ProgramPerformanceCard programs={resolvedProgramPerformance} />
             </div>
+          ) : activeTab === "dsAnalytics" ? (
+            <StreamlitDashboardSection />
           ) : (
             <>
+              {(studentsError || bookingsError || employeesError) && (
+                <div
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700"
+                  role="alert"
+                >
+                  {[studentsError, bookingsError, employeesError]
+                    .filter(Boolean)
+                    .join(" ")}
+                </div>
+              )}
               <StatCardsGrid stats={resolvedStats} />
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <div className="lg:col-span-6 space-y-5">
                   <AttendanceCalendarCard
-                    days={calendarDays}
+                    bookings={bookings}
                     onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
                   />
                   <ActivitiesFeedCard
@@ -556,8 +610,11 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 </div>
 
                 <div className="lg:col-span-6 space-y-5">
-                  <ProgramPerformanceCard programs={programPerformance} />
-                  <TopStudentsCard students={topStudents} />
+                  <ProgramPerformanceCard programs={resolvedProgramPerformance} />
+                  <TopStudentsCard
+                    students={resolvedTopStudents}
+                    periodLabel="Semua booking"
+                  />
                 </div>
               </div>
             </>

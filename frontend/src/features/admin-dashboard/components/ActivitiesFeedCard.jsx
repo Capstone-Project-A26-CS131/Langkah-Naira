@@ -17,7 +17,11 @@ export default function ActivitiesFeedCard({ activities, onViewAll }) {
       </div>
 
       <div className="divide-y divide-[#F1F2F8]">
-        {activities.map((act) => (
+        {activities.length === 0 ? (
+          <p className="py-8 text-center text-xs text-[#8E89A8]">
+            Belum ada aktivitas booking dari server.
+          </p>
+        ) : activities.map((act) => (
           <div key={act.id} className="py-3.5 first:pt-1 last:pb-1">
             <h3 className="text-xs font-bold text-[#2D2258]">{act.title}</h3>
             <span className="block text-[10px] font-semibold text-[#8E89A8] mt-0.5">

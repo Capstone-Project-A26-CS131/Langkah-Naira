@@ -1,630 +1,589 @@
-  # Kontrak REST API — Langkah Naira
+# Kontrak REST API — Langkah Naira
 
-  Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)**, **Backend (Express.js)**, dan **AI Microservice (FastAPI)**.
+Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)**, **Backend (Express.js)**, dan **AI Microservice (FastAPI)**.
 
-  ---
+---
 
-  ## Ketentuan Umum & Format Respons
+## Ketentuan Umum & Format Respons
 
-  ### Base URL
-  - Production: `https://langkah-naira-backend.vercel.app`
-  - Local: `http://localhost:5001`
+### Base URL
+- Production: `https://langkah-naira-backend.vercel.app`
+- Local: `http://localhost:5001`
 
-  ### Headers Standar
-  - `Content-Type: application/json`
-  - `Authorization: Bearer <JWT_TOKEN>` *(untuk endpoint protected)*
+### Headers Standar
+- `Content-Type: application/json`
+- `Authorization: Bearer <JWT_TOKEN>` *(untuk endpoint protected)*
 
-  ### Format Respons Sukses
-  ```json
-  {
-    "success": true,
-    "message": "Pesan deskripsi keberhasilan operasi.",
-    "data": { ... }
+> Nilai email, password, token, dan nomor telepon pada contoh adalah placeholder. Jangan masukkan kredensial atau data kontak produksi ke dokumentasi atau Git.
+
+### CORS untuk Integrasi Frontend
+- Backend mengizinkan origin `https://langkah-naira.vercel.app` dan `http://localhost:5173`.
+- Origin tambahan dapat diatur melalui `CLIENT_ORIGIN`. Jika lebih dari satu, pisahkan dengan koma tanpa trailing slash.
+- Request dengan credentials diizinkan. Origin harus cocok dengan allowlist; wildcard `*` tidak digunakan.
+
+### Format Respons Sukses
+```json
+{
+  "success": true,
+  "message": "Pesan deskripsi keberhasilan operasi.",
+  "data": { ... }
+}
+```
+
+### Format Respons Error
+```json
+{
+  "success": false,
+  "error": "ERROR_CODE",
+  "message": "Pesan penjelasan kesalahan yang ramah pengguna."
+}
+```
+
+### Format Respons Validasi (400)
+```json
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Data yang dikirim tidak valid.",
+  "details": [
+    {
+      "field": "full_name",
+      "message": "Nama lengkap anak wajib diisi."
+    }
+  ]
+}
+```
+
+### Error Code Standar Tambahan
+- `400 FILE_TOO_LARGE` / `INVALID_FILE_TYPE` / `INVALID_FILE_FIELD` — Error validasi upload file Multer (maksimal 2 MB; JPG/JPEG/PNG/WEBP; field `photo`).
+- `400 CHECK_CONSTRAINT_VIOLATION` / `INVALID_DATA_FORMAT` / `NULL_VALUE_VIOLATION` / `DATA_TOO_LONG` — Error batasan/format data database.
+- `403 STUDENT_LOCKED` — Orang tua mencoba mengubah, mengunggah foto, atau menghapus formulir yang sudah `approved`/`active`.
+- `429 TOO_MANY_REQUESTS` — Rate limiter pada endpoint autentikasi terlampaui.
+- `422 OUT_OF_CONTEXT` — AI Service tidak mengenali data pendaftaran pada teks.
+- `503 SERVICE_UNAVAILABLE` — AI Service atau model tidak tersedia.
+
+---
+
+## 1. Modul Autentikasi (`/api/auth`)
+
+### `POST /api/auth/register`
+Mendaftarkan akun orang tua (wali murid) baru secara publik.  
+**Rate Limit:** Maksimal 10 request / 15 menit per IP.  
+**Aturan Validasi:**
+- `role`: hanya menerima `'parent'` (default `'parent'`). Pendaftaran `therapist`/`admin` melalui endpoint `POST /api/auth/users`.
+- `password`: 6–50 karakter, wajib mengandung huruf besar, huruf kecil, dan angka.
+
+**Request Body:**
+```json
+{
+  "name": "Budi Santoso",
+  "email": "parent@example.com",
+  "password": "<PARENT_PASSWORD>",
+  "phone": "08XXXXXXXXXX",
+  "role": "parent"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Registrasi berhasil.",
+  "data": {
+    "user": {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Budi Santoso",
+      "email": "parent@example.com",
+      "role": "parent",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true,
+      "created_at": "2026-11-16T08:00:00.000Z"
+    },
+    "token": "<JWT_TOKEN>"
   }
-  ```
+}
+```
 
-  ### Format Respons Error
-  ```json
-  {
-    "success": false,
-    "error": "ERROR_CODE",
-    "message": "Pesan penjelasan kesalahan yang ramah pengguna."
+---
+
+### `POST /api/auth/login`
+Autentikasi untuk semua role (`admin`, `parent`, `therapist`).  
+**Rate Limit:** Maksimal 15 request / 15 menit per IP.
+
+**Request Body:**
+```json
+{
+  "email": "admin@example.com",
+  "password": "<ADMIN_PASSWORD>"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Login berhasil.",
+  "data": {
+    "user": {
+      "id": "7ccd382b-c844-49cb-83f9-b6ae37f3c68f",
+      "name": "Admin LK Naira",
+      "email": "admin@example.com",
+      "role": "admin",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true
+    },
+    "token": "<JWT_TOKEN>"
   }
-  ```
+}
+```
 
-  ### Format Respons Validasi (400)
-  ```json
-  {
-    "success": false,
-    "error": "VALIDATION_ERROR",
-    "message": "Data yang dikirim tidak valid.",
-    "details": [
-      {
-        "field": "full_name",
-        "message": "Nama lengkap anak wajib diisi."
-      }
-    ]
-  }
-  ```
+---
 
-  ### Error Code Standar Tambahan
-  - `400 FILE_TOO_LARGE` / `INVALID_FILE_TYPE` / `INVALID_FILE_FIELD` — Error validasi upload file Multer (maksimal 2 MB; JPG/JPEG/PNG/WEBP; field `photo`).
-  - `400 CHECK_CONSTRAINT_VIOLATION` / `INVALID_DATA_FORMAT` / `NULL_VALUE_VIOLATION` / `DATA_TOO_LONG` — Error batasan/format data database.
-  - `403 STUDENT_LOCKED` — Orang tua mencoba mengubah, mengunggah foto, atau menghapus formulir yang sudah `approved`/`active`.
-  - `429 TOO_MANY_REQUESTS` — Rate limiter pada endpoint autentikasi terlampaui.
+### `POST /api/auth/users`
+Membuat akun staf internal (`therapist` atau `admin`).  
+**Otorisasi:** `admin`
 
-  ---
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
 
-  ## 1. Modul Autentikasi (`/api/auth`)
+**Request Body:**
+```json
+{
+  "name": "Terapis Contoh",
+  "email": "therapist@example.com",
+  "password": "<TEMPORARY_PASSWORD>",
+  "phone": "08XXXXXXXXXX",
+  "role": "therapist"
+}
+```
 
-  ### `POST /api/auth/register`
-  Mendaftarkan akun orang tua (wali murid) baru secara publik.  
-  **Rate Limit:** Maksimal 10 request / 15 menit per IP.  
-  **Aturan Validasi:**
-  - `role`: hanya menerima `'parent'` (default `'parent'`). Pendaftaran `therapist`/`admin` melalui endpoint `POST /api/auth/users`.
-  - `password`: 6–50 karakter, wajib mengandung huruf besar, huruf kecil, dan angka.
-
-  **Request Body:**
-  ```json
-  {
-    "name": "Budi Santoso",
-    "email": "budi.santoso@example.com",
-    "password": "Password123",
-    "phone": "081234567890",
-    "role": "parent"
-  }
-  ```
-
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Registrasi berhasil.",
-    "data": {
-      "user": {
-        "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-        "name": "Budi Santoso",
-        "email": "budi.santoso@example.com",
-        "role": "parent",
-        "phone": "081234567890",
-        "is_active": true,
-        "created_at": "2026-11-16T08:00:00.000Z"
-      },
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Akun therapist berhasil dibuat.",
+  "data": {
+    "user": {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Terapis Contoh",
+      "email": "therapist@example.com",
+      "role": "therapist",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true,
+      "created_at": "2026-12-01T08:00:00.000Z"
     }
   }
-  ```
+}
+```
 
-  ---
+---
 
-  ### `POST /api/auth/login`
-  Autentikasi untuk semua role (`admin`, `parent`, `therapist`).  
-  **Rate Limit:** Maksimal 15 request / 15 menit per IP.
+### `GET /api/auth/me`
+Mendapatkan profil pengguna yang sedang login berdasarkan token Bearer.
 
-  **Request Body:**
-  ```json
-  {
-    "email": "admin@lknaira.id",
-    "password": "Admin@1234"
-  }
-  ```
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Login berhasil.",
-    "data": {
-      "user": {
-        "id": "7ccd382b-c844-49cb-83f9-b6ae37f3c68f",
-        "name": "Admin LK Naira",
-        "email": "admin@lknaira.id",
-        "role": "admin",
-        "phone": "08111020417",
-        "is_active": true
-      },
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Profil pengguna berhasil diambil.",
+  "data": {
+    "user": {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Budi Santoso",
+      "email": "parent@example.com",
+      "role": "parent",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true
     }
   }
-  ```
+}
+```
 
-  ---
+---
 
-  ### `POST /api/auth/users`
-  Membuat akun staf internal (`therapist` atau `admin`).  
-  **Otorisasi:** `admin`
+### `PUT /api/auth/me`
+Memperbarui profil akun pengguna yang sedang login (nama, nomor telepon, serta ganti password opsional). Perubahan `name` & `phone` pada akun orang tua otomatis tercermin di `parent_name` & `parent_phone` pada endpoint daftar siswa admin.
 
-  **Headers:**
-  - `Authorization: Bearer <ADMIN_TOKEN>`
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
 
-  **Request Body:**
-  ```json
-  {
-    "name": "Siti Rahma, S.Tr.Ter",
-    "email": "terapis.baru@lknaira.id",
-    "password": "Password123!",
-    "phone": "081234567891",
-    "role": "therapist"
-  }
-  ```
+**Request Body:**
+```json
+{
+  "name": "Budi Santoso",
+  "phone": "08XXXXXXXXXX",
+  "current_password": "<CURRENT_PASSWORD>",
+  "new_password": "<NEW_PASSWORD>"
+}
+```
+*(Field `current_password` dan `new_password` bersifat opsional dan hanya wajib jika ingin mengganti password).*
 
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Akun therapist berhasil dibuat.",
-    "data": {
-      "user": {
-        "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-        "name": "Siti Rahma, S.Tr.Ter",
-        "email": "terapis.baru@lknaira.id",
-        "role": "therapist",
-        "phone": "081234567891",
-        "is_active": true,
-        "created_at": "2026-12-01T08:00:00.000Z"
-      }
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Profil pengguna berhasil diperbarui.",
+  "data": {
+    "user": {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Budi Santoso",
+      "email": "parent@example.com",
+      "role": "parent",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true
     }
   }
-  ```
+}
+```
 
-  ---
+---
 
-  ### `GET /api/auth/me`
-  Mendapatkan profil pengguna yang sedang login berdasarkan token Bearer.
+## 2. Modul Formulir Pendaftaran Siswa (`/api/students`)
 
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
+> **Catatan Umum:**
+> - Parameter `:id` pada seluruh endpoint siswa harus sesuai pola `STU-YYYY-NNN` (contoh: `STU-2026-001`).
+> - Seluruh endpoint hanya membaca/mengubah data yang belum di-soft delete (`deleted_at IS NULL`).
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Profil pengguna berhasil diambil.",
-    "data": {
-      "user": {
-        "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-        "name": "Budi Santoso",
-        "email": "budi.santoso@example.com",
-        "role": "parent",
-        "phone": "081234567890",
-        "is_active": true
-      }
-    }
-  }
-  ```
+### `POST /api/students/register`
+Mengisi formulir pendaftaran siswa baru secara online.  
+**Otorisasi:** `parent`
 
-  ---
+**Headers:**
+- `Authorization: Bearer <PARENT_TOKEN>`
 
-  ### `PUT /api/auth/me`
-  Memperbarui profil akun pengguna yang sedang login (nama, nomor telepon, serta ganti password opsional). Perubahan `name` & `phone` pada akun orang tua otomatis tercermin di `parent_name` & `parent_phone` pada endpoint daftar siswa admin.
+**Aturan Validasi Tambahan:**
+- `birth_date` berformat `YYYY-MM-DD` dan tidak boleh melebihi tanggal hari ini.
+- `height_cm` (`30–250`), `weight_kg` (`2–200`), `sibling_older`/`sibling_younger` (`0–20`).
+- Nomor telepon kontak darurat harus sesuai pola `/^[0-9+() -]{9,20}$/`.
+- Validasi kondisional:
+  - `is_allergic: true` → wajib mengisi `allergy_detail`
+  - `ever_hospitalized: true` → wajib mengisi `hospitalized_detail`
+  - `is_special_needs: true` → wajib mengisi `special_needs_diagnosis`
+  - Opsi `'Lainnya'` pada `religion`, `living_with`, `birth_history`, `hobbies`, `health_aids`, `health_notes`, `personality_traits`, `emotional_expressions`, atau `family_activities` → wajib mengisi field `*_other` terkait.
+- String kosong (`""`) pada field opsional/enum otomatis dikonversi menjadi `null`.
 
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
+**Request Body (Format Formulir Fisik LK Naira Kencana):**
+```json
+{
+  "full_name": "Naufal Rizky Ramadhan",
+  "nickname": "Naufal",
+  "gender": "L",
+  "religion": "Islam",
+  "religion_other": null,
+  "birth_place": "Bekasi",
+  "birth_date": "2019-05-12",
+  "living_with": "Kedua orang tua",
+  "living_with_other": null,
+  "hobbies": ["Olahraga", "Menggambar"],
+  "hobbies_other": null,
+  "sibling_older": 1,
+  "sibling_younger": 0,
+  "blood_type": "A",
+  "health_aids": ["Tidak ada"],
+  "health_aids_other": null,
+  "health_notes": ["ADD/ADHD"],
+  "health_notes_other": null,
+  "is_allergic": true,
+  "allergy_detail": "Debu dan dingin",
+  "ever_hospitalized": false,
+  "hospitalized_detail": null,
+  "is_special_needs": true,
+  "special_needs_diagnosis": "Speech Delay / Terlambat Bicara",
+  "birth_history": "Normal",
+  "birth_history_other": null,
+  "height_cm": 112.5,
+  "weight_kg": 18.3,
+  "emergency_contact_1_phone": "08XXXXXXXXXX",
+  "emergency_contact_1_relation": "Bibi",
+  "emergency_contact_2_phone": "08XXXXXXXXXX",
+  "emergency_contact_2_relation": "Paman",
+  "emergency_contact_3_phone": null,
+  "emergency_contact_3_relation": null,
+  "personality_traits": ["Aktif", "Pemalu", "Cepat akrab"],
+  "personality_other": null,
+  "emotional_expressions": ["Menangis", "Diam"],
+  "emotional_other": null,
+  "social_frequency": "Jarang",
+  "tv_hours_per_day": "1-2 jam",
+  "gadget_hours_per_day": "1-2 jam",
+  "other_habits": "Suka mengulang kata-kata tertentu",
+  "independence_eating": "B",
+  "independence_toilet": "A",
+  "independence_wakeup": "B",
+  "independence_dressing": "A",
+  "independence_school_prep": "A",
+  "independence_belongings": "A",
+  "family_activities": ["Makan bersama", "Bermain"],
+  "family_activities_other": null,
+  "preferred_schedule": "Pagi"
+}
+```
 
-  **Request Body:**
-  ```json
-  {
-    "name": "Budi Santoso",
-    "phone": "081999888777",
-    "current_password": "Password123",
-    "new_password": "NewPassword123!"
-  }
-  ```
-  *(Field `current_password` dan `new_password` bersifat opsional dan hanya wajib jika ingin mengganti password).*
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Profil pengguna berhasil diperbarui.",
-    "data": {
-      "user": {
-        "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-        "name": "Budi Santoso",
-        "email": "budi.santoso@example.com",
-        "role": "parent",
-        "phone": "081999888777",
-        "is_active": true
-      }
-    }
-  }
-  ```
-
-  ---
-
-  ## 2. Modul Formulir Pendaftaran Siswa (`/api/students`)
-
-  > **Catatan Umum:**
-  > - Parameter `:id` pada seluruh endpoint siswa harus sesuai pola `STU-YYYY-NNN` (contoh: `STU-2026-001`).
-  > - Seluruh endpoint hanya membaca/mengubah data yang belum di-soft delete (`deleted_at IS NULL`).
-
-  ### `POST /api/students/register`
-  Mengisi formulir pendaftaran siswa baru secara online.  
-  **Otorisasi:** `parent`
-
-  **Headers:**
-  - `Authorization: Bearer <PARENT_TOKEN>`
-
-  **Aturan Validasi Tambahan:**
-  - `birth_date` berformat `YYYY-MM-DD` dan tidak boleh melebihi tanggal hari ini.
-  - `height_cm` (`30–250`), `weight_kg` (`2–200`), `sibling_older`/`sibling_younger` (`0–20`).
-  - Nomor telepon kontak darurat harus sesuai pola `/^[0-9+() -]{9,20}$/`.
-  - Validasi kondisional:
-    - `is_allergic: true` → wajib mengisi `allergy_detail`
-    - `ever_hospitalized: true` → wajib mengisi `hospitalized_detail`
-    - `is_special_needs: true` → wajib mengisi `special_needs_diagnosis`
-    - Opsi `'Lainnya'` pada `religion`, `living_with`, `birth_history`, `hobbies`, `health_aids`, `health_notes`, `personality_traits`, `emotional_expressions`, atau `family_activities` → wajib mengisi field `*_other` terkait.
-  - String kosong (`""`) pada field opsional/enum otomatis dikonversi menjadi `null`.
-
-  **Request Body (Format Formulir Fisik LK Naira Kencana):**
-  ```json
-  {
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Pendaftaran formulir siswa baru berhasil disimpan.",
+  "data": {
+    "id": "STU-2026-001",
+    "parent_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "full_name": "Naufal Rizky Ramadhan",
-    "nickname": "Naufal",
-    "gender": "L",
-    "religion": "Islam",
-    "religion_other": null,
-    "birth_place": "Bekasi",
-    "birth_date": "2019-05-12",
-    "living_with": "Kedua orang tua",
-    "living_with_other": null,
-    "hobbies": ["Olahraga", "Menggambar"],
-    "hobbies_other": null,
-    "sibling_older": 1,
-    "sibling_younger": 0,
-    "blood_type": "A",
-    "health_aids": ["Tidak ada"],
-    "health_aids_other": null,
-    "health_notes": ["ADD/ADHD"],
-    "health_notes_other": null,
-    "is_allergic": true,
-    "allergy_detail": "Debu dan dingin",
-    "ever_hospitalized": false,
-    "hospitalized_detail": null,
-    "is_special_needs": true,
-    "special_needs_diagnosis": "Speech Delay / Terlambat Bicara",
-    "birth_history": "Normal",
-    "birth_history_other": null,
-    "height_cm": 112.5,
-    "weight_kg": 18.3,
-    "emergency_contact_1_phone": "08199999001",
-    "emergency_contact_1_relation": "Bibi",
-    "emergency_contact_2_phone": "08199999002",
-    "emergency_contact_2_relation": "Paman",
-    "emergency_contact_3_phone": null,
-    "emergency_contact_3_relation": null,
-    "personality_traits": ["Aktif", "Pemalu", "Cepat akrab"],
-    "personality_other": null,
-    "emotional_expressions": ["Menangis", "Diam"],
-    "emotional_other": null,
-    "social_frequency": "Jarang",
-    "tv_hours_per_day": "1-2 jam",
-    "gadget_hours_per_day": "1-2 jam",
-    "other_habits": "Suka mengulang kata-kata tertentu",
-    "independence_eating": "B",
-    "independence_toilet": "A",
-    "independence_wakeup": "B",
-    "independence_dressing": "A",
-    "independence_school_prep": "A",
-    "independence_belongings": "A",
-    "family_activities": ["Makan bersama", "Bermain"],
-    "family_activities_other": null,
-    "preferred_schedule": "Pagi"
+    "status": "pending_verification",
+    "created_at": "2026-11-16T08:10:00.000Z"
   }
-  ```
+}
+```
 
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Pendaftaran formulir siswa baru berhasil disimpan.",
-    "data": {
+---
+
+### `POST /api/students/:id/photo`
+Mengunggah pas foto 3x4 siswa (format: JPG, JPEG, PNG, WEBP, maks 2MB).  
+**Otorisasi:** `parent` (pemilik, selama status belum `approved`/`active`), `admin`
+
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
+- `Content-Type: multipart/form-data`
+
+**Form-Data Body:**
+- `photo`: [File gambar]
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Foto siswa berhasil diunggah ke Object Storage (S3).",
+  "data": {
+    "id": "STU-2026-001",
+    "full_name": "Naufal Rizky Ramadhan",
+    "photo_url": "https://..."
+  }
+}
+```
+
+---
+
+### `GET /api/students/my-students`
+Melihat daftar riwayat anak yang didaftarkan oleh akun orang tua yang sedang login.  
+**Otorisasi:** `parent`
+
+**Headers:**
+- `Authorization: Bearer <PARENT_TOKEN>`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar anak Anda berhasil diambil.",
+  "data": [
+    {
       "id": "STU-2026-001",
-      "parent_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       "full_name": "Naufal Rizky Ramadhan",
+      "nickname": "Naufal",
+      "gender": "L",
+      "birth_date": "2019-05-12T00:00:00.000Z",
       "status": "pending_verification",
+      "preferred_schedule": "Pagi",
       "created_at": "2026-11-16T08:10:00.000Z"
     }
-  }
-  ```
+  ]
+}
+```
 
-  ---
+---
 
-  ### `POST /api/students/:id/photo`
-  Mengunggah pas foto 3x4 siswa (format: JPG, JPEG, PNG, WEBP, maks 2MB).  
-  **Otorisasi:** `parent` (pemilik, selama status belum `approved`/`active`), `admin`
+### `GET /api/students`
+Melihat seluruh daftar pendaftar siswa dengan fitur filtering, pagination, dan pencarian nama.  
+**Otorisasi:** `admin`, `therapist`
 
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
-  - `Content-Type: multipart/form-data`
+**Headers:**
+- `Authorization: Bearer <ADMIN_OR_THERAPIST_TOKEN>`
 
-  **Form-Data Body:**
-  - `photo`: [File gambar]
+**Query Parameters:**
+- `status` *(optional)*: `pending_verification` | `approved` | `rejected` | `active`
+- `search` *(optional, maks 150 karakter)*: Kata kunci nama siswa (e.g., `Naufal`)
+- `page` *(optional, integer >= 1, default: 1)*: Halaman data
+- `limit` *(optional, integer 1–100, default: 10)*: Jumlah data per halaman
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Foto siswa berhasil diunggah ke Object Storage (S3).",
-    "data": {
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data formulir siswa berhasil diambil.",
+  "data": [
+    {
       "id": "STU-2026-001",
       "full_name": "Naufal Rizky Ramadhan",
-      "photo_url": "https://..."
-    }
-  }
-  ```
-
-  ---
-
-  ### `GET /api/students/my-students`
-  Melihat daftar riwayat anak yang didaftarkan oleh akun orang tua yang sedang login.  
-  **Otorisasi:** `parent`
-
-  **Headers:**
-  - `Authorization: Bearer <PARENT_TOKEN>`
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Daftar anak Anda berhasil diambil.",
-    "data": [
-      {
-        "id": "STU-2026-001",
-        "full_name": "Naufal Rizky Ramadhan",
-        "nickname": "Naufal",
-        "gender": "L",
-        "birth_date": "2019-05-12T00:00:00.000Z",
-        "status": "pending_verification",
-        "preferred_schedule": "Pagi",
-        "created_at": "2026-11-16T08:10:00.000Z"
-      }
-    ]
-  }
-  ```
-
-  ---
-
-  ### `GET /api/students`
-  Melihat seluruh daftar pendaftar siswa dengan fitur filtering, pagination, dan pencarian nama.  
-  **Otorisasi:** `admin`, `therapist`
-
-  **Headers:**
-  - `Authorization: Bearer <ADMIN_OR_THERAPIST_TOKEN>`
-
-  **Query Parameters:**
-  - `status` *(optional)*: `pending_verification` | `approved` | `rejected` | `active`
-  - `search` *(optional, maks 150 karakter)*: Kata kunci nama siswa (e.g., `Naufal`)
-  - `page` *(optional, integer >= 1, default: 1)*: Halaman data
-  - `limit` *(optional, integer 1–100, default: 10)*: Jumlah data per halaman
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Data formulir siswa berhasil diambil.",
-    "data": [
-      {
-        "id": "STU-2026-001",
-        "full_name": "Naufal Rizky Ramadhan",
-        "nickname": "Naufal",
-        "gender": "L",
-        "birth_date": "2019-05-12T00:00:00.000Z",
-        "status": "pending_verification",
-        "preferred_schedule": "Pagi",
-        "created_at": "2026-11-16T08:10:00.000Z",
-        "parent_name": "Budi Santoso",
-        "parent_phone": "081234567890",
-        "parent_email": "budi.santoso@example.com"
-      }
-    ],
-    "pagination": {
-      "page": 1,
-      "limit": 10,
-      "total": 1,
-      "totalPages": 1
-    }
-  }
-  ```
-
-  ---
-
-  ### `GET /api/students/:id`
-  Melihat detail lengkap satu formulir profil siswa.  
-  **Otorisasi:** `admin`, `therapist`, `parent` *(hanya data anaknya sendiri)*
-
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Detail formulir siswa berhasil diambil.",
-    "data": {
-      "id": "STU-2026-001",
-      "full_name": "Naufal Rizky Ramadhan",
+      "nickname": "Naufal",
+      "gender": "L",
+      "birth_date": "2019-05-12T00:00:00.000Z",
       "status": "pending_verification",
-      "health_notes": ["ADD/ADHD"],
+      "preferred_schedule": "Pagi",
+      "created_at": "2026-11-16T08:10:00.000Z",
       "parent_name": "Budi Santoso",
-      "parent_email": "budi.santoso@example.com",
-      "parent_phone": "081234567890",
-      "verified_by_name": null
+      "parent_phone": "08XXXXXXXXXX",
+      "parent_email": "budi.santoso@example.com"
     }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 1,
+    "totalPages": 1
   }
-  ```
+}
+```
 
-  ---
+---
 
-  ### `PUT /api/students/:id`
-  Memperbarui data formulir siswa (partial update; minimal 1 field dikirim).  
-  **Otorisasi:** `admin`, `parent` *(hanya data anaknya sendiri)*  
-  **Aturan Status:**
-  - `parent` tidak dapat mengubah data jika status sudah `approved` atau `active` (`403 STUDENT_LOCKED`).
-  - Jika `parent` mengubah data saat status `rejected`, status otomatis kembali menjadi `pending_verification` dan `rejection_note`/`verified_by`/`verified_at` di-reset ke `null`.
-  - Validasi kondisional dievaluasi terhadap gabungan data lama di DB dan field baru yang dikirim.
+### `GET /api/students/:id`
+Melihat detail lengkap satu formulir profil siswa.  
+**Otorisasi:** `admin`, `therapist`, `parent` *(hanya data anaknya sendiri)*
 
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
 
-  **Request Body (Partial update):**
-  ```json
-  {
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Detail formulir siswa berhasil diambil.",
+  "data": {
+    "id": "STU-2026-001",
+    "full_name": "Naufal Rizky Ramadhan",
+    "status": "pending_verification",
+    "health_notes": ["ADD/ADHD"],
+    "parent_name": "Budi Santoso",
+    "parent_email": "budi.santoso@example.com",
+    "parent_phone": "08XXXXXXXXXX",
+    "verified_by_name": null
+  }
+}
+```
+
+---
+
+### `PUT /api/students/:id`
+Memperbarui data formulir siswa (partial update; minimal 1 field dikirim).  
+**Otorisasi:** `admin`, `parent` *(hanya data anaknya sendiri)*  
+**Aturan Status:**
+- `parent` tidak dapat mengubah data jika status sudah `approved` atau `active` (`403 STUDENT_LOCKED`).
+- Jika `parent` mengubah data saat status `rejected`, status otomatis kembali menjadi `pending_verification` dan `rejection_note`/`verified_by`/`verified_at` di-reset ke `null`.
+- Validasi kondisional dievaluasi terhadap gabungan data lama di DB dan field baru yang dikirim.
+
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
+
+**Request Body (Partial update):**
+```json
+{
+  "nickname": "Fal",
+  "height_cm": 113.0,
+  "weight_kg": 18.5,
+  "preferred_schedule": "Siang"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data formulir siswa berhasil diperbarui.",
+  "data": {
+    "id": "STU-2026-001",
     "nickname": "Fal",
-    "height_cm": 113.0,
-    "weight_kg": 18.5,
-    "preferred_schedule": "Siang"
+    "height_cm": "113.0",
+    "weight_kg": "18.5",
+    "preferred_schedule": "Siang",
+    "updated_at": "2026-11-16T08:25:00.000Z"
   }
-  ```
+}
+```
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Data formulir siswa berhasil diperbarui.",
-    "data": {
-      "id": "STU-2026-001",
-      "nickname": "Fal",
-      "height_cm": "113.0",
-      "weight_kg": "18.5",
-      "preferred_schedule": "Siang",
-      "updated_at": "2026-11-16T08:25:00.000Z"
-    }
+---
+
+### `PATCH /api/students/:id/verify`
+Melakukan verifikasi persetujuan (Approve) atau penolakan (Reject) formulir pendaftaran siswa.  
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body (Contoh Approve):**
+```json
+{
+  "status": "approved"
+}
+```
+
+**Request Body (Contoh Reject):**
+```json
+{
+  "status": "rejected",
+  "rejection_note": "Data formulir pendaftaran belum lengkap, mohon lengkapi dokumen catatan riwayat alergi dan kontak darurat ananda."
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Formulir pendaftaran siswa berhasil diverifikasi dan disetujui (Approved).",
+  "data": {
+    "id": "STU-2026-001",
+    "full_name": "Naufal Rizky Ramadhan",
+    "status": "approved",
+    "rejection_note": null,
+    "verified_by": "7ccd382b-c844-49cb-83f9-b6ae37f3c68f",
+    "verified_at": "2026-11-16T08:30:00.000Z"
   }
-  ```
+}
+```
 
-  ---
+---
 
-  ### `PATCH /api/students/:id/verify`
-  Melakukan verifikasi persetujuan (Approve) atau penolakan (Reject) formulir pendaftaran siswa.  
-  **Otorisasi:** `admin`
+### `DELETE /api/students/:id`
+Menghapus pengajuan formulir siswa secara soft delete (`deleted_at = NOW()`).  
+**Otorisasi:** `admin`, `parent` *(hanya data anaknya sendiri selama status belum `approved`/`active`)*
 
-  **Headers:**
-  - `Authorization: Bearer <ADMIN_TOKEN>`
+**Headers:**
+- `Authorization: Bearer <TOKEN>`
 
-  **Request Body (Contoh Approve):**
-  ```json
-  {
-    "status": "approved"
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Pengajuan formulir siswa berhasil dihapus.",
+  "data": {
+    "id": "STU-2026-001",
+    "full_name": "Naufal Rizky Ramadhan",
+    "deleted_at": "2026-12-01T09:00:00.000Z"
   }
-  ```
+}
+```
 
-  **Request Body (Contoh Reject):**
-  ```json
-  {
-    "status": "rejected",
-    "rejection_note": "Data formulir pendaftaran belum lengkap, mohon lengkapi dokumen catatan riwayat alergi dan kontak darurat ananda."
-  }
-  ```
+---
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Formulir pendaftaran siswa berhasil diverifikasi dan disetujui (Approved).",
-    "data": {
-      "id": "STU-2026-001",
-      "full_name": "Naufal Rizky Ramadhan",
-      "status": "approved",
-      "rejection_note": null,
-      "verified_by": "7ccd382b-c844-49cb-83f9-b6ae37f3c68f",
-      "verified_at": "2026-11-16T08:30:00.000Z"
-    }
-  }
-  ```
+## 3. Modul Manajemen Terapis & Slot Kuota (`/api/therapists`)
 
-  ---
+Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
 
-  ### `DELETE /api/students/:id`
-  Menghapus pengajuan formulir siswa secara soft delete (`deleted_at = NOW()`).  
-  **Otorisasi:** `admin`, `parent` *(hanya data anaknya sendiri selama status belum `approved`/`active`)*
+### `GET /api/therapists`
+Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan ke depan (`slot_date >= hari ini WIB`, `status != 'closed'`).
+**Otorisasi:** `admin`, `therapist`, `parent`
 
-  **Headers:**
-  - `Authorization: Bearer <TOKEN>`
+**Query Parameters:**
+- `search` *(optional)*: Pencarian berdasarkan `name`, `specialty`, `room`, `nip`, atau `jabatan`.
 
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Pengajuan formulir siswa berhasil dihapus.",
-    "data": {
-      "id": "STU-2026-001",
-      "full_name": "Naufal Rizky Ramadhan",
-      "deleted_at": "2026-12-01T09:00:00.000Z"
-    }
-  }
-  ```
-
-  ---
-
-  ## 3. Modul Manajemen Terapis & Slot Kuota (`/api/therapists`)
-
-  Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
-
-  ### `GET /api/therapists`
-  Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan ke depan (`slot_date >= hari ini WIB`, `status != 'closed'`).
-  **Otorisasi:** `admin`, `therapist`, `parent`
-
-  **Query Parameters:**
-  - `search` *(optional)*: Pencarian berdasarkan `name`, `specialty`, `room`, `nip`, atau `jabatan`.
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Data terapis dan kuota berhasil diambil.",
-    "data": [
-      {
-        "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-        "user_id": null,
-        "nip": "TRP-2026-001",
-        "name": "dr. Rania Kusuma, S.Tr.Kes",
-        "jabatan": "Koordinator Terapi Wicara",
-        "education": "S1 Terapi Wicara",
-        "specialty": "Terapi Wicara",
-        "phone": "081290001122",
-        "email": "rania.terapis@lknaira.id",
-        "room": "Ruang Melati 01",
-        "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
-        "is_active": true,
-        "usedSlots": 1,
-        "maxSlots": 2,
-        "created_at": "2026-12-03T05:00:00.000Z"
-      }
-    ]
-  }
-  ```
-
-  ---
-
-  ### `POST /api/therapists`
-  Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
-  **Otorisasi:** `admin`
-
-  **Request Body:**
-  ```json
-  {
-    "user_id": null,
-    "nip": "TRP-2026-001",
-    "name": "dr. Rania Kusuma, S.Tr.Kes",
-    "jabatan": "Koordinator Terapi Wicara",
-    "education": "S1 Terapi Wicara",
-    "specialty": "Terapi Wicara",
-    "phone": "081290001122",
-    "email": "rania.terapis@lknaira.id",
-    "room": "Ruang Melati 01",
-    "schedule_days": "Senin - Jumat (08:00 - 16:00)",
-    "default_max_slots": 8
-  }
-  ```
-  > Field wajib: `name`, `specialty`, `room`, `schedule_days`. `nip` bersifat unik (`409 DUPLICATE_NIP` jika duplikat).
-
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Data terapis baru berhasil ditambahkan.",
-    "data": {
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data terapis dan kuota berhasil diambil.",
+  "data": [
+    {
       "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
       "user_id": null,
       "nip": "TRP-2026-001",
@@ -632,400 +591,561 @@
       "jabatan": "Koordinator Terapi Wicara",
       "education": "S1 Terapi Wicara",
       "specialty": "Terapi Wicara",
-      "phone": "081290001122",
-      "email": "rania.terapis@lknaira.id",
+      "phone": "08XXXXXXXXXX",
+      "email": "therapist@example.com",
       "room": "Ruang Melati 01",
       "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
-      "maxSlots": 8,
       "is_active": true,
+      "usedSlots": 1,
+      "maxSlots": 2,
       "created_at": "2026-12-03T05:00:00.000Z"
     }
-  }
-  ```
+  ]
+}
+```
 
-  ---
+---
 
-  ### `PUT /api/therapists/:id`
-  Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
-  **Otorisasi:** `admin`
-
-  **Request Body (Partial update):**
-  ```json
-  {
-    "jabatan": "Kepala Unit Terapi Wicara",
-    "education": "S2 Terapi Wicara",
-    "phone": "081290009988",
-    "room": "Ruang Melati 02",
-    "default_max_slots": 10,
-    "is_active": true
-  }
-  ```
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Data terapis berhasil diperbarui.",
-    "data": {
-      "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "user_id": null,
-      "nip": "TRP-2026-001",
-      "name": "dr. Rania Kusuma, S.Tr.Kes",
-      "jabatan": "Kepala Unit Terapi Wicara",
-      "education": "S2 Terapi Wicara",
-      "specialty": "Terapi Wicara",
-      "phone": "081290009988",
-      "email": "rania.terapis@lknaira.id",
-      "room": "Ruang Melati 02",
-      "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
-      "maxSlots": 10,
-      "is_active": true,
-      "updated_at": "2026-12-03T05:10:00.000Z"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
-  - `400 NO_DATA_TO_UPDATE` — Tidak ada field yang dikirim.
-  - `409 DUPLICATE_NIP` — NIP sudah terdaftar pada terapis lain.
-
-  ---
-
-  ### `DELETE /api/therapists/:id`
-  Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif.
-  **Otorisasi:** `admin`
-
-  **Aturan Bisnis:**
-  - Jika terapis masih memiliki booking aktif (`status = 'confirmed'`), penghapusan ditolak (`400 THERAPIST_HAS_ACTIVE_BOOKINGS`).
-  - Jika terapis hanya memiliki riwayat booking terdahulu (`completed` / `cancelled`), terapis akan dinonaktifkan (`is_active = false`) dan slot kosong (`booked_count = 0`) ditutup (`closed`).
-  - Jika belum memiliki riwayat booking, record terapis dihapus permanen.
-
-  **Response (200 OK — Hard Delete):**
-  ```json
-  {
-    "success": true,
-    "message": "Data terapis berhasil dihapus.",
-    "data": {
-      "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "deleted": true
-    }
-  }
-  ```
-
-  **Response (200 OK — Soft Deactivate karena Riwayat Booking):**
-  ```json
-  {
-    "success": true,
-    "message": "Data terapis dinonaktifkan karena masih memiliki riwayat pemesanan terdahulu.",
-    "data": {
-      "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "is_active": false,
-      "deactivated": true
-    }
-  }
-  ```
-
-  **Error (400 Bad Request):**
-  - `THERAPIST_HAS_ACTIVE_BOOKINGS` — Terapis masih memiliki jadwal booking aktif (`confirmed`).
-
-  ---
-
-  ### `GET /api/therapists/slots`
-  Mengambil daftar slot jam praktik terapis beserta sisa kuota.
-  **Otorisasi:** `admin`, `therapist`, `parent`
-
-  **Query Parameters:**
-  - `therapist_id` *(optional)*: UUID terapis
-  - `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
-  - `status` *(optional)*: `available` | `full` | `closed`
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Daftar slot jadwal terapis berhasil diambil.",
-    "data": [
-      {
-        "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-        "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-        "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
-        "specialty": "Terapi Wicara",
-        "room": "Ruang Melati 01",
-        "slot_date": "2026-12-20T00:00:00.000Z",
-        "start_time": "09:00:00",
-        "end_time": "10:00:00",
-        "max_quota": 2,
-        "booked_count": 1,
-        "remaining_quota": 1,
-        "status": "available"
-      }
-    ]
-  }
-  ```
-
-  ---
-
-  ### `POST /api/therapists/slots`
-  Membuat slot jadwal dan kuota harian terapis.
-  **Otorisasi:** `admin`
-
-  **Request Body:**
-  ```json
-  {
-    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-    "slot_date": "2026-12-20",
-    "start_time": "09:00",
-    "end_time": "10:00",
-    "max_quota": 2
-  }
-  ```
-
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Slot jadwal dan kuota terapis berhasil dibuat.",
-    "data": {
-      "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "slot_date": "2026-12-20T00:00:00.000Z",
-      "start_time": "09:00:00",
-      "end_time": "10:00:00",
-      "max_quota": 2,
-      "booked_count": 0,
-      "status": "available",
-      "created_at": "2026-12-03T05:15:00.000Z"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `400 INVALID_TIME_RANGE` — Jam selesai tidak lebih akhir dari jam mulai.
-  - `400 PAST_SLOT_NOT_ALLOWED` — Tanggal atau jam mulai slot berada di waktu lampau (WIB).
-  - `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan atau tidak aktif.
-  - `409 OVERLAPPING_SLOT` / `DUPLICATE_SLOT` — Jam slot beririsan atau duplikat dengan slot lain milik terapis pada tanggal yang sama.
-
-  ---
-
-  ### `PATCH /api/therapists/slots/:slotId`
-  Memperbarui kuota maksimal atau menutup/membuka slot jadwal.
-  **Otorisasi:** `admin`
-
-  **Request Body (minimal 1 field):**
-  ```json
-  {
-    "max_quota": 3,
-    "status": "available"
-  }
-  ```
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Pengaturan slot jadwal berhasil diperbarui.",
-    "data": {
-      "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "max_quota": 3,
-      "booked_count": 1,
-      "status": "available",
-      "updated_at": "2026-12-03T05:20:00.000Z"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `400 QUOTA_BELOW_BOOKED` — `max_quota` lebih kecil dari jumlah sesi yang sudah terisi (`booked_count`).
-  - `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
-
-  ---
-
-  ### `DELETE /api/therapists/slots/:slotId`
-  Menghapus slot jadwal yang belum dipesan (`booked_count = 0`).
-  **Otorisasi:** `admin`
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Slot jadwal berhasil dihapus.",
-    "data": {
-      "id": "44b8f19c-2111-45a2-8e1a-abcdef123456"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `400 SLOT_HAS_BOOKINGS` — Slot sudah memiliki pemesanan (`booked_count > 0`).
-  - `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
-
-  ---
-
-  ## 4. Modul Pemesanan Jadwal Terapi (`/api/bookings`)
-
-  Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
-
-  ### `POST /api/bookings`
-  Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk mencegah *double booking* dan *race condition*.
-  **Otorisasi:** `admin`, `parent` *(parent hanya dapat memesan untuk siswa miliknya sendiri)*
-
-  **Request Body:**
-  ```json
-  {
-    "student_id": "STU-2026-001",
-    "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-    "service_type": "Terapi Wicara Individual",
-    "notes": "Fokus artikulasi kata sederhana"
-  }
-  ```
-
-  **Validasi & Aturan Bisnis:**
-  - Siswa harus ditemukan (`deleted_at IS NULL`) dan berstatus `approved` atau `active`.
-  - Untuk role `parent`, `student.parent_id` harus sama dengan user yang login (`403 FORBIDDEN` jika bukan).
-  - Terapis harus aktif (`is_active = TRUE`), slot belum melewati waktu pelaksanaan (WIB), tidak berstatus `closed`, dan kuota belum penuh.
-  - Siswa tidak boleh memiliki booking aktif lain pada jam yang beririsan (`STUDENT_SCHEDULE_CONFLICT`) maupun di slot yang sama (`DUPLICATE_BOOKING`).
-
-  **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Jadwal terapi berhasil dikunci (Zero Double-Booking).",
-    "data": {
-      "id": "8e44b190-51d2-4d32-991a-9876543210ff",
-      "student_id": "STU-2026-001",
-      "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "service_type": "Terapi Wicara Individual",
-      "notes": "Fokus artikulasi kata sederhana",
-      "status": "confirmed",
-      "booked_by": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "student_name": "Naufal Rizky Ramadhan",
-      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
-      "room": "Ruang Melati 01",
-      "slot_date": "2026-12-20T00:00:00.000Z",
-      "start_time": "09:00:00",
-      "end_time": "10:00:00",
-      "remaining_quota": 1,
-      "created_at": "2026-12-03T05:30:00.000Z"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `403 FORBIDDEN` — Parent mencoba memesan untuk siswa milik parent lain, atau role `therapist` mencoba membuat booking.
-  - `404 STUDENT_NOT_FOUND` / `SLOT_NOT_FOUND`
-  - `400 STUDENT_NOT_APPROVED` / `THERAPIST_INACTIVE` / `PAST_SLOT_BOOKING_NOT_ALLOWED` / `SLOT_CLOSED`
-  - `409 SLOT_FULL` / `STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING`
-
-  ---
-
-  ### `GET /api/bookings`
-  Mengambil daftar pemesanan jadwal terapi.
-  **Otorisasi:** `admin`, `therapist`, `parent` *(parent hanya melihat daftar booking milik anaknya sendiri)*
-
-  **Query Parameters:**
-  - `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
-  - `therapist_id` *(optional)*: UUID terapis
-  - `student_id` *(optional)*: ID siswa
-  - `status` *(optional)*: `confirmed` | `completed` | `cancelled`
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Daftar pemesanan jadwal terapi berhasil diambil.",
-    "data": [
-      {
-        "id": "8e44b190-51d2-4d32-991a-9876543210ff",
-        "student_id": "STU-2026-001",
-        "student_name": "Naufal Rizky Ramadhan",
-        "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-        "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
-        "specialty": "Terapi Wicara",
-        "room": "Ruang Melati 01",
-        "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-        "slot_date": "2026-12-20T00:00:00.000Z",
-        "start_time": "09:00:00",
-        "end_time": "10:00:00",
-        "service_type": "Terapi Wicara Individual",
-        "notes": "Fokus artikulasi kata sederhana",
-        "status": "confirmed",
-        "created_at": "2026-12-03T05:30:00.000Z"
-      }
-    ]
-  }
-  ```
-
-  ---
-
-  ### `PATCH /api/bookings/:id/status`
-  Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> cancelled`).
-  **Otorisasi:**
-  - `admin`: dapat mengubah `confirmed -> completed` atau `confirmed -> cancelled`.
-  - `therapist`: dapat mengubah booking miliknya sendiri (jika `therapist.user_id` terhubung).
-  - `parent`: hanya boleh mengubah booking untuk siswa miliknya sendiri dan **hanya** ke status `cancelled`.
-
-  **Aturan State Machine & Kuota:**
-  - Transisi yang diizinkan hanya `confirmed -> completed` dan `confirmed -> cancelled`.
-  - Status `cancelled` dan `completed` bersifat final (tidak dapat diubah ulang atau dibatalkan kembali).
-  - Kuota slot (`booked_count - 1`) dipulihkan secara atomik **hanya** pada transisi valid `confirmed -> cancelled`.
-
-  **Request Body:**
-  ```json
-  {
-    "status": "cancelled",
-    "notes": "Anak berhalangan hadir karena demam"
-  }
-  ```
-
-  **Response (200 OK):**
-  ```json
-  {
-    "success": true,
-    "message": "Status pemesanan jadwal berhasil diubah menjadi cancelled.",
-    "data": {
-      "id": "8e44b190-51d2-4d32-991a-9876543210ff",
-      "student_id": "STU-2026-001",
-      "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "status": "cancelled",
-      "notes": "Anak berhalangan hadir karena demam",
-      "updated_at": "2026-12-03T05:40:00.000Z"
-    }
-  }
-  ```
-
-  **Error yang Mungkin Terjadi:**
-  - `403 FORBIDDEN` — Parent mengubah booking parent lain, parent mencoba set status selain `cancelled`, atau therapist mengubah booking terapis lain.
-  - `404 BOOKING_NOT_FOUND` — Booking tidak ditemukan.
-  - `400 BOOKING_ALREADY_CANCELLED` — Booking sudah berstatus `cancelled`.
-  - `400 INVALID_STATUS_TRANSITION` — Transisi status tidak valid (misalnya `completed -> cancelled` atau `confirmed -> confirmed`).
-  - `409 INVALID_STATUS_TRANSITION` — Perubahan status bersamaan terdeteksi (*optimistic/atomic status guard*).
-
-  ---
-
-## 5. Modul Ekstraksi Otomatis AI (`/api/ai`)
-
-Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`). Frontend memanggil endpoint wrapper pada Backend Express, yang kemudian meneruskannya ke internal AI Microservice (FastAPI `POST /api/v1/extract-registration`).
-
-### `POST /api/ai/extract-registration`
-Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur dalam `data.parsed` untuk autofill formulir web.  
-**Otorisasi:** `parent`, `admin`
-
-**Headers:**
-- `Authorization: Bearer <TOKEN>`
-
-**Aturan Validasi:**
-- `raw_text`: wajib string tidak kosong (setelah trim), maksimal 5.000 karakter.
+### `POST /api/therapists`
+Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
+**Otorisasi:** `admin`
 
 **Request Body:**
 ```json
 {
-  "raw_text": "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 081234567890."
+  "user_id": null,
+  "nip": "TRP-2026-001",
+  "name": "Terapis Contoh",
+  "jabatan": "Koordinator Terapi Wicara",
+  "education": "S1 Terapi Wicara",
+  "specialty": "Terapi Wicara",
+  "phone": "08XXXXXXXXXX",
+  "email": "therapist@example.com",
+  "room": "Ruang Melati 01",
+  "schedule_days": "Senin - Jumat (08:00 - 16:00)",
+  "default_max_slots": 8
 }
 ```
+> Field wajib: `name`, `specialty`, `room`, `schedule_days`. `nip` bersifat unik (`409 DUPLICATE_NIP` jika duplikat).
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Data terapis baru berhasil ditambahkan.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "user_id": null,
+    "nip": "TRP-2026-001",
+    "name": "Terapis Contoh",
+    "jabatan": "Koordinator Terapi Wicara",
+    "education": "S1 Terapi Wicara",
+    "specialty": "Terapi Wicara",
+    "phone": "08XXXXXXXXXX",
+    "email": "therapist@example.com",
+    "room": "Ruang Melati 01",
+    "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+    "maxSlots": 8,
+    "is_active": true,
+    "created_at": "2026-12-03T05:00:00.000Z"
+  }
+}
+```
+
+---
+
+### `PUT /api/therapists/:id`
+Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
+**Otorisasi:** `admin`
+
+**Request Body (Partial update):**
+```json
+{
+  "jabatan": "Kepala Unit Terapi Wicara",
+  "education": "S2 Terapi Wicara",
+  "phone": "08XXXXXXXXXX",
+  "room": "Ruang Melati 02",
+  "default_max_slots": 10,
+  "is_active": true
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Data terapis berhasil diperbarui.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "user_id": null,
+    "nip": "TRP-2026-001",
+    "name": "Terapis Contoh",
+    "jabatan": "Kepala Unit Terapi Wicara",
+    "education": "S2 Terapi Wicara",
+    "specialty": "Terapi Wicara",
+    "phone": "08XXXXXXXXXX",
+    "email": "therapist@example.com",
+    "room": "Ruang Melati 02",
+    "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+    "maxSlots": 10,
+    "is_active": true,
+    "updated_at": "2026-12-03T05:10:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
+- `400 NO_DATA_TO_UPDATE` — Tidak ada field yang dikirim.
+- `409 DUPLICATE_NIP` — NIP sudah terdaftar pada terapis lain.
+
+---
+
+### `DELETE /api/therapists/:id`
+Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif.
+**Otorisasi:** `admin`
+
+**Aturan Bisnis:**
+- Jika terapis masih memiliki booking aktif (`status = 'confirmed'`), penghapusan ditolak (`400 THERAPIST_HAS_ACTIVE_BOOKINGS`).
+- Jika terapis hanya memiliki riwayat booking terdahulu (`completed` / `cancelled`), terapis akan dinonaktifkan (`is_active = false`) dan slot kosong (`booked_count = 0`) ditutup (`closed`).
+- Jika belum memiliki riwayat booking, record terapis dihapus permanen.
+
+**Response (200 OK — Hard Delete):**
+```json
+{
+  "success": true,
+  "message": "Data terapis berhasil dihapus.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "deleted": true
+  }
+}
+```
+
+**Response (200 OK — Soft Deactivate karena Riwayat Booking):**
+```json
+{
+  "success": true,
+  "message": "Data terapis dinonaktifkan karena masih memiliki riwayat pemesanan terdahulu.",
+  "data": {
+    "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "is_active": false,
+    "deactivated": true
+  }
+}
+```
+
+**Error (400 Bad Request):**
+- `THERAPIST_HAS_ACTIVE_BOOKINGS` — Terapis masih memiliki jadwal booking aktif (`confirmed`).
+
+---
+
+### `POST /api/therapists/:id/ensure-week-slots`
+Menyiapkan slot booking secara idempoten dari `schedule_days` pada profil terapis. Frontend memanggil endpoint ini otomatis sebelum mengambil slot mingguan; Admin/Orang Tua tidak perlu membuat slot satu per satu.
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+Jadwal profil harus berisi hari kerja dan satu rentang jam, misalnya `Senin–Jumat · 08.00–15.00 WIB`. Backend membentuk slot berdurasi 60 menit dengan kuota 1, melewati sisa jam yang kurang dari 60 menit, waktu lampau, dan rentang yang sudah tumpang tindih. Slot yang sudah ada (termasuk yang sudah terbooking/ditutup) tidak diubah.
+
+**Request Body:**
+```json
+{
+  "start_date": "2026-12-07",
+  "end_date": "2026-12-11"
+}
+```
+Rentang tanggal maksimal satu minggu.
+
+**Error yang Mungkin Terjadi:**
+- `400 INVALID_DATE_RANGE` — Rentang tanggal tidak valid atau lebih dari satu minggu.
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
+- `409 THERAPIST_NOT_ACTIVE` — Terapis tidak aktif.
+- `409 THERAPIST_SCHEDULE_INVALID` — Jadwal profil tidak memuat hari dan satu rentang jam yang dapat dibaca.
+
+---
+
+### `GET /api/therapists/slots`
+Mengambil daftar slot jam praktik terapis beserta sisa kuota.
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+**Query Parameters:**
+- `therapist_id` *(optional)*: UUID terapis
+- `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
+- `status` *(optional)*: `available` | `full` | `closed`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar slot jadwal terapis berhasil diambil.",
+  "data": [
+    {
+      "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+      "specialty": "Terapi Wicara",
+      "room": "Ruang Melati 01",
+      "slot_date": "2026-12-20T00:00:00.000Z",
+      "start_time": "09:00:00",
+      "end_time": "10:00:00",
+      "max_quota": 2,
+      "booked_count": 1,
+      "remaining_quota": 1,
+      "status": "available"
+    }
+  ]
+}
+```
+
+---
+
+### `POST /api/therapists/slots`
+Membuat slot jadwal dan kuota harian terapis.
+**Otorisasi:** `admin`
+
+**Request Body:**
+```json
+{
+  "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+  "slot_date": "2026-12-20",
+  "start_time": "09:00",
+  "end_time": "10:00",
+  "max_quota": 2
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Slot jadwal dan kuota terapis berhasil dibuat.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "slot_date": "2026-12-20T00:00:00.000Z",
+    "start_time": "09:00:00",
+    "end_time": "10:00:00",
+    "max_quota": 2,
+    "booked_count": 0,
+    "status": "available",
+    "created_at": "2026-12-03T05:15:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 INVALID_TIME_RANGE` — Jam selesai tidak lebih akhir dari jam mulai.
+- `400 PAST_SLOT_NOT_ALLOWED` — Tanggal atau jam mulai slot berada di waktu lampau (WIB).
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan atau tidak aktif.
+- `409 OVERLAPPING_SLOT` / `DUPLICATE_SLOT` — Jam slot beririsan atau duplikat dengan slot lain milik terapis pada tanggal yang sama.
+
+---
+
+### `PATCH /api/therapists/slots/:slotId`
+Memperbarui kuota maksimal atau menutup/membuka slot jadwal.
+**Otorisasi:** `admin`
+
+**Request Body (minimal 1 field):**
+```json
+{
+  "max_quota": 3,
+  "status": "available"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Pengaturan slot jadwal berhasil diperbarui.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "max_quota": 3,
+    "booked_count": 1,
+    "status": "available",
+    "updated_at": "2026-12-03T05:20:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 QUOTA_BELOW_BOOKED` — `max_quota` lebih kecil dari jumlah sesi yang sudah terisi (`booked_count`).
+- `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
+
+---
+
+### `DELETE /api/therapists/slots/:slotId`
+Menghapus slot jadwal yang belum dipesan (`booked_count = 0`).
+**Otorisasi:** `admin`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Slot jadwal berhasil dihapus.",
+  "data": {
+    "id": "44b8f19c-2111-45a2-8e1a-abcdef123456"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 SLOT_HAS_BOOKINGS` — Slot sudah memiliki pemesanan (`booked_count > 0`).
+- `404 SLOT_NOT_FOUND` — Slot tidak ditemukan.
+
+---
+
+## 4. Modul Pemesanan Jadwal Terapi (`/api/bookings`)
+
+Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+### `POST /api/bookings`
+Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk mencegah *double booking* dan *race condition*.
+**Otorisasi:** `admin`, `parent` *(parent hanya dapat memesan untuk siswa miliknya sendiri)*
+
+**Request Body:**
+```json
+{
+  "student_id": "STU-2026-001",
+  "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+  "service_type": "Terapi Wicara Individual",
+  "notes": "Fokus artikulasi kata sederhana"
+}
+```
+
+**Validasi & Aturan Bisnis:**
+- Siswa harus ditemukan (`deleted_at IS NULL`) dan berstatus `approved` atau `active`.
+- Untuk role `parent`, `student.parent_id` harus sama dengan user yang login (`403 FORBIDDEN` jika bukan).
+- Terapis harus aktif (`is_active = TRUE`), slot belum melewati waktu pelaksanaan (WIB), tidak berstatus `closed`, dan kuota belum penuh.
+- Siswa tidak boleh memiliki booking aktif lain pada jam yang beririsan (`STUDENT_SCHEDULE_CONFLICT`) maupun di slot yang sama (`DUPLICATE_BOOKING`).
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Jadwal terapi berhasil dikunci (Zero Double-Booking).",
+  "data": {
+    "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "student_id": "STU-2026-001",
+    "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "service_type": "Terapi Wicara Individual",
+    "notes": "Fokus artikulasi kata sederhana",
+    "status": "confirmed",
+    "booked_by": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "student_name": "Naufal Rizky Ramadhan",
+    "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+    "room": "Ruang Melati 01",
+    "slot_date": "2026-12-20T00:00:00.000Z",
+    "start_time": "09:00:00",
+    "end_time": "10:00:00",
+    "remaining_quota": 1,
+    "created_at": "2026-12-03T05:30:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `403 FORBIDDEN` — Parent mencoba memesan untuk siswa milik parent lain, atau role `therapist` mencoba membuat booking.
+- `404 STUDENT_NOT_FOUND` / `SLOT_NOT_FOUND`
+- `400 STUDENT_NOT_APPROVED` / `THERAPIST_INACTIVE` / `PAST_SLOT_BOOKING_NOT_ALLOWED` / `SLOT_CLOSED`
+- `409 SLOT_FULL` / `STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING`
+
+---
+
+### `GET /api/bookings`
+Mengambil daftar pemesanan jadwal terapi.
+**Otorisasi:** `admin`, `therapist`, `parent` *(parent hanya melihat daftar booking milik anaknya sendiri)*
+
+**Query Parameters:**
+- `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
+- `therapist_id` *(optional)*: UUID terapis
+- `student_id` *(optional)*: ID siswa
+- `status` *(optional)*: `confirmed` | `completed` | `cancelled`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar pemesanan jadwal terapi berhasil diambil.",
+  "data": [
+    {
+      "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+      "student_id": "STU-2026-001",
+      "student_name": "Naufal Rizky Ramadhan",
+      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+      "specialty": "Terapi Wicara",
+      "room": "Ruang Melati 01",
+      "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+      "slot_date": "2026-12-20T00:00:00.000Z",
+      "start_time": "09:00:00",
+      "end_time": "10:00:00",
+      "service_type": "Terapi Wicara Individual",
+      "notes": "Fokus artikulasi kata sederhana",
+      "status": "confirmed",
+      "created_at": "2026-12-03T05:30:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### `PATCH /api/bookings/:id/status`
+Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> cancelled`).
+**Otorisasi:**
+- `admin`: dapat mengubah `confirmed -> completed` atau `confirmed -> cancelled`.
+- `therapist`: dapat mengubah booking miliknya sendiri (jika `therapist.user_id` terhubung).
+- `parent`: hanya boleh mengubah booking untuk siswa miliknya sendiri dan **hanya** ke status `cancelled`.
+
+**Aturan State Machine & Kuota:**
+- Transisi yang diizinkan hanya `confirmed -> completed` dan `confirmed -> cancelled`.
+- Status `cancelled` dan `completed` bersifat final (tidak dapat diubah ulang atau dibatalkan kembali).
+- Kuota slot (`booked_count - 1`) dipulihkan secara atomik **hanya** pada transisi valid `confirmed -> cancelled`.
+
+**Request Body:**
+```json
+{
+  "status": "cancelled",
+  "notes": "Anak berhalangan hadir karena demam"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Status pemesanan jadwal berhasil diubah menjadi cancelled.",
+  "data": {
+    "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "student_id": "STU-2026-001",
+    "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "status": "cancelled",
+    "notes": "Anak berhalangan hadir karena demam",
+    "updated_at": "2026-12-03T05:40:00.000Z"
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `403 FORBIDDEN` — Parent mengubah booking parent lain, parent mencoba set status selain `cancelled`, atau therapist mengubah booking terapis lain.
+- `404 BOOKING_NOT_FOUND` — Booking tidak ditemukan.
+- `400 BOOKING_ALREADY_CANCELLED` — Booking sudah berstatus `cancelled`.
+- `400 INVALID_STATUS_TRANSITION` — Transisi status tidak valid (misalnya `completed -> cancelled` atau `confirmed -> confirmed`).
+- `409 INVALID_STATUS_TRANSITION` — Perubahan status bersamaan terdeteksi (*optimistic/atomic status guard*).
+
+---
+
+## 5. Analytics (`/api/analytics`)
+
+### `GET /api/analytics/overview`
+Mengambil ringkasan booking dan slot pada periode tertentu.
+**Otorisasi:** hanya `admin` dengan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+**Query Parameters:**
+- `start_date` *(wajib)*: tanggal awal, format `YYYY-MM-DD`.
+- `end_date` *(wajib)*: tanggal akhir, format `YYYY-MM-DD`; tidak boleh sebelum `start_date`.
+- `status` *(opsional)*: `confirmed` | `completed` | `cancelled`.
+- `service_type` *(opsional)*: jenis layanan, maksimal 100 karakter.
+- `therapist_id` *(opsional)*: UUID terapis.
+- `room` *(opsional)*: nama ruangan, maksimal 100 karakter.
+
+Periode maksimal 366 hari kalender (inklusif). Filter `status` dan `service_type` membatasi data booking. Filter `therapist_id` dan `room` membatasi data booking serta slot. Jika data kosong, KPI bernilai `0`; seri kategori dapat berupa array kosong dan seri harian tetap berisi hitungan `0` untuk tanggal dalam periode.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Ringkasan analytics berhasil diambil.",
+  "data": {
+    "period": {
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-02"
+    },
+    "calculated_at": "2026-12-06T09:00:00.000Z",
+    "filters": {
+      "status": null,
+      "service_type": null,
+      "therapist_id": null,
+      "room": null
+    },
+    "summary": {
+      "total_bookings": 2,
+      "confirmed_bookings": 1,
+      "completed_bookings": 1,
+      "cancelled_bookings": 0,
+      "therapists_with_bookings": 1,
+      "rooms_with_bookings": 1,
+      "total_slots": 3,
+      "available_slots": 1,
+      "full_slots": 1,
+      "closed_slots": 1
+    },
+    "series": {
+      "bookings_by_date": [
+        { "date": "2026-12-01", "count": 1 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "bookings_by_status": [
+        { "status": "confirmed", "count": 1 },
+        { "status": "completed", "count": 1 },
+        { "status": "cancelled", "count": 0 }
+      ],
+      "bookings_by_service": [
+        { "service_type": "Terapi Wicara Individual", "count": 2 }
+      ],
+      "bookings_by_therapist": [
+        {
+          "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+          "therapist_name": "dr. Rania Kusuma",
+          "count": 2
+        }
+      ],
+      "bookings_by_room": [
+        { "room": "Ruang Melati 01", "count": 2 }
+      ],
+      "bookings_by_start_time": [
+        { "start_time": "09:00", "count": 2 }
+      ],
+      "slots_by_date": [
+        { "date": "2026-12-01", "count": 2 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "slots_by_status": [
+        { "status": "available", "count": 1 },
+        { "status": "full", "count": 1 },
+        { "status": "closed", "count": 1 }
+      ]
+    }
+  }
+}
+```
+
+`completed_bookings` menghitung booking dengan status `completed`; status tersebut **bukan bukti kehadiran siswa**. Endpoint ini tidak menghitung kehadiran, switch jadwal, atau durasi pengisian karena data tersebut belum tersedia pada skema saat ini.
+
+**Error yang Mungkin Terjadi:**
+- `401 UNAUTHORIZED` — Token tidak ada atau tidak valid.
+- `403 FORBIDDEN` — Pengguna bukan admin.
+- `400 VALIDATION_ERROR` — Parameter wajib hilang, format/tanggal tidak valid, filter tidak valid, atau periode melebihi batas.
+
+---
+
+## 6. Modul Ekstraksi Otomatis AI (`/api/ai`)
+
+Endpoint wrapper ini meneruskan teks pendaftaran dari Backend Express ke AI Microservice. Akses membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`) dengan role `parent` atau `admin`.
+
+### `POST /api/ai/extract-registration`
+
+**Request Body:**
+```json
+{
+  "raw_text": "Halo admin LK Naira, saya ingin mendaftarkan anak saya Rizky, lahir 10 Maret 2019 di Bekasi."
+}
+```
+
+`raw_text` wajib berupa string yang tidak kosong setelah di-trim dan maksimal 5.000 karakter.
 
 **Response (200 OK):**
 ```json
@@ -1037,20 +1157,20 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
       "child_name": "Rizky",
       "birth_place": "Bekasi",
       "birth_date": "2019-03-10",
-      "special_needs_diagnosis": "Speech Delay",
-      "living_with": "Kedua orang tua",
-      "parent_phone": "081234567890"
+      "special_needs_diagnosis": null,
+      "living_with": null,
+      "parent_phone": null
     }
   }
 }
 ```
 
 **Error yang Mungkin Terjadi:**
-- `400 VALIDATION_ERROR` — `raw_text` kosong, bukan string, melebihi 5.000 karakter, atau terdapat field tidak dikenal.
-- `401 UNAUTHORIZED` / `403 FORBIDDEN` — Token tidak valid atau role bukan `parent`/`admin` (misalnya `therapist`).
+- `400 VALIDATION_ERROR` — `raw_text` kosong, bukan string, melebihi 5.000 karakter, atau terdapat field yang tidak dikenal.
+- `401 UNAUTHORIZED` / `403 FORBIDDEN` — Token tidak valid atau role bukan `parent`/`admin`.
 - `422 OUT_OF_CONTEXT` — Teks tidak mengandung data pendaftaran yang dapat dikenali.
-- `503 SERVICE_UNAVAILABLE` — Layanan AI sedang tidak tersedia atau tidak dapat dihubungi (fallback: pengisian formulir manual).
-- `504 GATEWAY_TIMEOUT` — Layanan AI melebihi batas waktu tunggu 8 detik (fallback: pengisian formulir manual).
+- `503 SERVICE_UNAVAILABLE` — Layanan AI tidak tersedia atau tidak dapat dihubungi.
+- `504 GATEWAY_TIMEOUT` — Layanan AI melebihi batas waktu tunggu.
 
 **Panduan Pemetaan Field untuk Autofill Frontend (`data.parsed` → `POST /api/students/register`):**
 
@@ -1060,5 +1180,54 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
 | `birth_place` | `birth_place` | Tempat lahir siswa |
 | `birth_date` | `birth_date` | Format tanggal `YYYY-MM-DD` |
 | `living_with` | `living_with` | Status tempat tinggal anak |
-| `special_needs_diagnosis` | `special_needs_diagnosis` | Jika terisi, otomatis set `is_special_needs: true` |
-| `parent_phone` | *(Profil Akun / Kontak)* | Dicocokkan dengan nomor telepon akun orang tua (`users.phone`) atau kontak darurat |
+| `special_needs_diagnosis` | `special_needs_diagnosis` | Jika terisi, set `is_special_needs: true` |
+| `parent_phone` | *(Profil Akun / Kontak)* | Cocokkan dengan `users.phone` atau kontak darurat |
+
+---
+
+## 7. Microservice AI (FastAPI)
+
+### `POST /api/v1/extract-registration`
+Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur untuk autofill formulir web.
+
+**Request Body:**
+```json
+{
+  "raw_text": "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 08XXXXXXXXXX."
+}
+```
+`raw_text` wajib berupa string 1–5000 karakter dan tidak boleh kosong atau hanya berisi spasi.
+
+**Response (200 OK):**
+```json
+{
+  "status": "success",
+  "parsed": {
+    "child_name": "Rizky",
+    "birth_place": "Bekasi",
+    "birth_date": "2019-03-10",
+    "special_needs_diagnosis": "Speech Delay",
+    "living_with": "Kedua orang tua",
+    "parent_phone": "08XXXXXXXXXX"
+  }
+}
+```
+Field dalam `parsed` yang tidak dikenali dapat bernilai `null`. Response sukses menggunakan predictor dummy saat ini; hasilnya belum mewakili model AI produksi.
+
+**Error yang Mungkin Terjadi:**
+- `422 VALIDATION_ERROR` — Request tidak valid; `details` berisi field dan pesan validasi.
+```json
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Data yang dikirim tidak valid.",
+  "details": [
+    { "field": "raw_text", "message": "String should have at least 1 character" }
+  ]
+}
+```
+- `422 OUT_OF_CONTEXT` — Teks valid, tetapi tidak ada data pendaftaran yang dikenali.
+- `503 SERVICE_UNAVAILABLE` — Model atau layanan ekstraksi tidak tersedia.
+- `500 INTERNAL_ERROR` — Terjadi kesalahan internal yang tidak terduga.
+
+Error AI menggunakan format respons error standar pada dokumen ini. AI Service adalah microservice terpisah; gunakan base URL deployment AI Service yang dikonfigurasi untuk lingkungan terkait, lalu tambahkan path `/api/v1/extract-registration`.

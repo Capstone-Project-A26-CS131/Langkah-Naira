@@ -11,10 +11,15 @@ export default function ProgramPerformanceCard({ programs }) {
           Performa Program Terapi
         </h2>
         <span className="text-[10px] font-medium text-[#8E89A8]">
-          Semua data dalam persentase (%)
+          Proporsi booking dari server
         </span>
       </div>
 
+      {programs.length === 0 ? (
+        <p className="py-8 text-center text-xs text-[#8E89A8]">
+          Belum ada data booking dari server.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
         <div className="sm:col-span-5 space-y-4">
           {programs.map((prog) => (
@@ -35,52 +40,59 @@ export default function ProgramPerformanceCard({ programs }) {
         </div>
 
         {/* 3D Bar Chart */}
-        <div className="sm:col-span-7 relative h-48 flex flex-col justify-end pl-7 pr-2">
-          {[100, 75, 50, 25, 0].map((tick) => (
-            <div
-              key={tick}
-              className="flex items-center w-full"
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: `${tick * 0.8 + 16}%`,
-              }}
-            >
-              <span className="w-6 text-right pr-2 text-[9px] font-semibold text-[#9A95B5]">
-                {tick}
-              </span>
-              <div className="flex-1 border-b border-dashed border-[#ECEEF6]" />
-            </div>
-          ))}
-
-          <div className="relative z-10 flex items-end justify-around h-[80%] pb-3 px-2">
-            {programs.map((prog) => (
+        <div className="sm:col-span-7 py-2">
+          <div className="relative h-44 w-full">
+            {[100, 75, 50, 25, 0].map((tick) => (
               <div
-                key={prog.label}
-                className="flex flex-col items-center group"
-                style={{ height: `${prog.percent}%` }}
-                title={`${prog.label}: ${prog.percent}%`}
+                key={tick}
+                className="absolute left-0 right-0 flex items-center pointer-events-none"
+                style={{
+                  bottom: `${tick}%`,
+                  transform: "translateY(50%)",
+                }}
               >
-                <div
-                  className="w-7 h-2.5 -mb-1 skew-x-[-35deg] translate-x-1 rounded-t-[2px]"
-                  style={{ backgroundColor: prog.topColor }}
-                />
-                <div className="flex flex-1">
-                  <div
-                    className="w-7 h-full rounded-b-[2px] transition-all group-hover:brightness-105"
-                    style={{ backgroundColor: prog.barColor }}
-                  />
-                  <div
-                    className="w-2 h-full rounded-br-[2px]"
-                    style={{ backgroundColor: prog.sideColor }}
-                  />
-                </div>
+                <span className="w-7 text-right pr-2 text-[9px] font-semibold text-[#9A95B5] leading-none">
+                  {tick}
+                </span>
+                <div className="flex-1 border-b border-dashed border-[#ECEEF6]" />
               </div>
             ))}
+
+            <div className="absolute inset-y-0 left-7 right-2 z-10 flex items-end justify-around px-2">
+              {programs.map((prog) => {
+                const heightPct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
+                return (
+                  <div
+                    key={prog.label}
+                    className="relative flex flex-col items-center justify-end group"
+                    style={{ height: `${heightPct}%` }}
+                    title={`${prog.label}: ${prog.percent}%`}
+                  >
+                    <span className="absolute -top-5 text-[10px] font-bold text-[#2D2258]">
+                      {prog.percent}%
+                    </span>
+                    <div
+                      className="w-7 h-2.5 -mb-1 skew-x-[-35deg] translate-x-1 rounded-t-[2px] shrink-0"
+                      style={{ backgroundColor: prog.topColor }}
+                    />
+                    <div className="flex flex-1 min-h-0">
+                      <div
+                        className="w-7 h-full rounded-b-[2px] transition-all group-hover:brightness-105"
+                        style={{ backgroundColor: prog.barColor }}
+                      />
+                      <div
+                        className="w-2 h-full rounded-br-[2px]"
+                        style={{ backgroundColor: prog.sideColor }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

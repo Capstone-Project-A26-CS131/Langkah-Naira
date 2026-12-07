@@ -1,19 +1,22 @@
 import React from "react";
-import { ChevronDown } from "lucide-react";
 
-export default function TopStudentsCard({ students, periodLabel = "Nov 2026" }) {
+export default function TopStudentsCard({ students, periodLabel = "12 Pekan" }) {
   return (
     <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)]">
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between gap-2 mb-5">
         <h2 className="font-display text-sm sm:text-base font-bold text-[#2D2258]">
-          Kemajuan Terbaik
+          Siswa Sesi Terbanyak
         </h2>
-        <span className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7F1] px-2.5 py-1 text-[11px] font-semibold text-[#5E587A]">
+        <span className="inline-flex items-center rounded-full bg-[#F4F5FA] border border-[#E5E7F1] px-2.5 py-1 text-[10px] font-bold text-[#5E587A]">
           {periodLabel}
-          <ChevronDown size={12} />
         </span>
       </div>
 
+      {students.length === 0 ? (
+        <p className="py-8 text-center text-xs text-[#8E89A8]">
+          Belum ada booking siswa dari server.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {students.map((st) => (
           <div
@@ -45,6 +48,7 @@ export default function TopStudentsCard({ students, periodLabel = "Nov 2026" }) 
           </div>
         ))}
       </div>
+      )}
     </section>
   );
 }

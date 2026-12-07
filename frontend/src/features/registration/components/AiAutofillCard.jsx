@@ -127,7 +127,7 @@ export default function AiAutofillCard({ onApplyParsed }) {
               </span>
             </div>
             <p className="text-xs text-[#6B6587] mt-0.5">
-              Tempel pesan chat WhatsApp pendaftaran untuk mengisi kolom formulir secara otomatis.
+              Salin catatan pendaftaran untuk mengisi kolom formulir secara otomatis.
             </p>
           </div>
         </div>
@@ -149,7 +149,7 @@ export default function AiAutofillCard({ onApplyParsed }) {
             rows={3}
             value={rawText}
             onChange={(event) => setRawText(event.target.value)}
-            placeholder="Tempel chat pendaftaran orang tua di sini... Contoh: Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi..."
+            placeholder="Salin catatan pendaftaran disini. Contoh: Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi..."
             className="w-full rounded-xl border border-[#DCE8F5] bg-white p-3 text-xs sm:text-sm text-[#2D2258] placeholder-[#9A95B5] outline-none focus:border-[#0077B6] focus:ring-2 focus:ring-[#0077B6]/10"
           />
 

@@ -12,7 +12,6 @@ import {
   MapPin,
   Pencil,
   Phone,
-  RotateCcw,
   Trash2,
   UserPlus,
   X,
@@ -25,6 +24,7 @@ import {
   SERVICE_OPTIONS,
   TEACHING_JABATAN,
 } from "../lib/employeeStorage";
+import { getAuthConfig, API_URL } from "../../../lib/backendApi";
 
 const INITIAL_STAFF_FORM = {
   name: "",
@@ -34,13 +34,25 @@ const INITIAL_STAFF_FORM = {
   role: "therapist",
 };
 
+function getDefaultSlotDate() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  while (date.getDay() === 0 || date.getDay() === 6) {
+    date.setDate(date.getDate() + 1);
+  }
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 export default function TherapistsQuotaSection({
   therapists,
   query = "",
+  usingApi = false,
+  loading = false,
+  error = "",
+  onRefreshEmployees,
   onOpenSchedule,
   onEditEmployee,
   onDeleteEmployee,
-  onResetEmployees,
 }) {
   const [roleFilter, setRoleFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
@@ -52,8 +64,20 @@ export default function TherapistsQuotaSection({
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
   const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [slotForm, setSlotForm] = useState(() => ({
+    therapistId: "",
+    slotDate: getDefaultSlotDate(),
+    startTime: "09:00",
+    endTime: "10:00",
+    maxQuota: 1,
+  }));
+  const [savingSlot, setSavingSlot] = useState(false);
+  const [slotError, setSlotError] = useState("");
+  const [slotNotice, setSlotNotice] = useState("");
 
   useEffect(() => {
     if (!createOpen && !editTarget && !deleteTarget) return undefined;
@@ -87,12 +111,13 @@ export default function TherapistsQuotaSection({
     });
   };
 
-  const handleEditSubmit = (event) => {
+  const handleEditSubmit = async (event) => {
     event.preventDefault();
     if (!editTarget || !editForm || !onEditEmployee) return;
     setEditError("");
+    setSavingEdit(true);
     try {
-      const updated = onEditEmployee(editTarget.id, editForm);
+      const updated = await onEditEmployee(editTarget.id, editForm);
       setEditTarget(null);
       setEditForm(null);
       setCreateNotice(
@@ -100,20 +125,25 @@ export default function TherapistsQuotaSection({
       );
     } catch (error) {
       setEditError(error?.message || "Gagal memperbarui data karyawan.");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget || !onDeleteEmployee) return;
     setDeleteError("");
+    setDeleting(true);
     try {
-      const removed = onDeleteEmployee(deleteTarget.id);
+      const removed = await onDeleteEmployee(deleteTarget.id);
       setDeleteTarget(null);
       setCreateNotice(
         `Data karyawan ${removed?.name || deleteTarget.name} berhasil dihapus.`,
       );
     } catch (error) {
       setDeleteError(error?.message || "Tidak dapat menghapus data karyawan.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -166,6 +196,36 @@ export default function TherapistsQuotaSection({
         { headers: { Authorization: `Bearer ${token}` } },
       );
       const created = response.data?.data?.user;
+      if (staffForm.role === "therapist" && created?.id) {
+        const defaultSpecialty = SERVICE_OPTIONS[0];
+        const defaults = SERVICE_META[defaultSpecialty];
+        try {
+          await axios.post(
+            `${apiUrl}/api/therapists`,
+            {
+              user_id: created.id,
+              name: created.name || trimmedName,
+              email: staffForm.email.trim(),
+              phone: staffForm.phone.trim() || null,
+              jabatan: "Guru",
+              specialty: defaultSpecialty,
+              room: defaults.room,
+              schedule_days: defaults.scheduleDays,
+              default_max_slots: defaults.maxSlots,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+        } catch (profileError) {
+          setCreateNotice(
+            `Akun berhasil dibuat, tetapi profil terapis gagal disinkronkan: ${getFriendlyApiError(profileError, "coba muat ulang data.")}`,
+          );
+          await onRefreshEmployees?.();
+          setCreateOpen(false);
+          setStaffForm(INITIAL_STAFF_FORM);
+          return;
+        }
+        await onRefreshEmployees?.();
+      }
       setCreateOpen(false);
       setStaffForm(INITIAL_STAFF_FORM);
       setCreateNotice(
@@ -175,6 +235,42 @@ export default function TherapistsQuotaSection({
       setCreateError(getFriendlyApiError(error, "Gagal membuat akun staf."));
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleCreateSlot = async (event) => {
+    event.preventDefault();
+    setSlotError("");
+    setSlotNotice("");
+    if (!slotForm.therapistId) {
+      setSlotError("Pilih terapis terlebih dahulu.");
+      return;
+    }
+    const slotDay = new Date(`${slotForm.slotDate}T12:00:00`).getDay();
+    if (slotDay === 0 || slotDay === 6) {
+      setSlotError("Slot hanya dapat dibuat untuk hari Senin sampai Jumat.");
+      return;
+    }
+
+    setSavingSlot(true);
+    try {
+      await axios.post(
+        `${API_URL}/api/therapists/slots`,
+        {
+          therapist_id: slotForm.therapistId,
+          slot_date: slotForm.slotDate,
+          start_time: slotForm.startTime,
+          end_time: slotForm.endTime,
+          max_quota: Number(slotForm.maxQuota),
+        },
+        getAuthConfig(),
+      );
+      setSlotNotice("Slot jadwal berhasil ditambahkan.");
+      window.dispatchEvent(new CustomEvent("ln:therapist-slots-updated"));
+    } catch (requestError) {
+      setSlotError(getFriendlyApiError(requestError, "Gagal menambahkan slot jadwal."));
+    } finally {
+      setSavingSlot(false);
     }
   };
 
@@ -197,6 +293,16 @@ export default function TherapistsQuotaSection({
   const totalUsed = teachingStaff.reduce((sum, t) => sum + t.usedSlots, 0);
   const totalMax = teachingStaff.reduce((sum, t) => sum + t.maxSlots, 0);
   const totalRemaining = Math.max(0, totalMax - totalUsed);
+  const teachingTherapists = therapists.filter((therapist) => therapist.canTeach);
+
+  useEffect(() => {
+    if (!slotForm.therapistId && teachingTherapists[0]) {
+      setSlotForm((current) => ({
+        ...current,
+        therapistId: teachingTherapists[0].id,
+      }));
+    }
+  }, [slotForm.therapistId, teachingTherapists]);
 
   return (
     <section className="space-y-5">
@@ -207,8 +313,13 @@ export default function TherapistsQuotaSection({
               Daftar Karyawan &amp; Kuota Terapi
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              Seluruh data karyawan LK Naira Kencana. Pengisian jadwal terapi &amp; mengajar hanya oleh jabatan Guru dan Wakil Kepala Sekolah.
+              "Data karyawan, kuota, dan jadwal dimuat dari server."
             </p>
+            {error && (
+              <p className="mt-2 text-xs font-semibold text-red-600" role="alert">
+                {error}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
@@ -256,11 +367,11 @@ export default function TherapistsQuotaSection({
               { id: "all", label: `Semua Karyawan (${therapists.length})` },
               {
                 id: "teaching",
-                label: `Pengajar / Terapis (${teachingStaff.length})`,
+                label: `Guru Terapis (${teachingStaff.length})`,
               },
               {
                 id: "management",
-                label: `Manajemen & Staf (${managementStaff.length})`,
+                label: `Manajemen & Pendamping (${managementStaff.length})`,
               },
             ].map((tab) => (
               <button
@@ -277,21 +388,6 @@ export default function TherapistsQuotaSection({
               </button>
             ))}
           </div>
-          {onResetEmployees && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onResetEmployees();
-                setCreateNotice("Data karyawan dikembalikan ke dataset awal Data Science.");
-              }}
-              className="h-8 rounded-full border-[#DCE8F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#F0F8FF] gap-1.5"
-            >
-              <RotateCcw size={12} />
-              <span>Reset Dataset</span>
-            </Button>
-          )}
         </div>
 
         {createNotice && (
@@ -311,6 +407,134 @@ export default function TherapistsQuotaSection({
           </div>
         )}
       </div>
+
+      {usingApi && (
+        <form
+          onSubmit={handleCreateSlot}
+          className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)]"
+        >
+          <div className="mb-4">
+            <h2 className="font-display text-base font-bold text-[#2D2258]">
+              Buat Slot Jadwal Terapi
+            </h2>
+            <p className="text-xs text-[#7B7696] mt-1">
+              Slot rutin dibuat otomatis dari jadwal kerja profil. Form ini untuk menambahkan slot khusus.
+            </p>
+          </div>
+          {loading && (
+            <p className="mb-3 text-xs text-[#7B7696]" role="status">
+              Memuat data terapis…
+            </p>
+          )}
+          {teachingTherapists.length === 0 ? (
+            <p className="text-xs text-[#7B7696]">
+              Belum ada terapis pengajar aktif. Tambahkan akun staf terapis terlebih dahulu.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
+                Terapis
+                <select
+                  required
+                  value={slotForm.therapistId}
+                  onChange={(event) =>
+                    setSlotForm((current) => ({
+                      ...current,
+                      therapistId: event.target.value,
+                    }))
+                  }
+                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
+                >
+                  {teachingTherapists.map((therapist) => (
+                    <option key={therapist.id} value={therapist.id}>
+                      {therapist.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
+                Tanggal
+                <input
+                  required
+                  type="date"
+                  value={slotForm.slotDate}
+                  onChange={(event) =>
+                    setSlotForm((current) => ({
+                      ...current,
+                      slotDate: event.target.value,
+                    }))
+                  }
+                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
+                />
+              </label>
+              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
+                Jam Mulai
+                <input
+                  required
+                  type="time"
+                  value={slotForm.startTime}
+                  onChange={(event) =>
+                    setSlotForm((current) => ({
+                      ...current,
+                      startTime: event.target.value,
+                    }))
+                  }
+                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
+                />
+              </label>
+              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
+                Jam Selesai
+                <input
+                  required
+                  type="time"
+                  value={slotForm.endTime}
+                  onChange={(event) =>
+                    setSlotForm((current) => ({
+                      ...current,
+                      endTime: event.target.value,
+                    }))
+                  }
+                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
+                />
+              </label>
+              <div className="flex items-end gap-2">
+                <label className="grid min-w-20 flex-1 gap-1 text-[11px] font-bold text-[#2D2258]">
+                  Kuota
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={slotForm.maxQuota}
+                    onChange={(event) =>
+                      setSlotForm((current) => ({
+                        ...current,
+                        maxQuota: event.target.value,
+                      }))
+                    }
+                    className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
+                  />
+                </label>
+                <Button
+                  type="submit"
+                  disabled={savingSlot || !slotForm.therapistId}
+                  className="h-10 rounded-full bg-[#524480] px-4 text-xs font-bold text-white"
+                >
+                  {savingSlot ? "Menyimpan…" : "Tambah Slot"}
+                </Button>
+              </div>
+            </div>
+          )}
+          {(slotError || slotNotice) && (
+            <p
+              className={`mt-3 text-xs font-semibold ${slotError ? "text-red-600" : "text-[#1E974B]"}`}
+              role={slotError ? "alert" : "status"}
+            >
+              {slotError || slotNotice}
+            </p>
+          )}
+        </form>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredTherapists.length === 0 ? (
@@ -373,8 +597,14 @@ export default function TherapistsQuotaSection({
                       </span>
                     </div>
                   ) : (
-                    <span className="shrink-0 rounded-full bg-[#F4F5FA] border border-[#E5E7F1] px-2.5 py-1 text-[10px] font-bold text-[#6E698A]">
-                      Non-Pengajar
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+                        therapist.isPractitioner
+                          ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
+                          : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
+                      }`}
+                    >
+                      {therapist.isPractitioner ? "Praktisi Pendamping" : "Non-Pengajar"}
                     </span>
                   )}
                 </div>
@@ -394,7 +624,9 @@ export default function TherapistsQuotaSection({
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-semibold">
-                        <span className="text-[#7B7696]">Okupansi Mingguan</span>
+                        <span className="text-[#7B7696]">
+                          "Slot Terjadwal Mendatang"
+                        </span>
                         <span className="text-[#2D2258]">
                           {therapist.usedSlots}/{therapist.maxSlots} slot ({pct}%)
                         </span>
@@ -459,7 +691,8 @@ export default function TherapistsQuotaSection({
                         <Briefcase size={13} className="text-[#5B4B9A] shrink-0" />
                         <span>
                           Jabatan: {therapist.jabatan}
-                          {therapist.education ? ` · Pendidikan ${therapist.education}` : ""}
+                          {therapist.specialty ? ` · ${therapist.specialty}` : ""}
+                          {therapist.education ? ` · ${therapist.education}` : ""}
                         </span>
                       </p>
                       {therapist.phone && (
@@ -731,11 +964,30 @@ export default function TherapistsQuotaSection({
                 />
               </label>
 
+              <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
+                <span>Hari &amp; Jam Kerja *</span>
+                <input
+                  required
+                  maxLength={150}
+                  value={editForm.scheduleDays}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      scheduleDays: e.target.value,
+                    }))
+                  }
+                  placeholder="Senin–Jumat · 08.00–15.00 WIB"
+                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
+                />
+                <small className="text-[10px] font-medium text-[#7B7696]">
+                  Sistem menampilkan slot 60 menit dari hari dan jam ini.
+                </small>
+              </label>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
-                  <span>NIP *</span>
+                  <span>NIP</span>
                   <input
-                    required
                     value={editForm.nip}
                     onChange={(e) =>
                       setEditForm((prev) => ({ ...prev, nip: e.target.value }))
@@ -834,7 +1086,7 @@ export default function TherapistsQuotaSection({
                     </label>
 
                     <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
-                      <span>Kuota Slot Maksimal *</span>
+                      <span>Kuota Default Slot *</span>
                       <input
                         required
                         type="number"
