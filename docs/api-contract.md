@@ -1132,7 +1132,60 @@ Periode maksimal 366 hari kalender (inklusif). Filter `status` dan `service_type
 
 ---
 
-## 6. Microservice AI (FastAPI)
+## 6. Modul Ekstraksi Otomatis AI (`/api/ai`)
+
+Endpoint wrapper ini meneruskan teks pendaftaran dari Backend Express ke AI Microservice. Akses membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`) dengan role `parent` atau `admin`.
+
+### `POST /api/ai/extract-registration`
+
+**Request Body:**
+```json
+{
+  "raw_text": "Halo admin LK Naira, saya ingin mendaftarkan anak saya Rizky, lahir 10 Maret 2019 di Bekasi."
+}
+```
+
+`raw_text` wajib berupa string yang tidak kosong setelah di-trim dan maksimal 5.000 karakter.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Ekstraksi data pendaftaran berhasil diproses.",
+  "data": {
+    "parsed": {
+      "child_name": "Rizky",
+      "birth_place": "Bekasi",
+      "birth_date": "2019-03-10",
+      "special_needs_diagnosis": null,
+      "living_with": null,
+      "parent_phone": null
+    }
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `400 VALIDATION_ERROR` — `raw_text` kosong, bukan string, melebihi 5.000 karakter, atau terdapat field yang tidak dikenal.
+- `401 UNAUTHORIZED` / `403 FORBIDDEN` — Token tidak valid atau role bukan `parent`/`admin`.
+- `422 OUT_OF_CONTEXT` — Teks tidak mengandung data pendaftaran yang dapat dikenali.
+- `503 SERVICE_UNAVAILABLE` — Layanan AI tidak tersedia atau tidak dapat dihubungi.
+- `504 GATEWAY_TIMEOUT` — Layanan AI melebihi batas waktu tunggu.
+
+**Panduan Pemetaan Field untuk Autofill Frontend (`data.parsed` → `POST /api/students/register`):**
+
+| Field Output AI (`data.parsed`) | Target Field Form Siswa | Keterangan |
+| :--- | :--- | :--- |
+| `child_name` | `full_name` | Nama lengkap calon siswa |
+| `birth_place` | `birth_place` | Tempat lahir siswa |
+| `birth_date` | `birth_date` | Format tanggal `YYYY-MM-DD` |
+| `living_with` | `living_with` | Status tempat tinggal anak |
+| `special_needs_diagnosis` | `special_needs_diagnosis` | Jika terisi, set `is_special_needs: true` |
+| `parent_phone` | *(Profil Akun / Kontak)* | Cocokkan dengan `users.phone` atau kontak darurat |
+
+---
+
+## 7. Microservice AI (FastAPI)
 
 ### `POST /api/v1/extract-registration`
 Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur untuk autofill formulir web.

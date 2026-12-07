@@ -10,6 +10,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const studentRoutes = require('./modules/students/student.routes');
 const therapistRoutes = require('./modules/therapists/therapist.routes');
 const bookingRoutes = require('./modules/bookings/booking.routes');
+const aiRoutes = require('./modules/ai/ai.routes');
 const analyticsRoutes = require('./modules/analytics/analytics.routes');
 const errorHandler = require('./middleware/errorHandler');
 const { errorResponse, successResponse } = require('./utils/response');
@@ -69,6 +70,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/therapists', therapistRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/ai', aiRoutes);
 app.use('/api/analytics', analyticsRoutes);
 
 app.use((req, res) => {
