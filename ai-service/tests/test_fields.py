@@ -52,7 +52,7 @@ def test_tanggal_tidak_lengkap_atau_tidak_valid_jadi_none():
     assert normalize_date("31 Februari 2019") is None
     assert normalize_date("Maret 2019") is None
     assert normalize_date("10 Maret") is None
-    assert normalize_date("10 Marto 2019") is None
+    assert normalize_date("10 Kamis 2019") is None  # bukan nama bulan
 
 
 def test_living_with_ke_pilihan_resmi():
@@ -72,7 +72,8 @@ def test_living_with_tidak_jelas_jadi_none():
 
 
 def test_hanya_cocok_kata_utuh():
-    assert normalize_living_with("kakaknya") is None  # bukan kata utuh 'kakak'
+    assert normalize_living_with("ibukota") is None  # mengandung 'ibu' tapi bukan kata itu
+    assert normalize_living_with("omset") is None
 
 
 TEXT = (
@@ -126,3 +127,45 @@ def test_jalur_lengkap_bio_ke_field():
     tokens, labels = spans_to_bio(TEXT, spans)
     out = assemble_fields(TEXT, bio_to_spans(tokens, labels))
     assert out["child_name"] == "Budi" and out["parent_phone"] == "081200000012"
+
+
+def test_tanggal_bulan_salah_ketik_dan_ejaan_lama():
+    assert normalize_date("6 septmber 2014") == "2014-09-06"
+    assert normalize_date("14 nopember 2011") == "2011-11-14"
+    assert normalize_date("12 mret 2013") == "2013-03-12"
+    assert normalize_date("3 pebruari 2015") == "2015-02-03"
+
+
+def test_living_with_akhiran_nya_dan_sinonim():
+    assert normalize_living_with("ibunya aja") == "Ibu"
+    assert normalize_living_with("sm bundanya") == "Ibu"
+    assert normalize_living_with("mamanya saja") == "Ibu"
+    assert normalize_living_with("ayahnya aja") == "Ayah"
+    assert normalize_living_with("papanya") == "Ayah"
+    assert normalize_living_with("tantenya") == "Bibi"
+    assert normalize_living_with("sama bulek") == "Bibi"
+    assert normalize_living_with("omnya") == "Paman"
+    assert normalize_living_with("kakaknya") == "Saudara kandung"
+    assert normalize_living_with("sama abangnya") == "Saudara kandung"
+
+
+def test_living_with_dua_orang_tua_dan_frasa():
+    assert normalize_living_with("mama papanya") == "Kedua orang tua"
+    assert normalize_living_with("bapak ibunya") == "Kedua orang tua"
+    assert normalize_living_with("orang tua lengkap") == "Kedua orang tua"
+    assert normalize_living_with("eyang kakung") == "Kakek"
+    assert normalize_living_with("eyang putri") == "Nenek"
+    assert normalize_living_with("saudara jauh") == "Kerabat jauh"
+    assert normalize_living_with("ayah ibu angkat") == "Orang tua angkat"
+
+
+def test_living_with_pengasuh_non_keluarga_jadi_lainnya():
+    assert normalize_living_with("wali murid") == "Lainnya"
+    assert normalize_living_with("pengasuh") == "Lainnya"
+    assert normalize_living_with("panti asuhan") == "Lainnya"
+
+
+def test_living_with_ambigu_atau_campuran_jadi_none():
+    assert normalize_living_with("eyang") is None  # kakek atau nenek?
+    assert normalize_living_with("ibu dan nenek") is None  # dua pihak berbeda
+    assert normalize_living_with("kakek nenek") is None

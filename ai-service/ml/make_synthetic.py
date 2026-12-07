@@ -401,13 +401,18 @@ def write_csv(rows: list[dict], path: Path) -> None:
 
 
 def load_dataset(path: Path) -> list[dict]:
-    """Baca CSV hasil write_csv: sel kosong -> None, spans -> daftar Span."""
+    """Baca CSV hasil write_csv atau dataset DS: sel kosong -> None, spans -> daftar Span.
+
+    Kolom clause_ids dan split bersifat opsional.
+    """
     rows: list[dict] = []
     with Path(path).open(encoding="utf-8", newline="") as fh:
         for record in csv.DictReader(fh):
             row = {k: (record[k] if record[k] != "" else None) for k in ("raw_text",) + FIELDS}
-            row["spans"] = [Span(*s) for s in json.loads(record["spans"])]
-            row["clause_ids"] = record["clause_ids"].split(";") if record["clause_ids"] else []
+            row["spans"] = [Span(*s) for s in json.loads(record["spans"] or "[]")]
+            row["clause_ids"] = record["clause_ids"].split(";") if record.get("clause_ids") else []
+            if record.get("split"):  # data dari tim DS membawa kolom split
+                row["split"] = record["split"]
             rows.append(row)
     return rows
 

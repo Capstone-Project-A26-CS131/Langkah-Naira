@@ -107,3 +107,19 @@ def test_csv_tulis_lalu_baca_sama():
         path = Path(tmp) / "x.csv"
         write_csv(TRAIN[:40], path)
         assert load_dataset(path) == TRAIN[:40]
+
+
+def test_load_dataset_membaca_format_ds_tanpa_clause_ids_dengan_split():
+    csv_text = (
+        "raw_text,child_name,birth_place,birth_date,special_needs_diagnosis,living_with,parent_phone,spans,split\n"
+        '"anak saya Kenzo",Kenzo,,,,,,"[[10, 15, ""CHILD_NAME""]]",train\n'
+        '"halo admin",,,,,,,[],test\n'
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "ds.csv"
+        path.write_text(csv_text, encoding="utf-8")
+        rows = load_dataset(path)
+    assert [r["split"] for r in rows] == ["train", "test"]
+    assert rows[0]["child_name"] == "Kenzo" and rows[0]["birth_date"] is None
+    assert rows[0]["spans"][0].label == "CHILD_NAME"
+    assert rows[1]["spans"] == [] and rows[1]["clause_ids"] == []
