@@ -14,6 +14,13 @@ Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)*
 - `Content-Type: application/json`
 - `Authorization: Bearer <JWT_TOKEN>` *(untuk endpoint protected)*
 
+> Nilai email, password, token, dan nomor telepon pada contoh adalah placeholder. Jangan masukkan kredensial atau data kontak produksi ke dokumentasi atau Git.
+
+### CORS untuk Integrasi Frontend
+- Backend mengizinkan origin `https://langkah-naira.vercel.app` dan `http://localhost:5173`.
+- Origin tambahan dapat diatur melalui `CLIENT_ORIGIN`. Jika lebih dari satu, pisahkan dengan koma tanpa trailing slash.
+- Request dengan credentials diizinkan. Origin harus cocok dengan allowlist; wildcard `*` tidak digunakan.
+
 ### Format Respons Sukses
 ```json
 {
@@ -52,6 +59,8 @@ Dokumen ini merupakan acuan resmi integrasi antarmuka antara **Frontend (React)*
 - `400 CHECK_CONSTRAINT_VIOLATION` / `INVALID_DATA_FORMAT` / `NULL_VALUE_VIOLATION` / `DATA_TOO_LONG` — Error batasan/format data database.
 - `403 STUDENT_LOCKED` — Orang tua mencoba mengubah, mengunggah foto, atau menghapus formulir yang sudah `approved`/`active`.
 - `429 TOO_MANY_REQUESTS` — Rate limiter pada endpoint autentikasi terlampaui.
+- `422 OUT_OF_CONTEXT` — AI Service tidak mengenali data pendaftaran pada teks.
+- `503 SERVICE_UNAVAILABLE` — AI Service atau model tidak tersedia.
 
 ---
 
@@ -68,9 +77,9 @@ Mendaftarkan akun orang tua (wali murid) baru secara publik.
 ```json
 {
   "name": "Budi Santoso",
-  "email": "budi.santoso@example.com",
-  "password": "Password123",
-  "phone": "081234567890",
+  "email": "parent@example.com",
+  "password": "<PARENT_PASSWORD>",
+  "phone": "08XXXXXXXXXX",
   "role": "parent"
 }
 ```
@@ -84,13 +93,13 @@ Mendaftarkan akun orang tua (wali murid) baru secara publik.
     "user": {
       "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       "name": "Budi Santoso",
-      "email": "budi.santoso@example.com",
+      "email": "parent@example.com",
       "role": "parent",
-      "phone": "081234567890",
+      "phone": "08XXXXXXXXXX",
       "is_active": true,
       "created_at": "2026-11-16T08:00:00.000Z"
     },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    "token": "<JWT_TOKEN>"
   }
 }
 ```
@@ -104,8 +113,8 @@ Autentikasi untuk semua role (`admin`, `parent`, `therapist`).
 **Request Body:**
 ```json
 {
-  "email": "admin@lknaira.id",
-  "password": "Admin@1234"
+  "email": "admin@example.com",
+  "password": "<ADMIN_PASSWORD>"
 }
 ```
 
@@ -118,12 +127,12 @@ Autentikasi untuk semua role (`admin`, `parent`, `therapist`).
     "user": {
       "id": "7ccd382b-c844-49cb-83f9-b6ae37f3c68f",
       "name": "Admin LK Naira",
-      "email": "admin@lknaira.id",
+      "email": "admin@example.com",
       "role": "admin",
-      "phone": "08111020417",
+      "phone": "08XXXXXXXXXX",
       "is_active": true
     },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    "token": "<JWT_TOKEN>"
   }
 }
 ```
@@ -140,10 +149,10 @@ Membuat akun staf internal (`therapist` atau `admin`).
 **Request Body:**
 ```json
 {
-  "name": "Siti Rahma, S.Tr.Ter",
-  "email": "terapis.baru@lknaira.id",
-  "password": "Password123!",
-  "phone": "081234567891",
+  "name": "Terapis Contoh",
+  "email": "therapist@example.com",
+  "password": "<TEMPORARY_PASSWORD>",
+  "phone": "08XXXXXXXXXX",
   "role": "therapist"
 }
 ```
@@ -156,10 +165,10 @@ Membuat akun staf internal (`therapist` atau `admin`).
   "data": {
     "user": {
       "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-      "name": "Siti Rahma, S.Tr.Ter",
-      "email": "terapis.baru@lknaira.id",
+      "name": "Terapis Contoh",
+      "email": "therapist@example.com",
       "role": "therapist",
-      "phone": "081234567891",
+      "phone": "08XXXXXXXXXX",
       "is_active": true,
       "created_at": "2026-12-01T08:00:00.000Z"
     }
@@ -184,9 +193,9 @@ Mendapatkan profil pengguna yang sedang login berdasarkan token Bearer.
     "user": {
       "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       "name": "Budi Santoso",
-      "email": "budi.santoso@example.com",
+      "email": "parent@example.com",
       "role": "parent",
-      "phone": "081234567890",
+      "phone": "08XXXXXXXXXX",
       "is_active": true
     }
   }
@@ -205,9 +214,9 @@ Memperbarui profil akun pengguna yang sedang login (nama, nomor telepon, serta g
 ```json
 {
   "name": "Budi Santoso",
-  "phone": "081999888777",
-  "current_password": "Password123",
-  "new_password": "NewPassword123!"
+  "phone": "08XXXXXXXXXX",
+  "current_password": "<CURRENT_PASSWORD>",
+  "new_password": "<NEW_PASSWORD>"
 }
 ```
 *(Field `current_password` dan `new_password` bersifat opsional dan hanya wajib jika ingin mengganti password).*
@@ -221,9 +230,9 @@ Memperbarui profil akun pengguna yang sedang login (nama, nomor telepon, serta g
     "user": {
       "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       "name": "Budi Santoso",
-      "email": "budi.santoso@example.com",
+      "email": "parent@example.com",
       "role": "parent",
-      "phone": "081999888777",
+      "phone": "08XXXXXXXXXX",
       "is_active": true
     }
   }
@@ -287,9 +296,9 @@ Mengisi formulir pendaftaran siswa baru secara online.
   "birth_history_other": null,
   "height_cm": 112.5,
   "weight_kg": 18.3,
-  "emergency_contact_1_phone": "08199999001",
+  "emergency_contact_1_phone": "08XXXXXXXXXX",
   "emergency_contact_1_relation": "Bibi",
-  "emergency_contact_2_phone": "08199999002",
+  "emergency_contact_2_phone": "08XXXXXXXXXX",
   "emergency_contact_2_relation": "Paman",
   "emergency_contact_3_phone": null,
   "emergency_contact_3_relation": null,
@@ -414,7 +423,7 @@ Melihat seluruh daftar pendaftar siswa dengan fitur filtering, pagination, dan p
       "preferred_schedule": "Pagi",
       "created_at": "2026-11-16T08:10:00.000Z",
       "parent_name": "Budi Santoso",
-      "parent_phone": "081234567890",
+      "parent_phone": "08XXXXXXXXXX",
       "parent_email": "budi.santoso@example.com"
     }
   ],
@@ -448,7 +457,7 @@ Melihat detail lengkap satu formulir profil siswa.
     "health_notes": ["ADD/ADHD"],
     "parent_name": "Budi Santoso",
     "parent_email": "budi.santoso@example.com",
-    "parent_phone": "081234567890",
+    "parent_phone": "08XXXXXXXXXX",
     "verified_by_name": null
   }
 }
@@ -582,8 +591,8 @@ Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan k
       "jabatan": "Koordinator Terapi Wicara",
       "education": "S1 Terapi Wicara",
       "specialty": "Terapi Wicara",
-      "phone": "081290001122",
-      "email": "rania.terapis@lknaira.id",
+      "phone": "08XXXXXXXXXX",
+      "email": "therapist@example.com",
       "room": "Ruang Melati 01",
       "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
       "is_active": true,
@@ -606,12 +615,12 @@ Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
 {
   "user_id": null,
   "nip": "TRP-2026-001",
-  "name": "dr. Rania Kusuma, S.Tr.Kes",
+  "name": "Terapis Contoh",
   "jabatan": "Koordinator Terapi Wicara",
   "education": "S1 Terapi Wicara",
   "specialty": "Terapi Wicara",
-  "phone": "081290001122",
-  "email": "rania.terapis@lknaira.id",
+  "phone": "08XXXXXXXXXX",
+  "email": "therapist@example.com",
   "room": "Ruang Melati 01",
   "schedule_days": "Senin - Jumat (08:00 - 16:00)",
   "default_max_slots": 8
@@ -628,12 +637,12 @@ Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
     "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
     "user_id": null,
     "nip": "TRP-2026-001",
-    "name": "dr. Rania Kusuma, S.Tr.Kes",
+    "name": "Terapis Contoh",
     "jabatan": "Koordinator Terapi Wicara",
     "education": "S1 Terapi Wicara",
     "specialty": "Terapi Wicara",
-    "phone": "081290001122",
-    "email": "rania.terapis@lknaira.id",
+    "phone": "08XXXXXXXXXX",
+    "email": "therapist@example.com",
     "room": "Ruang Melati 01",
     "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
     "maxSlots": 8,
@@ -654,7 +663,7 @@ Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
 {
   "jabatan": "Kepala Unit Terapi Wicara",
   "education": "S2 Terapi Wicara",
-  "phone": "081290009988",
+  "phone": "08XXXXXXXXXX",
   "room": "Ruang Melati 02",
   "default_max_slots": 10,
   "is_active": true
@@ -670,12 +679,12 @@ Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
     "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
     "user_id": null,
     "nip": "TRP-2026-001",
-    "name": "dr. Rania Kusuma, S.Tr.Kes",
+    "name": "Terapis Contoh",
     "jabatan": "Kepala Unit Terapi Wicara",
     "education": "S2 Terapi Wicara",
     "specialty": "Terapi Wicara",
-    "phone": "081290009988",
-    "email": "rania.terapis@lknaira.id",
+    "phone": "08XXXXXXXXXX",
+    "email": "therapist@example.com",
     "room": "Ruang Melati 02",
     "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
     "maxSlots": 10,
@@ -728,6 +737,29 @@ Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif
 
 **Error (400 Bad Request):**
 - `THERAPIST_HAS_ACTIVE_BOOKINGS` — Terapis masih memiliki jadwal booking aktif (`confirmed`).
+
+---
+
+### `POST /api/therapists/:id/ensure-week-slots`
+Menyiapkan slot booking secara idempoten dari `schedule_days` pada profil terapis. Frontend memanggil endpoint ini otomatis sebelum mengambil slot mingguan; Admin/Orang Tua tidak perlu membuat slot satu per satu.
+**Otorisasi:** `admin`, `therapist`, `parent`
+
+Jadwal profil harus berisi hari kerja dan satu rentang jam, misalnya `Senin–Jumat · 08.00–15.00 WIB`. Backend membentuk slot berdurasi 60 menit dengan kuota 1, melewati sisa jam yang kurang dari 60 menit, waktu lampau, dan rentang yang sudah tumpang tindih. Slot yang sudah ada (termasuk yang sudah terbooking/ditutup) tidak diubah.
+
+**Request Body:**
+```json
+{
+  "start_date": "2026-12-07",
+  "end_date": "2026-12-11"
+}
+```
+Rentang tanggal maksimal satu minggu.
+
+**Error yang Mungkin Terjadi:**
+- `400 INVALID_DATE_RANGE` — Rentang tanggal tidak valid atau lebih dari satu minggu.
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
+- `409 THERAPIST_NOT_ACTIVE` — Terapis tidak aktif.
+- `409 THERAPIST_SCHEDULE_INVALID` — Jadwal profil tidak memuat hari dan satu rentang jam yang dapat dibaca.
 
 ---
 
@@ -1006,7 +1038,101 @@ Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> ca
 
 ---
 
-## 5. Microservice AI (FastAPI)
+## 5. Analytics (`/api/analytics`)
+
+### `GET /api/analytics/overview`
+Mengambil ringkasan booking dan slot pada periode tertentu.
+**Otorisasi:** hanya `admin` dengan JWT Token (`Authorization: Bearer <TOKEN>`).
+
+**Query Parameters:**
+- `start_date` *(wajib)*: tanggal awal, format `YYYY-MM-DD`.
+- `end_date` *(wajib)*: tanggal akhir, format `YYYY-MM-DD`; tidak boleh sebelum `start_date`.
+- `status` *(opsional)*: `confirmed` | `completed` | `cancelled`.
+- `service_type` *(opsional)*: jenis layanan, maksimal 100 karakter.
+- `therapist_id` *(opsional)*: UUID terapis.
+- `room` *(opsional)*: nama ruangan, maksimal 100 karakter.
+
+Periode maksimal 366 hari kalender (inklusif). Filter `status` dan `service_type` membatasi data booking. Filter `therapist_id` dan `room` membatasi data booking serta slot. Jika data kosong, KPI bernilai `0`; seri kategori dapat berupa array kosong dan seri harian tetap berisi hitungan `0` untuk tanggal dalam periode.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Ringkasan analytics berhasil diambil.",
+  "data": {
+    "period": {
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-02"
+    },
+    "calculated_at": "2026-12-06T09:00:00.000Z",
+    "filters": {
+      "status": null,
+      "service_type": null,
+      "therapist_id": null,
+      "room": null
+    },
+    "summary": {
+      "total_bookings": 2,
+      "confirmed_bookings": 1,
+      "completed_bookings": 1,
+      "cancelled_bookings": 0,
+      "therapists_with_bookings": 1,
+      "rooms_with_bookings": 1,
+      "total_slots": 3,
+      "available_slots": 1,
+      "full_slots": 1,
+      "closed_slots": 1
+    },
+    "series": {
+      "bookings_by_date": [
+        { "date": "2026-12-01", "count": 1 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "bookings_by_status": [
+        { "status": "confirmed", "count": 1 },
+        { "status": "completed", "count": 1 },
+        { "status": "cancelled", "count": 0 }
+      ],
+      "bookings_by_service": [
+        { "service_type": "Terapi Wicara Individual", "count": 2 }
+      ],
+      "bookings_by_therapist": [
+        {
+          "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+          "therapist_name": "dr. Rania Kusuma",
+          "count": 2
+        }
+      ],
+      "bookings_by_room": [
+        { "room": "Ruang Melati 01", "count": 2 }
+      ],
+      "bookings_by_start_time": [
+        { "start_time": "09:00", "count": 2 }
+      ],
+      "slots_by_date": [
+        { "date": "2026-12-01", "count": 2 },
+        { "date": "2026-12-02", "count": 1 }
+      ],
+      "slots_by_status": [
+        { "status": "available", "count": 1 },
+        { "status": "full", "count": 1 },
+        { "status": "closed", "count": 1 }
+      ]
+    }
+  }
+}
+```
+
+`completed_bookings` menghitung booking dengan status `completed`; status tersebut **bukan bukti kehadiran siswa**. Endpoint ini tidak menghitung kehadiran, switch jadwal, atau durasi pengisian karena data tersebut belum tersedia pada skema saat ini.
+
+**Error yang Mungkin Terjadi:**
+- `401 UNAUTHORIZED` — Token tidak ada atau tidak valid.
+- `403 FORBIDDEN` — Pengguna bukan admin.
+- `400 VALIDATION_ERROR` — Parameter wajib hilang, format/tanggal tidak valid, filter tidak valid, atau periode melebihi batas.
+
+---
+
+## 6. Microservice AI (FastAPI)
 
 ### `POST /api/v1/extract-registration`
 Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahnya menjadi format JSON terstruktur untuk autofill formulir web.
@@ -1014,9 +1140,10 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
 **Request Body:**
 ```json
 {
-  "raw_text": "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 081234567890."
+  "raw_text": "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 08XXXXXXXXXX."
 }
 ```
+`raw_text` wajib berupa string 1–5000 karakter dan tidak boleh kosong atau hanya berisi spasi.
 
 **Response (200 OK):**
 ```json
@@ -1028,7 +1155,26 @@ Menerima raw text (misal rekapan chat pendaftaran WhatsApp mentah) dan mengubahn
     "birth_date": "2019-03-10",
     "special_needs_diagnosis": "Speech Delay",
     "living_with": "Kedua orang tua",
-    "parent_phone": "081234567890"
+    "parent_phone": "08XXXXXXXXXX"
   }
 }
 ```
+Field dalam `parsed` yang tidak dikenali dapat bernilai `null`. Response sukses menggunakan predictor dummy saat ini; hasilnya belum mewakili model AI produksi.
+
+**Error yang Mungkin Terjadi:**
+- `422 VALIDATION_ERROR` — Request tidak valid; `details` berisi field dan pesan validasi.
+```json
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Data yang dikirim tidak valid.",
+  "details": [
+    { "field": "raw_text", "message": "String should have at least 1 character" }
+  ]
+}
+```
+- `422 OUT_OF_CONTEXT` — Teks valid, tetapi tidak ada data pendaftaran yang dikenali.
+- `503 SERVICE_UNAVAILABLE` — Model atau layanan ekstraksi tidak tersedia.
+- `500 INTERNAL_ERROR` — Terjadi kesalahan internal yang tidak terduga.
+
+Error AI menggunakan format respons error standar pada dokumen ini. AI Service adalah microservice terpisah; gunakan base URL deployment AI Service yang dikonfigurasi untuk lingkungan terkait, lalu tambahkan path `/api/v1/extract-registration`.

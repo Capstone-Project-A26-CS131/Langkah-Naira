@@ -9,7 +9,6 @@ import RegistrationPage from "../../registration/pages/RegistrationPage";
 import SchedulePage from "../../booking/pages/SchedulePage";
 import BookingHistoryList from "../../booking/components/BookingHistoryList";
 import {
-  ensureDemoBookingsForStudents,
   getEffectiveBookingStatus,
   useBookings,
 } from "../../booking/lib/bookingStorage";
@@ -38,7 +37,11 @@ export default function ParentPortalPage({
   const [detailStudentId, setDetailStudentId] = useState(null);
   const hasLoadedStudentsOnce = useRef(false);
   const hasAutoSelectedTab = useRef(false);
-  const { bookings, cancelBooking, resetDemoBookings } = useBookings();
+  const {
+    bookings,
+    cancelBooking,
+    error: bookingsError,
+  } = useBookings();
 
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
@@ -92,12 +95,6 @@ export default function ParentPortalPage({
       students.filter((s) => s.status !== "approved" && s.status !== "active"),
     [students],
   );
-
-  useEffect(() => {
-    if (registeredStudents.length > 0) {
-      ensureDemoBookingsForStudents(registeredStudents);
-    }
-  }, [registeredStudents]);
 
   const myBookings = useMemo(() => {
     const studentIds = new Set(students.map((s) => s.id));
@@ -356,50 +353,49 @@ export default function ParentPortalPage({
             embeddedModalTarget="history"
           />
         ) : activeTab === "history" ? (
-          <BookingHistoryList
-            bookings={myBookings}
-            title="Riwayat Jadwal Terapi"
-            emptyText="Belum ada jadwal terapi yang dibooking untuk siswa terdaftar Anda."
-            showStatusFilter
-            onCancelBooking={(bookingId) => cancelBooking(bookingId)}
-            actionSlot={
-              <div className="flex flex-wrap items-center gap-2">
-                {registeredStudents.length > 0 && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      if (registeredStudents.length === 1) {
-                        const onlyChild = registeredStudents[0];
-                        setForm((current) => ({
-                          ...current,
-                          student_id: onlyChild.id,
-                          full_name: onlyChild.full_name,
-                          photo_url: onlyChild.photo_url || "",
-                        }));
-                        switchTab("schedule");
-                        return;
-                      }
-                      switchTab("students");
-                    }}
-                    className="h-7 rounded-full bg-[#524480] hover:bg-[#3E3263] px-3 text-[11px] font-bold text-white gap-1.5"
-                  >
-                    <CalendarDays size={12} />
-                    <span>Booking Jadwal</span>
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => resetDemoBookings(registeredStudents)}
-                  className="h-7 rounded-full border-[#DCE8F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
-                >
-                  Reset Dummy
-                </Button>
-              </div>
-            }
-          />
+          <>
+            <BookingHistoryList
+              bookings={myBookings}
+              title="Riwayat Jadwal Terapi"
+              subtitle="Daftar sesi booking yang tersimpan di server."
+              emptyText="Belum ada jadwal terapi yang dibooking untuk siswa terdaftar Anda."
+              showStatusFilter
+              onCancelBooking={(bookingId) => cancelBooking(bookingId)}
+              actionSlot={
+                <div className="flex flex-wrap items-center gap-2">
+                  {registeredStudents.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        if (registeredStudents.length === 1) {
+                          const onlyChild = registeredStudents[0];
+                          setForm((current) => ({
+                            ...current,
+                            student_id: onlyChild.id,
+                            full_name: onlyChild.full_name,
+                            photo_url: onlyChild.photo_url || "",
+                          }));
+                          switchTab("schedule");
+                          return;
+                        }
+                        switchTab("students");
+                      }}
+                      className="h-7 rounded-full bg-[#524480] hover:bg-[#3E3263] px-3 text-[11px] font-bold text-white gap-1.5"
+                    >
+                      <CalendarDays size={12} />
+                      <span>Booking Jadwal</span>
+                    </Button>
+                  )}
+                </div>
+              }
+            />
+            {bookingsError && (
+              <p className="mt-3 text-xs font-semibold text-red-600" role="alert">
+                {bookingsError}
+              </p>
+            )}
+          </>
         ) : (
           <StudentStatusSection
             mode={activeTab === "status" ? "status" : "students"}

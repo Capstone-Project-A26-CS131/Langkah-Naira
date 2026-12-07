@@ -35,7 +35,6 @@ const STATUS_BADGE = {
 
 export default function StudentTableSection({
   students,
-  totalSampleCount,
   meta,
   currentPage,
   onPageChange,
@@ -43,7 +42,6 @@ export default function StudentTableSection({
   onFilterChange,
   query,
   loading,
-  usingFallback,
   verifyNotice,
   onDismissNotice,
   onRefresh,
@@ -52,7 +50,7 @@ export default function StudentTableSection({
   onDeleteStudent,
   onOpenSchedule,
 }) {
-  const totalPages = usingFallback ? 1 : Math.max(1, meta.totalPages);
+  const totalPages = Math.max(1, meta.totalPages);
 
   return (
     <section
@@ -65,11 +63,6 @@ export default function StudentTableSection({
             <h2 className="font-display text-sm sm:text-base font-bold text-[#2D2258]">
               Daftar Pendaftaran &amp; Verifikasi Siswa
             </h2>
-            {usingFallback && (
-              <span className="rounded-full bg-[#FFF7DC] px-2.5 py-0.5 text-[10px] font-bold text-[#B8860B]">
-                Data Contoh (Offline)
-              </span>
-            )}
           </div>
           <p className="text-xs text-[#7B7696] mt-0.5">
             Tinjau formulir pendaftaran baru dari orang tua, verifikasi (Setujui/Tolak), dan atur jadwal terapi.
@@ -140,7 +133,7 @@ export default function StudentTableSection({
               <th className="py-3 px-3">ID Siswa</th>
               <th className="py-3 px-3">Nama Anak</th>
               <th className="py-3 px-3">Info / Profil</th>
-              <th className="py-3 px-3">{usingFallback ? "Terapis" : "Kontak Wali"}</th>
+              <th className="py-3 px-3">Kontak Wali</th>
               <th className="py-3 px-3">Jadwal / Preferensi</th>
               <th className="py-3 px-3">Status</th>
               <th className="py-3 px-3 text-right">Aksi</th>
@@ -232,34 +225,30 @@ export default function StudentTableSection({
                     </td>
                     <td className="py-3.5 px-3 text-right">
                       <div className="inline-flex items-center gap-2.5">
-                        {!s.isSample && (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onOpenVerify(s.id)}
-                              className={`h-7 rounded-full px-3 text-[11px] font-bold ${s.status === "pending_verification"
-                                ? "border-[#F5BE1A] bg-[#FFFCEE] text-[#9A6E00] hover:bg-[#FFF3C4]"
-                                : "border-[#E5E7F1] text-[#0077B6] hover:bg-[#F0F7FF]"
-                                }`}
-                            >
-                              {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
-                            </Button>
-                            {onDeleteStudent && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                onClick={() => onDeleteStudent(s)}
-                                aria-label={`Hapus ${s.full_name}`}
-                                title="Hapus siswa"
-                                className="h-7 w-7 rounded-full border-[#FAD7D7] text-[#B33939] hover:bg-[#FDF2F2]"
-                              >
-                                <Trash2 size={12} />
-                              </Button>
-                            )}
-                          </>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onOpenVerify(s.id)}
+                          className={`h-7 rounded-full px-3 text-[11px] font-bold ${s.status === "pending_verification"
+                            ? "border-[#F5BE1A] bg-[#FFFCEE] text-[#9A6E00] hover:bg-[#FFF3C4]"
+                            : "border-[#E5E7F1] text-[#0077B6] hover:bg-[#F0F7FF]"
+                            }`}
+                        >
+                          {s.status === "pending_verification" ? "Verifikasi" : "Detail"}
+                        </Button>
+                        {onDeleteStudent && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => onDeleteStudent(s)}
+                            aria-label={`Hapus ${s.full_name}`}
+                            title="Hapus siswa"
+                            className="h-7 w-7 rounded-full border-[#FAD7D7] text-[#B33939] hover:bg-[#FDF2F2]"
+                          >
+                            <Trash2 size={12} />
+                          </Button>
                         )}
                         <Button
                           type="button"
@@ -282,16 +271,14 @@ export default function StudentTableSection({
 
       <div className="pt-4 border-t border-[#F1F2F8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#7B7696]">
         <span>
-          {usingFallback
-            ? `Menampilkan ${students.length} dari ${totalSampleCount} data contoh`
-            : `Menampilkan ${students.length} dari ${meta.total} siswa (Halaman ${meta.page} / ${totalPages})`}
+          {`Menampilkan ${students.length} dari ${meta.total} siswa (Halaman ${meta.page} / ${totalPages})`}
         </span>
         <div className="flex items-center gap-1">
           <Button
             type="button"
             variant="outline"
             size="icon"
-            disabled={usingFallback || currentPage <= 1}
+            disabled={currentPage <= 1}
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
             className="w-7 h-7 rounded-lg border border-[#E5E7F1] hover:bg-[#F4F5FA] text-[#5B4B9A]"
           >
@@ -303,7 +290,6 @@ export default function StudentTableSection({
               type="button"
               variant={currentPage === pageNum ? "default" : "outline"}
               size="icon"
-              disabled={usingFallback}
               onClick={() => onPageChange(pageNum)}
               className={`w-7 h-7 rounded-lg text-xs font-bold ${currentPage === pageNum
                 ? "bg-[#5B4B9A] text-white shadow-sm hover:bg-[#493B80]"
@@ -317,7 +303,7 @@ export default function StudentTableSection({
             type="button"
             variant="outline"
             size="icon"
-            disabled={usingFallback || currentPage >= totalPages}
+            disabled={currentPage >= totalPages}
             onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
             className="w-7 h-7 rounded-lg border border-[#E5E7F1] hover:bg-[#F4F5FA] text-[#5B4B9A]"
           >

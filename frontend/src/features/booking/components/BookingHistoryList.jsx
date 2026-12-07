@@ -38,11 +38,11 @@ export default function BookingHistoryList({
       })
     : bookings;
 
-  const handleAction = (fn, bookingId) => {
+  const handleAction = async (fn, bookingId) => {
     if (!fn) return;
     setActionError("");
     try {
-      fn(bookingId);
+      await fn(bookingId);
     } catch (error) {
       setActionError(error?.message || "Aksi pada jadwal tidak dapat diproses.");
     }

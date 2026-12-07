@@ -4,53 +4,19 @@ import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Clock3, LockKey
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolvePhotoSrc } from "../../parent-portal/data/parentPortalData";
-import { syntheticStudents } from "../../admin-dashboard/data/dashboardData";
 import { useEmployees } from "../../admin-dashboard/lib/employeeStorage";
+import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
+import { getFriendlyApiError } from "../../../lib/apiError";
 import BookingHistoryList from "../components/BookingHistoryList";
 import {
-  ensureDemoBookingsForStudents,
   extractStartTime,
   formatWeekRangeLabel,
   getWeekDays,
-  isSlotBooked,
   isSlotPast,
   useBookings,
 } from "../lib/bookingStorage";
 
-const SCHEDULE_SLOTS = [
-  ["08.00", "09.00", "10.00"],
-  ["08.00", "09.00", "10.00"],
-  ["08.00", "09.00", "10.00"],
-  ["08.00", "09.00", "10.00"],
-  ["08.00", "09.00", "10.00"],
-];
-
-const isStaticSlotAvailable = (dateIndex, slotIndex) =>
-  !(dateIndex === 0 && slotIndex === 2) &&
-  !(dateIndex === 1 && slotIndex === 1) &&
-  !(dateIndex === 2 && slotIndex !== 1) &&
-  !(dateIndex === 4 && slotIndex === 1);
-
-const formatTimeRange = (startTime) =>
-  `${startTime}–${String(Number(startTime.split(".")[0]) + 1).padStart(2, "0")}.00 WIB`;
-
-const findFirstAvailableSlot = (days, therapistName, bookingsList) => {
-  for (let dIdx = 0; dIdx < days.length; dIdx += 1) {
-    const dayObj = days[dIdx];
-    const row = SCHEDULE_SLOTS[dIdx] || [];
-    for (let sIdx = 0; sIdx < row.length; sIdx += 1) {
-      const start = row[sIdx];
-      if (
-        isStaticSlotAvailable(dIdx, sIdx) &&
-        !isSlotPast(dayObj.isoDate, start) &&
-        !isSlotBooked(bookingsList, therapistName, dayObj.isoDate, start)
-      ) {
-        return { ...dayObj, time: formatTimeRange(start) };
-      }
-    }
-  }
-  return { ...(days[0] || {}), time: "09.00–10.00 WIB" };
-};
+const normalizeApiTime = (time = "") => String(time).slice(0, 5).replace(":", ".");
 
 export default function SchedulePage({
   form,
@@ -64,24 +30,37 @@ export default function SchedulePage({
   hideHistory = false,
   canCompleteBookings = false,
 }) {
-  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
+  const apiUrl = API_URL;
+  const usingApi = Boolean(getAuthToken());
   const [registeredStudents, setRegisteredStudents] = useState([]);
   const [selectedStudentId, setSelectedStudentId] = useState(form?.student_id || "");
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [studentsError, setStudentsError] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
   const weekDays = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
-  const { teachingEmployees } = useEmployees();
-  const defaultTeacherName = teachingEmployees[0]?.name || "Ade Nurohman";
-  const [therapist, setTherapist] = useState(defaultTeacherName);
+  const {
+    teachingEmployees,
+    loading: loadingTherapists,
+    error: therapistError,
+  } = useEmployees();
+  const defaultTeacherName = teachingEmployees[0]?.name || "";
+  const [therapistId, setTherapistId] = useState("");
+  const [serverSlots, setServerSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState("");
   const {
     bookings,
     addBooking,
     cancelBooking,
     completeBooking,
-    resetDemoBookings,
+    error: bookingsError,
   } = useBookings();
+  const activeTherapist =
+    teachingEmployees.find((item) => item.id === therapistId) ||
+    teachingEmployees[0];
+  const resolvedTherapistName = activeTherapist?.name || defaultTeacherName;
   const [selected, setSelected] = useState(() =>
-    findFirstAvailableSlot(getWeekDays(0), defaultTeacherName, bookings),
+    ({ ...(getWeekDays(0)[0] || {}), time: "", slotId: "" }),
   );
   const [confirmed, setConfirmed] = useState(false);
   const [lastConfirmedBooking, setLastConfirmedBooking] = useState(null);
@@ -89,6 +68,12 @@ export default function SchedulePage({
   const [historyScope, setHistoryScope] = useState(
     showAllBookingsDefault ? "all" : "student",
   );
+
+  useEffect(() => {
+    if (activeTherapist?.id && activeTherapist.id !== therapistId) {
+      setTherapistId(activeTherapist.id);
+    }
+  }, [activeTherapist, therapistId]);
 
   useEffect(() => {
     if (form?.student_id) {
@@ -102,7 +87,11 @@ export default function SchedulePage({
     const fetchRegisteredStudents = async () => {
       const token =
         localStorage.getItem("token") || localStorage.getItem("parent_token");
-      if (!token) return;
+      if (!token) {
+        setRegisteredStudents([]);
+        setStudentsError("Silakan masuk untuk memuat siswa dari server.");
+        return;
+      }
 
       let userRole = "parent";
       try {
@@ -125,12 +114,15 @@ export default function SchedulePage({
             });
 
         if (cancelled) return;
-        const rows = res.data?.data || [];
+        const rows = res.data?.data;
+        if (!Array.isArray(rows)) {
+          throw new Error("Respons daftar siswa dari server tidak valid.");
+        }
         const approvedOnly = rows.filter(
           (s) => s.status === "approved" || s.status === "active",
         );
         setRegisteredStudents(approvedOnly);
-        ensureDemoBookingsForStudents(approvedOnly);
+        setStudentsError("");
 
         if (approvedOnly.length > 0) {
           setSelectedStudentId((prev) => {
@@ -141,8 +133,13 @@ export default function SchedulePage({
             return approvedOnly[0].id;
           });
         }
-      } catch {
-        // Silently keep local fallback if endpoint is unavailable
+      } catch (requestError) {
+        if (!cancelled) {
+          setRegisteredStudents([]);
+          setStudentsError(
+            getFriendlyApiError(requestError, "Gagal memuat data siswa."),
+          );
+        }
       } finally {
         if (!cancelled) setLoadingStudents(false);
       }
@@ -152,49 +149,123 @@ export default function SchedulePage({
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, form?.student_id]);
+  }, [apiUrl, form?.student_id, usingApi]);
 
   const activeStudent = useMemo(() => {
     const matched = registeredStudents.find((s) => s.id === selectedStudentId);
     if (matched) return matched;
-    const sampleStudent = syntheticStudents[0] || { name: "Dyah Ayu Damar Kencana" };
-    if (form?.student_id || form?.full_name) {
-      return {
-        id: form.student_id || "",
-        full_name: form.full_name || sampleStudent.name,
-        photo_url: form.photo_url || "",
-        preferred_schedule: form.preferred_schedule || "",
-        isExample: !form.student_id,
-      };
-    }
     return {
       id: "",
-      full_name: sampleStudent.name,
+      full_name: "Belum ada siswa terdaftar",
       photo_url: "",
       preferred_schedule: "",
-      isExample: true,
     };
-  }, [registeredStudents, selectedStudentId, form]);
+  }, [registeredStudents, selectedStudentId]);
 
   const activePhotoSrc = resolvePhotoSrc(activeStudent.photo_url, apiUrl);
-  const activeStudentName =
-    activeStudent.full_name || syntheticStudents[0]?.name || "Dyah Ayu Damar Kencana";
-  const activeTherapist =
-    teachingEmployees.find((t) => t.name === therapist) || teachingEmployees[0];
-  const resolvedTherapistName = activeTherapist?.name || therapist;
-  const activeService = activeTherapist?.specialty || "Terapi Wicara";
-  const activeRoom = activeTherapist?.room || "Ruang Terapi 01";
+  const activeStudentName = activeStudent.full_name;
+  const activeService = activeTherapist?.specialty || "—";
+  const activeRoom = activeTherapist?.room || "—";
 
   const selectedStartTime = extractStartTime(selected.time);
-  const selectedDateIndex = weekDays.findIndex((d) => d.isoDate === selected.isoDate);
-  const selectedSlotIndex =
-    selectedDateIndex >= 0 ? SCHEDULE_SLOTS[selectedDateIndex].indexOf(selectedStartTime) : -1;
-  const isSelectedAvailable =
-    selectedDateIndex >= 0 &&
-    selectedSlotIndex >= 0 &&
-    isStaticSlotAvailable(selectedDateIndex, selectedSlotIndex) &&
-    !isSlotPast(selected.isoDate, selectedStartTime) &&
-    !isSlotBooked(bookings, resolvedTherapistName, selected.isoDate, selectedStartTime);
+  const selectedServerSlot = serverSlots.find(
+    (slot) =>
+      slot.id === selected.slotId &&
+      String(slot.slot_date).slice(0, 10) === selected.isoDate &&
+      slot.therapist_id === activeTherapist?.id &&
+      normalizeApiTime(slot.start_time) === selectedStartTime,
+  );
+  const isSelectedAvailable = Boolean(
+    selectedServerSlot &&
+      selectedServerSlot.status === "available" &&
+      Number(selectedServerSlot.remaining_quota) > 0 &&
+      !isSlotPast(selected.isoDate, selectedStartTime),
+  );
+
+  const fetchTherapistSlots = async () => {
+    if (!usingApi || !activeTherapist?.id) {
+      setServerSlots([]);
+      return;
+    }
+
+    setSlotsLoading(true);
+    setSlotsError("");
+    setServerSlots([]);
+    try {
+      await axios.post(
+        `${apiUrl}/api/therapists/${activeTherapist.id}/ensure-week-slots`,
+        {
+          start_date: weekDays[0]?.isoDate,
+          end_date: weekDays[weekDays.length - 1]?.isoDate,
+        },
+        getAuthConfig(),
+      );
+      const responses = await Promise.all(
+        weekDays.map((date) =>
+          axios.get(`${apiUrl}/api/therapists/slots`, {
+            ...getAuthConfig(),
+            params: { therapist_id: activeTherapist.id, date: date.isoDate },
+          }),
+        ),
+      );
+      const rows = responses.flatMap((response) =>
+        Array.isArray(response.data?.data) ? response.data.data : [],
+      );
+      setServerSlots(rows);
+      setSelected((current) => {
+        const stillAvailable = rows.find(
+          (slot) =>
+            slot.id === current.slotId &&
+            slot.status === "available" &&
+            Number(slot.remaining_quota) > 0,
+        );
+        if (stillAvailable) return current;
+
+        const firstAvailable = rows.find(
+          (slot) =>
+            slot.status === "available" &&
+            Number(slot.remaining_quota) > 0 &&
+            !isSlotPast(String(slot.slot_date).slice(0, 10), normalizeApiTime(slot.start_time)),
+        );
+        if (!firstAvailable) {
+          return {
+            ...(weekDays[0] || {}),
+            time: "",
+            slotId: "",
+          };
+        }
+        const date = weekDays.find(
+          (item) => item.isoDate === String(firstAvailable.slot_date).slice(0, 10),
+        );
+        const start = normalizeApiTime(firstAvailable.start_time);
+        const end = normalizeApiTime(firstAvailable.end_time);
+        return {
+          ...date,
+          time: `${start}–${end} WIB`,
+          slotId: firstAvailable.id,
+        };
+      });
+    } catch (requestError) {
+      setServerSlots([]);
+      setSlotsError(getFriendlyApiError(requestError, "Gagal memuat slot jadwal."));
+    } finally {
+      setSlotsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTherapistSlots();
+  }, [apiUrl, usingApi, activeTherapist?.id, weekDays]);
+
+  useEffect(() => {
+    const reloadSlots = () => fetchTherapistSlots();
+    window.addEventListener("ln:bookings-updated", reloadSlots);
+    window.addEventListener("ln:therapist-slots-updated", reloadSlots);
+    return () => {
+      window.removeEventListener("ln:bookings-updated", reloadSlots);
+      window.removeEventListener("ln:therapist-slots-updated", reloadSlots);
+    };
+  }, [apiUrl, usingApi, activeTherapist?.id, weekDays]);
 
   const studentBookings = useMemo(() => {
     if (historyScope === "all" || !activeStudent.id) return bookings;
@@ -207,16 +278,20 @@ export default function SchedulePage({
     const nextDays = getWeekDays(clamped);
     setBookingError("");
     setWeekOffset(clamped);
-    setSelected(findFirstAvailableSlot(nextDays, resolvedTherapistName, bookings));
+    setSelected({ ...(nextDays[0] || {}), time: "", slotId: "" });
   };
 
-  const selectSlot = (date, time, available = true) => {
+  const selectSlot = (date, time, available = true, slotId = "") => {
     if (!available) return;
     setBookingError("");
-    setSelected({ ...date, time: formatTimeRange(time) });
+    setSelected({
+      ...date,
+      time,
+      slotId,
+    });
   };
 
-  const handleConfirmSchedule = () => {
+  const handleConfirmSchedule = async () => {
     setBookingError("");
     if (!isSelectedAvailable) {
       setBookingError("Slot jadwal yang dipilih sudah lewat atau terbooking. Silakan pilih slot lain yang tersedia.");
@@ -224,18 +299,18 @@ export default function SchedulePage({
     }
 
     if (!activeStudent.id) {
-      setLastConfirmedBooking(null);
-      setConfirmed(true);
+      setBookingError("Pilih siswa yang sudah disetujui sebelum membuat booking.");
       return;
     }
 
     try {
-      const record = addBooking({
+      const record = await addBooking({
         studentId: activeStudent.id,
         studentName: activeStudentName,
         therapist: resolvedTherapistName,
         service: activeService,
         room: activeRoom,
+        slotId: selected.slotId,
         day: selected.day,
         date: selected.date,
         isoDate: selected.isoDate,
@@ -245,6 +320,7 @@ export default function SchedulePage({
       });
       setLastConfirmedBooking(record);
       setConfirmed(true);
+      await fetchTherapistSlots();
     } catch (error) {
       setBookingError(error.message || "Gagal menyimpan jadwal booking.");
     }
@@ -314,7 +390,7 @@ export default function SchedulePage({
                             ? `Preferensi: ${activeStudent.preferred_schedule}`
                             : "Siswa terdaftar"
                         }`
-                      : "Belum ada siswa disetujui · Pratinjau contoh"}
+                      : "Belum ada siswa disetujui"}
                   </small>
                 </div>
               </div>
@@ -342,30 +418,48 @@ export default function SchedulePage({
                 )}
                 <span className="verified-badge shrink-0 !ml-0">
                   <Check size={12} />{" "}
-                  {activeStudent.id ? "Terdaftar · Siap Booking" : "Data Contoh"}
+                  {activeStudent.id ? "Terdaftar · Siap Booking" : "Belum terdaftar"}
                 </span>
               </div>
             </>
           )}
         </section>
+        {studentsError && (
+          <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
+            {studentsError}
+          </p>
+        )}
         <div className="schedule-layout">
           <aside className="schedule-filter">
             <h2>Terapis &amp; tanggal</h2>
             <label htmlFor="therapist">Terapis</label>
             <select
               id="therapist"
-              value={resolvedTherapistName}
+              value={activeTherapist?.id || ""}
+              disabled={loadingTherapists || teachingEmployees.length === 0}
               onChange={(event) => {
                 setBookingError("");
-                setTherapist(event.target.value);
+                setTherapistId(event.target.value);
               }}
             >
               {teachingEmployees.map((t) => (
-                <option key={t.id} value={t.name}>
+                <option key={t.id} value={t.id}>
                   {t.name} ({t.specialty})
                 </option>
               ))}
             </select>
+            {therapistError && (
+              <p className="text-xs font-semibold text-red-600" role="alert">
+                {therapistError}
+              </p>
+            )}
+            {!loadingTherapists &&
+              !therapistError &&
+              teachingEmployees.length === 0 && (
+                <p className="text-xs text-[#7B7696]">
+                  Belum ada terapis yang tersedia di server.
+                </p>
+              )}
             <small className="filter-caption">
               Layanan: {activeService} · {activeRoom}
             </small>
@@ -405,7 +499,25 @@ export default function SchedulePage({
                   }`}
                   onClick={() => {
                     setBookingError("");
-                    setSelected({ ...date, time: selected.time });
+                    const firstAvailable = serverSlots.find(
+                      (slot) =>
+                        String(slot.slot_date).slice(0, 10) === date.isoDate &&
+                        slot.status === "available" &&
+                        Number(slot.remaining_quota) > 0 &&
+                        !isSlotPast(
+                          date.isoDate,
+                          normalizeApiTime(slot.start_time),
+                        ),
+                    );
+                    setSelected(
+                      firstAvailable
+                        ? {
+                            ...date,
+                            time: `${normalizeApiTime(firstAvailable.start_time)}–${normalizeApiTime(firstAvailable.end_time)} WIB`,
+                            slotId: firstAvailable.id,
+                          }
+                        : { ...date, time: "", slotId: "" },
+                    );
                   }}
                 >
                   <b className="text-[11px] font-normal">{date.day}</b>
@@ -433,52 +545,114 @@ export default function SchedulePage({
                 </span>
               </div>
             </div>
-            <div className="slot-grid">{weekDays.map((date, dateIndex) => SCHEDULE_SLOTS[dateIndex].map((time, slotIndex) => {
-              const pastSlot = isSlotPast(date.isoDate, time);
-              const bookedLocally = isSlotBooked(bookings, resolvedTherapistName, date.isoDate, time);
-              const available = !pastSlot && isStaticSlotAvailable(dateIndex, slotIndex) && !bookedLocally;
-              const isSelected = available && selected.isoDate === date.isoDate && selected.time.startsWith(time);
-              return (
-                <Button
-                  key={`${date.isoDate}-${time}`}
-                  variant={isSelected ? "default" : available ? "outline" : "ghost"}
-                  className={`slot h-auto flex flex-col p-3 rounded-xl border text-left items-start transition-all ${
-                    isSelected
-                      ? "bg-[#0077B6] text-white border-[#0077B6] shadow-md hover:bg-[#006399] hover:text-white"
-                      : available
-                      ? "bg-[#ECFDF5] text-slate-800 border-[#A7F3D0] hover:bg-[#D1FAE5] hover:border-[#34D399] hover:text-slate-900"
-                      : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-80"
-                  }`}
-                  disabled={!available}
-                  onClick={() => selectSlot(date, time, available)}
-                >
-                  <strong className="text-xs">{date.day}, {date.shortLabel}</strong>
-                  <b className="text-sm">{time}</b>
-                  <small
-                    className={`text-[10px] mt-1 flex items-center gap-1 font-semibold ${
-                      isSelected
-                        ? "text-white/90"
-                        : available
-                        ? "text-emerald-700"
-                        : "text-slate-400 font-medium"
-                    }`}
-                  >
-                    {available ? (
-                      isSelected ? (
-                        "✓ Dipilih"
-                      ) : (
-                        "Tersedia"
-                      )
-                    ) : (
-                      <>
-                        <LockKeyhole size={10} />{" "}
-                        {bookedLocally ? "Terbooking" : pastSlot ? "Lewat" : "Terisi"}
-                      </>
-                    )}
-                  </small>
-                </Button>
-              );
-            }))}</div>
+            {slotsError && (
+              <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
+                {slotsError}
+              </p>
+            )}
+            {bookingsError && (
+              <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
+                {bookingsError}
+              </p>
+            )}
+            {slotsLoading && (
+              <p className="mb-3 text-xs text-[#6E698A]" role="status">
+                Menyiapkan dan memuat jadwal mingguan…
+              </p>
+            )}
+            <div className="slot-grid">
+              {weekDays.map((date) => {
+                const daySlots = serverSlots
+                  .filter(
+                    (slot) =>
+                      String(slot.slot_date).slice(0, 10) === date.isoDate,
+                  )
+                  .map((slot) => ({
+                    id: slot.id,
+                    start: normalizeApiTime(slot.start_time),
+                    end: normalizeApiTime(slot.end_time),
+                    status: slot.status,
+                    remaining: Number(slot.remaining_quota),
+                  }));
+
+                if (daySlots.length === 0) {
+                  return (
+                    <div
+                      key={date.isoDate}
+                      className="slot flex min-h-24 flex-col justify-center border-dashed bg-slate-50 text-slate-500"
+                    >
+                      <strong className="text-xs text-[#2D2258]">
+                        {date.day}, {date.fullDateLabel}
+                      </strong>
+                      <span className="mt-2 text-[10px]">
+                        Belum ada slot tersedia
+                      </span>
+                    </div>
+                  );
+                }
+
+                return daySlots.map((slot) => {
+                  const time = slot.start;
+                  const pastSlot = isSlotPast(date.isoDate, time);
+                  const available =
+                    slot.status === "available" &&
+                    slot.remaining > 0 &&
+                    !pastSlot;
+                  const isSelected =
+                    available &&
+                    selected.slotId === slot.id;
+                  const timeLabel = `${slot.start}–${slot.end} WIB`;
+                  return (
+                    <Button
+                      key={slot.id || `${date.isoDate}-${time}`}
+                      variant={isSelected ? "default" : available ? "outline" : "ghost"}
+                      className={`slot h-auto min-w-0 flex flex-col whitespace-normal p-3 rounded-xl border text-left items-start transition-all ${
+                        isSelected
+                          ? "bg-[#0077B6] text-white border-[#0077B6] shadow-md hover:bg-[#006399] hover:text-white"
+                          : available
+                            ? "bg-[#ECFDF5] text-slate-800 border-[#A7F3D0] hover:bg-[#D1FAE5] hover:border-[#34D399] hover:text-slate-900"
+                            : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-80"
+                      }`}
+                      disabled={!available}
+                      onClick={() => selectSlot(date, timeLabel, available, slot.id)}
+                    >
+                      <strong className="text-xs">
+                        {date.day}, {date.shortLabel}
+                      </strong>
+                      <b className="text-sm">{timeLabel}</b>
+                      <small
+                        className={`text-[10px] mt-1 flex items-center gap-1 font-semibold ${
+                          isSelected
+                            ? "text-white/90"
+                            : available
+                              ? "text-emerald-700"
+                              : "text-slate-400 font-medium"
+                        }`}
+                      >
+                        {available ? (
+                          isSelected ? (
+                            "✓ Dipilih"
+                          ) : (
+                            `Tersedia · ${slot.remaining} kuota`
+                          )
+                        ) : (
+                          <>
+                            <LockKeyhole size={10} />{" "}
+                            {pastSlot
+                              ? "Lewat"
+                              : slot.status === "closed"
+                                ? "Ditutup"
+                                : slot.status === "full"
+                                  ? "Terbooking"
+                                  : "Terisi"}
+                          </>
+                        )}
+                      </small>
+                    </Button>
+                  );
+                });
+              })}
+            </div>
             <div className="slot-warning"><LockKeyhole size={13} /> Terkunci setelah dipesan. Teruskan editing dijadwalkan. Slot abu-abu tidak dapat dipilih.</div>
           </section>
           <aside className="booking-summary">
@@ -522,6 +696,7 @@ export default function SchedulePage({
           <div className="mt-6">
           <BookingHistoryList
             bookings={studentBookings}
+            subtitle="Riwayat pemesanan yang tersimpan di server."
             title={
               historyScope === "all" || !activeStudent.id
                 ? "Semua Riwayat Jadwal Terbooking"
@@ -567,15 +742,6 @@ export default function SchedulePage({
                     </button>
                   </div>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => resetDemoBookings(registeredStudents)}
-                  className="h-7 rounded-full border-[#DCE8F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#F0F8FF]"
-                >
-                  Reset Dummy
-                </Button>
               </div>
             }
           />
@@ -602,7 +768,7 @@ export default function SchedulePage({
           <div className="booking-ticket">
             <div className="ticket-code">
               <span>Kode booking</span>
-              <strong>{lastConfirmedBooking?.id || "LN-PREVIEW-001"}</strong>
+              <strong>{lastConfirmedBooking?.id || "—"}</strong>
             </div>
             <h3>{lastConfirmedBooking?.student_name || activeStudentName}</h3>
             <p>
@@ -610,7 +776,7 @@ export default function SchedulePage({
                 ? `ID Siswa: ${lastConfirmedBooking.student_id}`
                 : activeStudent.id
                   ? `ID Siswa: ${activeStudent.id}`
-                  : "Data contoh"}
+                  : "ID siswa tidak tersedia"}
             </p>
             <div className="ticket-detail">
               <CalendarDays size={13} /> {lastConfirmedBooking?.day || selected.day}, {lastConfirmedBooking?.short_label || selected.shortLabel || `${selected.date} ${selected.monthLabel || ""}`}
@@ -630,9 +796,7 @@ export default function SchedulePage({
             {embedded ? embeddedModalButtonLabel : "Kembali ke beranda"}
           </Button>
           <small className="modal-footnote">
-            {lastConfirmedBooking
-              ? "Tersimpan sementara di browser · Siap disinkronkan saat API booking backend tersedia."
-              : "Data contoh · Daftarkan & verifikasi siswa terlebih dahulu untuk menyimpan booking."}
+            Booking tersimpan di server.
           </small>
         </section>
       </div>}
