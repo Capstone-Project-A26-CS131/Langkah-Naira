@@ -127,7 +127,7 @@ def test_format_comparison_menyesuaikan_lebar_nama_panjang():
 
 def test_training_nyata_menyimpan_dan_memuat_model():
     rows = generate_rows(120, "train", seed=5)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / "uji.crfsuite"
         train_crf(rows, use_lexicon=True, model_path=path, max_iterations=30)
         assert path.is_file() and path.stat().st_size > 0
@@ -142,7 +142,7 @@ def test_training_nyata_menyimpan_dan_memuat_model():
 def test_training_nyata_cocok_pada_data_latih():
     """Pemeriksaan kewarasan: model harus mampu menirukan data latihnya sendiri."""
     rows = generate_rows(150, "train", seed=6)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / "uji.crfsuite"
         train_crf(rows, use_lexicon=True, model_path=path, max_iterations=60)
         report = evaluate_extractor(make_extractor(load_tagger(path), True), rows)
