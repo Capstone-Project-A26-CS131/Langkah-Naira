@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import Header from "./components/layout/Header";
 import SiteFooter from "./components/layout/SiteFooter";
@@ -10,12 +10,20 @@ import {
   isTokenExpired,
   readValidSession,
 } from "./lib/authSession";
-import DashboardPage from "./features/admin-dashboard/pages/DashboardPage";
-import HomePage from "./features/home/HomePage";
-import RegistrationPage from "./features/registration/pages/RegistrationPage";
-import SchedulePage from "./features/booking/pages/SchedulePage";
-import ParentPortalPage from "./features/parent-portal/pages/ParentPortalPage";
-import AuthPage from "./features/auth/pages/AuthPage";
+const DashboardPage = lazy(() =>
+  import("./features/admin-dashboard/pages/DashboardPage"),
+);
+const HomePage = lazy(() => import("./features/home/HomePage"));
+const RegistrationPage = lazy(() =>
+  import("./features/registration/pages/RegistrationPage"),
+);
+const SchedulePage = lazy(() =>
+  import("./features/booking/pages/SchedulePage"),
+);
+const ParentPortalPage = lazy(() =>
+  import("./features/parent-portal/pages/ParentPortalPage"),
+);
+const AuthPage = lazy(() => import("./features/auth/pages/AuthPage"));
 
 const VALID_PAGES = new Set([
   "home",
@@ -272,7 +280,19 @@ export default function App() {
           onLogout={() => setLogoutConfirmOpen(true)}
         />
       )}
-      {pageContent}
+      <Suspense
+        fallback={
+          <div
+            className="flex min-h-[50vh] items-center justify-center text-sm text-[#6E698A]"
+            role="status"
+            aria-live="polite"
+          >
+            Memuat halaman…
+          </div>
+        }
+      >
+        {pageContent}
+      </Suspense>
       {page !== "dashboard" && <SiteFooter />}
       <ProfileModal
         open={profileModalOpen && Boolean(user)}
