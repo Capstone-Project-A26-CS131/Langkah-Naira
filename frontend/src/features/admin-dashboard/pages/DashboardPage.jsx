@@ -7,6 +7,7 @@ import {
   FileText,
   HeartHandshake,
   History,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import ProgramPerformanceCard from "../components/ProgramPerformanceCard";
 import TopStudentsCard from "../components/TopStudentsCard";
 import StudentTableSection from "../components/StudentTableSection";
 import StudentVerifyModal from "../components/StudentVerifyModal";
+import AccountManagementSection from "../components/AccountManagementSection";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
 import StreamlitDashboardSection from "../components/StreamlitDashboardSection";
 import { dashboardStats } from "../data/dashboardData";
@@ -69,9 +71,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     updateEmployee,
     deleteEmployee,
     refreshEmployees,
-    loading: employeesLoading,
     error: employeesError,
-    usingApi: employeesUsingApi,
   } = useEmployees();
   const adminIdentity = useMemo(() => {
     try {
@@ -336,6 +336,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     { id: "bookingHistory", label: "Riwayat Booking", icon: <History size={16} />, tab: "bookingHistory" },
     { id: "students", label: "Data Siswa ABK", icon: <Users size={16} />, tab: "students" },
     { id: "therapists", label: "Daftar Karyawan", icon: <HeartHandshake size={16} />, tab: "therapists" },
+    { id: "accounts", label: "Manajemen Akun", icon: <UserPlus size={16} />, tab: "accounts" },
     { id: "dsAnalytics", label: "Analitik DS", icon: <BarChart3 size={16} />, tab: "dsAnalytics" },
   ];
 
@@ -364,6 +365,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       target === "schedule" ||
       target === "students" ||
       target === "therapists" ||
+      target === "accounts" ||
       target === "dsAnalytics"
     ) {
       setActiveTab(target);
@@ -457,6 +459,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               nextQuery.trim() &&
               activeTab !== "students" &&
               activeTab !== "therapists" &&
+              activeTab !== "accounts" &&
               activeTab !== "bookingHistory"
             ) {
               setActiveTab("students");
@@ -469,6 +472,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
             if (
               activeTab !== "students" &&
               activeTab !== "therapists" &&
+              activeTab !== "accounts" &&
               activeTab !== "bookingHistory"
             ) {
               setActiveTab("students");
@@ -500,6 +504,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               setForm={updateForm}
               onNavigate={handleEmbeddedNavigate}
               embedded
+              collapsible
             />
           ) : activeTab === "schedule" ? (
             <SchedulePage
@@ -605,10 +610,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               <TherapistsQuotaSection
                 therapists={resolvedEmployees}
                 query={query}
-                usingApi={employeesUsingApi}
-                loading={employeesLoading}
                 error={employeesError}
-                onRefreshEmployees={refreshEmployees}
                 onOpenSchedule={() => handleEmbeddedNavigate("schedule")}
                 onEditEmployee={(id, draft) =>
                   updateEmployee(id, draft, activeBookings)
@@ -617,6 +619,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               />
               <ProgramPerformanceCard programs={resolvedProgramPerformance} />
             </div>
+          ) : activeTab === "accounts" ? (
+            <AccountManagementSection onRefreshEmployees={refreshEmployees} />
           ) : activeTab === "dsAnalytics" ? (
             <StreamlitDashboardSection />
           ) : (

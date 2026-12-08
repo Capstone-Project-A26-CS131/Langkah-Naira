@@ -42,12 +42,50 @@ function getInitials(fullName = "") {
 function mapTherapist(row, index = 0) {
   const jabatan = String(row.jabatan || "Guru").trim();
   const normalizedRole = jabatan.toLowerCase();
-  const canTeach = normalizedRole === "guru";
-  const isPractitioner = ["guru", "prompter", "konsultan"].includes(normalizedRole);
-  const isManagement = ["wakasek", "kepsek", "ketua yayasan"].includes(normalizedRole);
+  const additionalRoles = Array.isArray(row.additional_roles)
+    ? [...new Set(row.additional_roles.map((role) => String(role).trim()).filter(Boolean))]
+    : [];
+  const serviceSchedules = Array.isArray(row.service_schedules)
+    ? row.service_schedules.map((schedule) => ({
+        serviceType: schedule.service_type,
+        dayOfWeek: Number(schedule.day_of_week),
+        startTime: schedule.start_time,
+        endTime: schedule.end_time,
+        room: schedule.room,
+        sessionDurationMinutes: Number(schedule.session_duration_minutes) || 60,
+      }))
+    : [];
+  const specialties = serviceSchedules.length
+    ? [...new Set(serviceSchedules.map((schedule) => schedule.serviceType))]
+    : [row.specialty].filter(Boolean);
+  const displayJabatan = [jabatan, ...additionalRoles].join(" · ");
+  const canTeach =
+    normalizedRole === "guru" ||
+    (serviceSchedules.length > 0 &&
+      additionalRoles.some((role) => role.toLowerCase() === "guru"));
+  const isPractitioner =
+    ["guru", "prompter", "konsultan"].includes(normalizedRole) || canTeach;
+  const isManagement =
+    ["wakasek", "kepsek", "ketua yayasan"].includes(normalizedRole) ||
+    additionalRoles.some((role) =>
+      ["manajemen", "wakasek", "kepsek", "ketua yayasan"].includes(role.toLowerCase()),
+    );
+  const isSchoolTeacher =
+    !serviceSchedules.length &&
+    additionalRoles.some((role) => role.toLowerCase() === "guru");
   const maxSlots = Number(row.maxSlots ?? row.default_max_slots) || 10;
   const usedSlots = Number(row.usedSlots) || 0;
   const classes = ACCENT_CLASSES[index % ACCENT_CLASSES.length];
+  const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const scheduledRooms = [...new Set(serviceSchedules.map((schedule) => schedule.room))];
+  const scheduleDays = serviceSchedules.length
+    ? serviceSchedules
+        .map(
+          (schedule) =>
+            `${dayNames[schedule.dayOfWeek]} ${schedule.startTime}–${schedule.endTime}`,
+        )
+        .join(" · ")
+    : row.scheduleDays || row.schedule_days || "";
 
   return {
     id: row.id,
@@ -55,16 +93,22 @@ function mapTherapist(row, index = 0) {
     nip: row.nip || "",
     name: row.name || "",
     jabatan,
+    additionalRoles,
+    displayJabatan,
+    serviceSchedules,
+    specialties,
+    specialtyLabel: specialties.join(" · "),
     canTeach,
     isPractitioner,
     isManagement,
+    isSchoolTeacher,
     initials: getInitials(row.name),
     email: row.email || "",
     phone: row.phone || "",
     education: row.education || "",
-    specialty: row.specialty || "",
-    room: row.room || "",
-    scheduleDays: row.scheduleDays || row.schedule_days || "",
+    specialty: specialties[0] || row.specialty || "",
+    room: scheduledRooms.length ? scheduledRooms.join(" · ") : row.room || "",
+    scheduleDays,
     usedSlots,
     maxSlots,
     status: canTeach
@@ -73,6 +117,8 @@ function mapTherapist(row, index = 0) {
         : "Tersedia"
       : isPractitioner
         ? "Praktisi Pendamping"
+        : isSchoolTeacher
+          ? "Pengajar Sekolah"
         : "Non-Pengajar",
     accentCls: classes.accentCls,
     barCls: classes.barCls,
