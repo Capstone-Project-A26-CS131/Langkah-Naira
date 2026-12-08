@@ -4,8 +4,10 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const swaggerUi = require('swagger-ui-express');
 
 const pool = require('./config/db');
+const swaggerSpec = require('./config/swagger');
 const authRoutes = require('./modules/auth/auth.routes');
 const studentRoutes = require('./modules/students/student.routes');
 const therapistRoutes = require('./modules/therapists/therapist.routes');
@@ -50,9 +52,31 @@ app.get('/', (req, res) => {
   return successResponse(res, 'Selamat datang di API Langkah Naira — Pusat Layanan & Terapi Anak Berkebutuhan Khusus LK Naira Kencana.', {
     version: '1.0.0',
     status: 'online',
+    docs: '/api/docs',
     timestamp: new Date().toISOString(),
   });
 });
+
+app.get('/api/docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  return res.status(200).json(swaggerSpec);
+});
+
+app.use(
+  '/api/docs',
+  (req, res, next) => {
+    res.removeHeader('Content-Security-Policy');
+    next();
+  },
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    explorer: true,
+    customSiteTitle: 'Langkah Naira API Docs',
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  })
+);
 
 app.get('/api/health', async (req, res, next) => {
   try {
