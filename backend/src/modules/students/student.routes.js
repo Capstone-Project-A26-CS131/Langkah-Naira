@@ -38,6 +38,12 @@ router.post(
 );
 
 router.get(
+  '/unlinked',
+  authorize('admin'),
+  studentController.getUnlinkedStudents
+);
+
+router.get(
   '/',
   authorize('admin', 'therapist'),
   validate(getAllStudentsQuerySchema, 'query'),

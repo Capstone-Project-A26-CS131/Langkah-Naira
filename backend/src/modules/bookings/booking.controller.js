@@ -102,6 +102,68 @@ const createBooking = async (req, res, next) => {
       );
     }
 
+    const therapistSchedules = await client.query(
+      `SELECT service_type, day_of_week, start_time, end_time
+       FROM therapist_service_schedules
+       WHERE therapist_id = $1`,
+      [slot.therapist_id]
+    );
+
+    if (therapistSchedules.rows.length > 0) {
+      const matchingSchedule = await client.query(
+        `SELECT 1
+         FROM therapist_service_schedules
+         WHERE therapist_id = $1
+           AND service_type = $2
+           AND day_of_week = EXTRACT(DOW FROM $3::date)::SMALLINT
+           AND $4::time >= start_time
+           AND $5::time <= end_time
+         LIMIT 1`,
+        [slot.therapist_id, service_type, slot.slot_date, slot.start_time, slot.end_time]
+      );
+
+      if (matchingSchedule.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return errorResponse(
+          res,
+          'Layanan atau waktu slot tidak sesuai dengan jadwal terapis.',
+          'THERAPIST_SERVICE_SCHEDULE_MISMATCH',
+          400
+        );
+      }
+
+      const therapistLock = await client.query(
+        'SELECT default_max_slots FROM therapists WHERE id = $1 FOR UPDATE',
+        [slot.therapist_id]
+      );
+      const weeklyLimit = Number(therapistLock.rows[0]?.default_max_slots) || 0;
+      const weeklyBookings = await client.query(
+        `SELECT COUNT(*)::INT AS total
+         FROM bookings b
+         JOIN therapist_slots booked_slot ON booked_slot.id = b.slot_id
+         WHERE b.therapist_id = $1
+           AND b.status != 'cancelled'
+           AND booked_slot.slot_date >= date_trunc(
+             'week',
+             $2::date::timestamp
+           )::date
+           AND booked_slot.slot_date < (
+             date_trunc('week', $2::date::timestamp)::date + 7
+           )`,
+        [slot.therapist_id, slot.slot_date]
+      );
+
+      if (weeklyBookings.rows[0].total >= weeklyLimit) {
+        await client.query('ROLLBACK');
+        return errorResponse(
+          res,
+          `Kuota mingguan terapis (${weeklyLimit} sesi) sudah tercapai.`,
+          'THERAPIST_WEEKLY_LIMIT_REACHED',
+          409
+        );
+      }
+    }
+
     // Cegah siswa yang sama terdaftar di 2 sesi berbeda pada jam yang beririsan
     const studentConflict = await client.query(
       `SELECT b.id, s.start_time, s.end_time
@@ -214,6 +276,10 @@ const getAllBookings = async (req, res, next) => {
       query += ` AND st.parent_id = $${paramIndex} AND st.deleted_at IS NULL`;
       params.push(req.user.id);
       paramIndex++;
+    } else if (['employee', 'therapist'].includes(req.user.role)) {
+      query += ` AND t.user_id = $${paramIndex}`;
+      params.push(req.user.id);
+      paramIndex++;
     }
 
     if (date) {
@@ -295,7 +361,7 @@ const updateBookingStatus = async (req, res, next) => {
     }
 
     if (
-      req.user.role === 'therapist' &&
+      ['employee', 'therapist'].includes(req.user.role) &&
       (!existing.therapist_user_id || existing.therapist_user_id !== req.user.id)
     ) {
       await client.query('ROLLBACK');

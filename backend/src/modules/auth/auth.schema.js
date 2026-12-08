@@ -46,9 +46,49 @@ const registerSchema = Joi.object({
 
 const createUserByAdminSchema = Joi.object({
   ...baseAccountFields,
-  role: Joi.string().valid('therapist', 'admin').default('therapist').messages({
-    'any.only': 'Role akun yang dibuat admin harus therapist atau admin.',
+  role: Joi.string().valid('therapist').default('therapist').messages({
+    'any.only': 'Role akun staf legacy hanya boleh therapist.',
   }),
+});
+
+const userIdParamSchema = Joi.object({
+  id: Joi.string().uuid().required().messages({
+    'string.guid': 'ID akun tidak valid.',
+    'any.required': 'ID akun wajib diisi.',
+  }),
+});
+
+const adminPasswordResetSchema = Joi.object({
+  new_password: passwordSchema,
+});
+
+const createStaffByAdminSchema = Joi.object({
+  ...baseAccountFields,
+  role: Joi.string().valid('employee').default('employee').messages({
+    'any.only': 'Role akun staf harus employee.',
+  }),
+  nip: Joi.string().trim().max(50).allow(null, '').default(null).messages({
+    'string.max': 'NIP maksimal 50 karakter.',
+  }),
+  jabatan: Joi.string()
+    .valid('Guru', 'Prompter', 'Konsultan', 'Wakasek', 'Kepsek', 'Ketua Yayasan')
+    .required()
+    .messages({
+      'any.only': 'Jabatan karyawan tidak valid.',
+      'any.required': 'Jabatan karyawan wajib dipilih.',
+    }),
+  education: Joi.string().trim().max(100).allow(null, '').default(null).messages({
+    'string.max': 'Pendidikan maksimal 100 karakter.',
+  }),
+});
+
+const createParentByAdminSchema = Joi.object({
+  ...baseAccountFields,
+  student_ids: Joi.array()
+    .items(Joi.string().trim().min(1).max(20))
+    .unique()
+    .max(20)
+    .default([]),
 });
 
 const loginSchema = Joi.object({
@@ -110,6 +150,10 @@ const updateMeSchema = Joi.object({
 module.exports = {
   registerSchema,
   createUserByAdminSchema,
+  userIdParamSchema,
+  adminPasswordResetSchema,
+  createStaffByAdminSchema,
+  createParentByAdminSchema,
   loginSchema,
   updateMeSchema,
 };

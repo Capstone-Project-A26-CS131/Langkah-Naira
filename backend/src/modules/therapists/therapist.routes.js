@@ -7,6 +7,7 @@ const {
   updateTherapistSchema,
   createSlotSchema,
   updateSlotSchema,
+  ensureWeekSlotsSchema,
 } = require('./therapist.schema');
 
 const validate = require('../../middleware/validate');
@@ -42,6 +43,13 @@ router.delete(
   '/slots/:slotId',
   authorize('admin'),
   therapistController.deleteTherapistSlot
+);
+
+router.post(
+  '/:id/ensure-week-slots',
+  authorize('admin', 'parent'),
+  validate(ensureWeekSlotsSchema),
+  therapistController.ensureWeekSlots
 );
 
 // ==========================================

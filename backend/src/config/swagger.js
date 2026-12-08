@@ -71,7 +71,7 @@ const swaggerSpec = {
           id: { type: 'string', format: 'uuid' },
           name: { type: 'string', example: 'Budi Santoso' },
           email: { type: 'string', format: 'email', example: 'parent@example.com' },
-          role: { type: 'string', enum: ['admin', 'parent', 'therapist'] },
+          role: { type: 'string', enum: ['admin', 'parent', 'employee', 'therapist'] },
           phone: { type: 'string', nullable: true, example: '081234567890' },
           is_active: { type: 'boolean', example: true },
           created_at: { type: 'string', format: 'date-time' },
@@ -229,7 +229,7 @@ const swaggerSpec = {
     '/api/auth/login': {
       post: {
         tags: ['Auth'],
-        summary: 'Login akun (admin, parent, atau therapist)',
+        summary: 'Login akun admin, parent, atau karyawan',
         requestBody: {
           required: true,
           content: {
@@ -292,9 +292,19 @@ const swaggerSpec = {
       },
     },
     '/api/auth/users': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Daftar akun Parent dan Karyawan untuk Admin',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Daftar akun tanpa data password' },
+          401: { description: 'Tidak terautentikasi' },
+          403: { description: 'Hanya role admin yang diizinkan' },
+        },
+      },
       post: {
         tags: ['Auth'],
-        summary: 'Buat akun staf internal (therapist atau admin) — khusus Admin',
+        summary: 'Buat akun therapist legacy — khusus Admin',
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -308,7 +318,7 @@ const swaggerSpec = {
                   email: { type: 'string', format: 'email', example: 'therapist@example.com' },
                   password: { type: 'string', example: 'Terapis123' },
                   phone: { type: 'string', nullable: true, example: '081234567890' },
-                  role: { type: 'string', enum: ['therapist', 'admin'], default: 'therapist' },
+                  role: { type: 'string', enum: ['therapist'], default: 'therapist' },
                 },
               },
             },
@@ -319,6 +329,118 @@ const swaggerSpec = {
           401: { description: 'Tidak terautentikasi' },
           403: { description: 'Hanya role admin yang diizinkan' },
           409: { description: 'Email sudah terdaftar' },
+        },
+      },
+    },
+    '/api/auth/users/{id}/password': {
+      patch: {
+        tags: ['Auth'],
+        summary: 'Reset password akun Parent atau Karyawan — khusus Admin',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            in: 'path',
+            name: 'id',
+            required: true,
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['new_password'],
+                properties: {
+                  new_password: { type: 'string', minLength: 6, maxLength: 50 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Password berhasil direset' },
+          400: { description: 'Validasi gagal' },
+          401: { description: 'Tidak terautentikasi' },
+          403: { description: 'Hanya role admin yang diizinkan' },
+          404: { description: 'Akun Parent atau Karyawan tidak ditemukan' },
+        },
+      },
+    },
+    '/api/auth/staff': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Buat akun login dan profil karyawan secara atomik — khusus Admin',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'email', 'password', 'jabatan'],
+                properties: {
+                  name: { type: 'string', example: 'Karyawan Contoh' },
+                  email: { type: 'string', format: 'email', example: 'staf@example.com' },
+                  password: { type: 'string', example: 'Karyawan123' },
+                  phone: { type: 'string', nullable: true },
+                  role: { type: 'string', enum: ['employee'], default: 'employee' },
+                  nip: { type: 'string', nullable: true },
+                  jabatan: {
+                    type: 'string',
+                    enum: ['Guru', 'Prompter', 'Konsultan', 'Wakasek', 'Kepsek', 'Ketua Yayasan'],
+                  },
+                  education: { type: 'string', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Akun dan profil karyawan berhasil dibuat' },
+          400: { description: 'Validasi gagal' },
+          401: { description: 'Tidak terautentikasi' },
+          403: { description: 'Hanya role admin yang diizinkan' },
+          409: { description: 'Email atau NIP sudah terdaftar' },
+        },
+      },
+    },
+    '/api/auth/parents': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Buat akun parent dan tautkan ke siswa yang belum memiliki parent — khusus Admin',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'email', 'password'],
+                properties: {
+                  name: { type: 'string', minLength: 3, maxLength: 150 },
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string', minLength: 6, maxLength: 50 },
+                  phone: { type: 'string', nullable: true },
+                  student_ids: {
+                    type: 'array',
+                    maxItems: 20,
+                    uniqueItems: true,
+                    items: { type: 'string', maxLength: 20 },
+                    description: 'Opsional; hanya siswa yang belum tertaut ke akun parent.',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Akun parent berhasil dibuat dan siswa terpilih ditautkan' },
+          400: { description: 'Validasi gagal' },
+          401: { description: 'Tidak terautentikasi' },
+          403: { description: 'Hanya role admin yang diizinkan' },
+          409: { description: 'Email sudah terdaftar atau siswa tidak tersedia' },
         },
       },
     },
@@ -357,10 +479,22 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/students/unlinked': {
+      get: {
+        tags: ['Students'],
+        summary: 'Daftar siswa yang belum tertaut ke akun parent — khusus Admin',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Daftar siswa tersedia untuk ditautkan' },
+          401: { description: 'Tidak terautentikasi' },
+          403: { description: 'Hanya role admin yang diizinkan' },
+        },
+      },
+    },
     '/api/students': {
       get: {
         tags: ['Students'],
-        summary: 'Daftar seluruh siswa dengan filter & paginasi (role: admin, therapist)',
+        summary: 'Daftar seluruh siswa dengan filter & paginasi (admin atau karyawan)',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
