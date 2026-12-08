@@ -76,7 +76,7 @@ Status berikut menggambarkan kode di repositori; ketersediaan deployment dan sin
 
 - **Backend analytics:** `GET /api/analytics/overview` menyediakan agregat booking dan slot dengan filter periode serta filter yang didukung skema. Endpoint dibatasi untuk admin.
 - **Batasan metrik:** Status booking `completed` bukan bukti siswa hadir. Data kehadiran/switch jadwal dan durasi pengisian belum tersedia di skema operasional, jadi metrik tersebut belum dapat dianggap sebagai hasil live dari backend.
-- **AI Service:** `POST /api/v1/extract-registration` dan preprocessing tersedia, tetapi endpoint masih menggunakan `DummyPredictor`; belum menggunakan model AI produksi. FE saat ini memanggil AI Service secara langsung, belum melalui proxy backend.
+- **AI Service:** FE memanggil wrapper backend `POST /api/ai/extract-registration`, yang meneruskan permintaan ke FastAPI `POST /api/v1/extract-registration`. Service masih menggunakan `DummyPredictor`, belum model AI produksi, dan belum memiliki URL publik terverifikasi.
 - **Data Science:** Notebook analisis dan dashboard Streamlit tersedia dengan data sintetis/olahan serta dukungan sumber database atau CSV. Keberadaan dashboard tidak membuktikan data sudah tersinkron langsung dengan data operasional backend.
 
 ---

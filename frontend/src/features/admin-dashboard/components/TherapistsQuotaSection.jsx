@@ -34,20 +34,9 @@ const INITIAL_STAFF_FORM = {
   role: "therapist",
 };
 
-function getDefaultSlotDate() {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  while (date.getDay() === 0 || date.getDay() === 6) {
-    date.setDate(date.getDate() + 1);
-  }
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
 export default function TherapistsQuotaSection({
   therapists,
   query = "",
-  usingApi = false,
-  loading = false,
   error = "",
   onRefreshEmployees,
   onOpenSchedule,
@@ -68,16 +57,6 @@ export default function TherapistsQuotaSection({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const [slotForm, setSlotForm] = useState(() => ({
-    therapistId: "",
-    slotDate: getDefaultSlotDate(),
-    startTime: "09:00",
-    endTime: "10:00",
-    maxQuota: 1,
-  }));
-  const [savingSlot, setSavingSlot] = useState(false);
-  const [slotError, setSlotError] = useState("");
-  const [slotNotice, setSlotNotice] = useState("");
 
   useEffect(() => {
     if (!createOpen && !editTarget && !deleteTarget) return undefined;
@@ -238,42 +217,6 @@ export default function TherapistsQuotaSection({
     }
   };
 
-  const handleCreateSlot = async (event) => {
-    event.preventDefault();
-    setSlotError("");
-    setSlotNotice("");
-    if (!slotForm.therapistId) {
-      setSlotError("Pilih terapis terlebih dahulu.");
-      return;
-    }
-    const slotDay = new Date(`${slotForm.slotDate}T12:00:00`).getDay();
-    if (slotDay === 0 || slotDay === 6) {
-      setSlotError("Slot hanya dapat dibuat untuk hari Senin sampai Jumat.");
-      return;
-    }
-
-    setSavingSlot(true);
-    try {
-      await axios.post(
-        `${API_URL}/api/therapists/slots`,
-        {
-          therapist_id: slotForm.therapistId,
-          slot_date: slotForm.slotDate,
-          start_time: slotForm.startTime,
-          end_time: slotForm.endTime,
-          max_quota: Number(slotForm.maxQuota),
-        },
-        getAuthConfig(),
-      );
-      setSlotNotice("Slot jadwal berhasil ditambahkan.");
-      window.dispatchEvent(new CustomEvent("ln:therapist-slots-updated"));
-    } catch (requestError) {
-      setSlotError(getFriendlyApiError(requestError, "Gagal menambahkan slot jadwal."));
-    } finally {
-      setSavingSlot(false);
-    }
-  };
-
   const teachingStaff = therapists.filter((t) => t.canTeach !== false);
   const managementStaff = therapists.filter(
     (t) => t.isManagement ?? t.canTeach === false,
@@ -293,16 +236,6 @@ export default function TherapistsQuotaSection({
   const totalUsed = teachingStaff.reduce((sum, t) => sum + t.usedSlots, 0);
   const totalMax = teachingStaff.reduce((sum, t) => sum + t.maxSlots, 0);
   const totalRemaining = Math.max(0, totalMax - totalUsed);
-  const teachingTherapists = therapists.filter((therapist) => therapist.canTeach);
-
-  useEffect(() => {
-    if (!slotForm.therapistId && teachingTherapists[0]) {
-      setSlotForm((current) => ({
-        ...current,
-        therapistId: teachingTherapists[0].id,
-      }));
-    }
-  }, [slotForm.therapistId, teachingTherapists]);
 
   return (
     <section className="space-y-5">
@@ -310,10 +243,10 @@ export default function TherapistsQuotaSection({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-[#2D2258]">
-              Daftar Karyawan &amp; Kuota Terapi
+              Daftar Karyawan &amp; Kapasitas Terapis
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              "Data karyawan, kuota, dan jadwal dimuat dari server."
+              Kelola profil karyawan dan ketersediaan terapis untuk penjadwalan sesi.
             </p>
             {error && (
               <p className="mt-2 text-xs font-semibold text-red-600" role="alert">
@@ -333,7 +266,7 @@ export default function TherapistsQuotaSection({
             </div>
             <div className="rounded-xl border border-[#EEF0F7] bg-[#F8F9FD] px-3.5 py-2 text-center min-w-[84px]">
               <span className="block text-[10px] font-semibold text-[#7B7696] whitespace-nowrap">
-                Slot Terisi
+                Kapasitas Terpakai
               </span>
               <strong className="font-display text-sm sm:text-base font-bold text-[#2D2258] whitespace-nowrap">
                 {totalUsed} / {totalMax}
@@ -341,10 +274,10 @@ export default function TherapistsQuotaSection({
             </div>
             <div className="rounded-xl border border-[#BCEAD0] bg-[#E9F9EF] px-3.5 py-2 text-center min-w-[96px]">
               <span className="block text-[10px] font-semibold text-[#1E974B] whitespace-nowrap">
-                Kuota Tersedia
+                Kapasitas Tersisa
               </span>
               <strong className="font-display text-sm sm:text-base font-bold text-[#1E974B] whitespace-nowrap">
-                {totalRemaining} Slot
+                {totalRemaining} Sesi
               </strong>
             </div>
             <Button
@@ -359,6 +292,14 @@ export default function TherapistsQuotaSection({
               <span>Tambah Akun Staf</span>
             </Button>
           </div>
+        </div>
+
+        <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#DCE8F5] bg-[#F5FAFF] px-4 py-3">
+          <CalendarDays size={16} className="mt-0.5 shrink-0 text-[#0077B6]" />
+          <p className="text-xs leading-relaxed text-[#5D5877]">
+            Jadwal sesi dibuat otomatis dari hari dan jam kerja terapis. Atur
+            ketersediaannya lewat tombol <strong>Edit</strong> pada kartu karyawan.
+          </p>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F5FA] pt-4">
@@ -407,134 +348,6 @@ export default function TherapistsQuotaSection({
           </div>
         )}
       </div>
-
-      {usingApi && (
-        <form
-          onSubmit={handleCreateSlot}
-          className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)]"
-        >
-          <div className="mb-4">
-            <h2 className="font-display text-base font-bold text-[#2D2258]">
-              Buat Slot Jadwal Terapi
-            </h2>
-            <p className="text-xs text-[#7B7696] mt-1">
-              Slot rutin dibuat otomatis dari jadwal kerja profil. Form ini untuk menambahkan slot khusus.
-            </p>
-          </div>
-          {loading && (
-            <p className="mb-3 text-xs text-[#7B7696]" role="status">
-              Memuat data terapis…
-            </p>
-          )}
-          {teachingTherapists.length === 0 ? (
-            <p className="text-xs text-[#7B7696]">
-              Belum ada terapis pengajar aktif. Tambahkan akun staf terapis terlebih dahulu.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
-                Terapis
-                <select
-                  required
-                  value={slotForm.therapistId}
-                  onChange={(event) =>
-                    setSlotForm((current) => ({
-                      ...current,
-                      therapistId: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
-                >
-                  {teachingTherapists.map((therapist) => (
-                    <option key={therapist.id} value={therapist.id}>
-                      {therapist.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
-                Tanggal
-                <input
-                  required
-                  type="date"
-                  value={slotForm.slotDate}
-                  onChange={(event) =>
-                    setSlotForm((current) => ({
-                      ...current,
-                      slotDate: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
-                />
-              </label>
-              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
-                Jam Mulai
-                <input
-                  required
-                  type="time"
-                  value={slotForm.startTime}
-                  onChange={(event) =>
-                    setSlotForm((current) => ({
-                      ...current,
-                      startTime: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
-                />
-              </label>
-              <label className="grid gap-1 text-[11px] font-bold text-[#2D2258]">
-                Jam Selesai
-                <input
-                  required
-                  type="time"
-                  value={slotForm.endTime}
-                  onChange={(event) =>
-                    setSlotForm((current) => ({
-                      ...current,
-                      endTime: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
-                />
-              </label>
-              <div className="flex items-end gap-2">
-                <label className="grid min-w-20 flex-1 gap-1 text-[11px] font-bold text-[#2D2258]">
-                  Kuota
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    max="20"
-                    value={slotForm.maxQuota}
-                    onChange={(event) =>
-                      setSlotForm((current) => ({
-                        ...current,
-                        maxQuota: event.target.value,
-                      }))
-                    }
-                    className="h-10 rounded-xl border border-[#DCE8F5] bg-white px-3 text-xs"
-                  />
-                </label>
-                <Button
-                  type="submit"
-                  disabled={savingSlot || !slotForm.therapistId}
-                  className="h-10 rounded-full bg-[#524480] px-4 text-xs font-bold text-white"
-                >
-                  {savingSlot ? "Menyimpan…" : "Tambah Slot"}
-                </Button>
-              </div>
-            </div>
-          )}
-          {(slotError || slotNotice) && (
-            <p
-              className={`mt-3 text-xs font-semibold ${slotError ? "text-red-600" : "text-[#1E974B]"}`}
-              role={slotError ? "alert" : "status"}
-            >
-              {slotError || slotNotice}
-            </p>
-          )}
-        </form>
-      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredTherapists.length === 0 ? (
@@ -593,7 +406,9 @@ export default function TherapistsQuotaSection({
                           : "bg-[#E9F9EF] text-[#1E974B]"
                           }`}
                       >
-                        {isFull ? "Kuota Penuh" : `Sisa ${remaining} Slot`}
+                        {isFull
+                          ? "Kapasitas Penuh"
+                          : `Tersisa ${remaining} Sesi`}
                       </span>
                     </div>
                   ) : (
@@ -625,10 +440,10 @@ export default function TherapistsQuotaSection({
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-semibold">
                         <span className="text-[#7B7696]">
-                          "Slot Terjadwal Mendatang"
+                          Kapasitas Sesi Mendatang
                         </span>
                         <span className="text-[#2D2258]">
-                          {therapist.usedSlots}/{therapist.maxSlots} slot ({pct}%)
+                          {therapist.usedSlots}/{therapist.maxSlots} sesi ({pct}%)
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-[#F1F2F8] overflow-hidden">
@@ -948,7 +763,7 @@ export default function TherapistsQuotaSection({
               Perbarui Profil {editTarget.name}
             </h2>
             <p className="mt-1 text-xs text-[#6E6888]">
-              Perubahan data dan jabatan langsung disinkronkan dengan jadwal terapi aktif.
+              Hari dan jam kerja menjadi acuan ketersediaan untuk jadwal terapi.
             </p>
 
             <form onSubmit={handleEditSubmit} className="mt-4 space-y-3">
@@ -980,7 +795,7 @@ export default function TherapistsQuotaSection({
                   className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
                 />
                 <small className="text-[10px] font-medium text-[#7B7696]">
-                  Sistem menampilkan slot 60 menit dari hari dan jam ini.
+                  Sistem membentuk sesi 60 menit berdasarkan hari dan jam kerja ini.
                 </small>
               </label>
 

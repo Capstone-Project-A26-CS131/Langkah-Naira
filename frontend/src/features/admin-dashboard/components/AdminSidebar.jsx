@@ -45,10 +45,10 @@ export default function AdminSidebar({
 
       <aside
         onClick={handleSidebarAreaClick}
-        className={`bg-[#0077B6] text-white shrink-0 fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col justify-between overflow-y-auto overflow-x-hidden transition-all duration-300 ease-in-out cursor-pointer lg:sticky lg:top-0 lg:h-screen lg:z-40 lg:translate-x-0 ${sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+        className={`bg-[#0077B6] text-white shrink-0 fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col overflow-hidden transition-all duration-300 ease-in-out cursor-pointer lg:inset-y-0 lg:left-0 lg:h-screen lg:z-40 lg:translate-x-0 ${sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
           } ${desktopSidebarOpen ? "lg:w-[240px]" : "lg:w-[80px]"}`}
       >
-        <div className="flex flex-col flex-1 pt-5">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-5">
           <div
             className={`flex items-center px-4 pb-6 ${desktopSidebarOpen
                 ? "justify-between"
@@ -128,7 +128,7 @@ export default function AdminSidebar({
           </nav>
         </div>
 
-        <div className="p-3 border-t border-white/15">
+        <div className="shrink-0 p-3 border-t border-white/15">
           {!desktopSidebarOpen && (
             <button
               type="button"

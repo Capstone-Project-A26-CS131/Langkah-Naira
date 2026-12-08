@@ -88,10 +88,20 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       return { name: "Admin Naira", email: "admin@lknaira.id", initials: "AN" };
     }
   }, []);
+  const pendingReadStorageKey =
+    `langkah-naira:admin-pending-read:${adminIdentity.email.toLowerCase()}`;
+  const [lastSeenPendingCount, setLastSeenPendingCount] = useState(() => {
+    const storedCount = Number(localStorage.getItem(pendingReadStorageKey));
+    return Number.isFinite(storedCount) && storedCount > 0 ? storedCount : 0;
+  });
 
   const activeForm = form ?? localForm;
   const updateForm = setForm ?? setLocalForm;
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
+
+  useEffect(() => {
+    localStorage.setItem(pendingReadStorageKey, String(lastSeenPendingCount));
+  }, [pendingReadStorageKey, lastSeenPendingCount]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -142,6 +152,12 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       if (!Array.isArray(studentRows)) {
         throw new Error("Respons daftar siswa dari server tidak valid.");
       }
+      const pendingVerifyTotal = Number(
+        pendingRes.data?.pagination?.total ?? pendingRes.data?.meta?.total ?? 0,
+      );
+      if (!Number.isFinite(pendingVerifyTotal) || pendingVerifyTotal < 0) {
+        throw new Error("Jumlah pendaftaran menunggu verifikasi tidak valid.");
+      }
 
       setApiStudents(studentRows);
       setStudentsMeta(
@@ -151,9 +167,11 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       setKpiTotals({
         totalStudents:
           totalRes.data?.pagination?.total ?? totalRes.data?.meta?.total ?? 0,
-        pendingVerify:
-          pendingRes.data?.pagination?.total ?? pendingRes.data?.meta?.total ?? 0,
+        pendingVerify: pendingVerifyTotal,
       });
+      setLastSeenPendingCount((lastSeenCount) =>
+        Math.min(lastSeenCount, pendingVerifyTotal),
+      );
     } catch (requestError) {
       setApiStudents([]);
       setStudentsMeta({ page: currentPage, total: 0, totalPages: 1 });
@@ -422,7 +440,11 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         onLogout={handleRequestLogout}
       />
 
-      <section className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen">
+      <section
+        className={`relative z-10 flex-1 flex flex-col min-w-0 min-h-screen ${
+          desktopSidebarOpen ? "lg:ml-[240px]" : "lg:ml-[80px]"
+        }`}
+      >
         <AdminTopbar
           adminName={adminIdentity.name}
           sidebarOpen={sidebarOpen}
@@ -455,6 +477,20 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
           }}
           onQuickRegister={() => handleEmbeddedNavigate("register")}
           onQuickSchedule={() => handleEmbeddedNavigate("schedule")}
+          unreadPendingStudentsCount={Math.max(
+            0,
+            Number(kpiTotals.pendingVerify) - lastSeenPendingCount,
+          )}
+          onOpenPendingStudents={() => {
+            setLastSeenPendingCount(Number(kpiTotals.pendingVerify) || 0);
+            setQuery("");
+            setDebouncedQuery("");
+            setSelectedFilter("pending_verification");
+            setCurrentPage(1);
+            setActiveTab("students");
+            setActiveNavId("students");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
         />
 
         <div className="p-4 sm:p-6 lg:p-7 space-y-5 max-w-[1320px] w-full mx-auto">

@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import axios from "axios";
 import { CheckCircle2, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getFriendlyApiError } from "../../../lib/apiError";
+import { API_URL, getAuthConfig, getAuthToken } from "../../../lib/backendApi";
 
 const SAMPLE_CHAT_TEXT =
   "Halo admin LK Naira, mau daftarin anak saya Rizky lahir 10 Maret 2019 di Bekasi, tinggal bersama kedua orang tua. Ada keluhan belum lancar bicara (speech delay). Nomor kontak saya 081234567890.";
@@ -33,15 +35,24 @@ export default function AiAutofillCard({ onApplyParsed }) {
     setLoading(true);
 
     try {
-      const baseUrl = (
-        import.meta.env.VITE_AI_SERVICE_URL || "http://localhost:8000/api/v1"
-      ).replace(/\/$/, "");
+      const token = getAuthToken();
+      if (!token) {
+        setError("Silakan login kembali untuk menggunakan fitur AI.");
+        return;
+      }
 
-      const response = await axios.post(`${baseUrl}/extract-registration`, {
-        raw_text: trimmed,
-      });
+      const response = await axios.post(
+        `${API_URL}/api/ai/extract-registration`,
+        { raw_text: trimmed },
+        getAuthConfig(token),
+      );
 
-      const parsed = response.data?.parsed || response.data?.data || {};
+      const parsed = response.data?.data?.parsed;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        setError("Respons AI tidak valid. Silakan isi formulir secara manual.");
+        return;
+      }
+
       const nextPatch = {};
       const labels = [];
 
@@ -101,9 +112,10 @@ export default function AiAutofillCard({ onApplyParsed }) {
       setFilledFields(labels);
     } catch (requestError) {
       setError(
-        requestError.response?.data?.detail ||
-          requestError.response?.data?.message ||
-          "Gagal terhubung ke layanan AI (pastikan ai-service berjalan di port 8000).",
+        getFriendlyApiError(
+          requestError,
+          "Gagal memproses data dengan AI. Silakan coba lagi atau isi formulir secara manual.",
+        ),
       );
     } finally {
       setLoading(false);
