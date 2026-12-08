@@ -3,12 +3,14 @@
 import tempfile
 
 from ml.error_analysis import (
+    assign_folds,
     compare_spans,
     compare_systems,
     cv_spans,
     field_errors,
     format_span_table,
     summarize,
+    template_groups,
 )
 from ml.make_synthetic import generate_rows
 from ml.preprocessing import Span
@@ -92,3 +94,39 @@ def test_analisis_nyata_cv_memprediksi_setiap_baris():
     preds = cv_spans(rows, True, [], 3, 42, 0.1, 0.1, 15)
     assert len(preds) == 60
     assert all(isinstance(p, list) and all(isinstance(s, Span) for s in p) for p in preds)
+
+
+def _row(text, *pairs):
+    spans = []
+    for value, label in pairs:
+        start = text.index(value)
+        spans.append(Span(start, start + len(value), label))
+    return {"raw_text": text, "spans": spans}
+
+
+def test_template_groups_mengelompokkan_kalimat_serupa():
+    rows = [
+        _row("halo admin, anak saya Budi lahir di Bekasi, tinggal dengan nenek", ("Budi", "CHILD_NAME"), ("Bekasi", "BIRTH_PLACE")),
+        _row("halo admin, anak saya Sari lahir di Bogor, tinggal dengan nenek", ("Sari", "CHILD_NAME"), ("Bogor", "BIRTH_PLACE")),
+        _row("mohon didaftarkan atas nama Raka ya, kontak WA 08120000001", ("Raka", "CHILD_NAME"), ("08120000001", "PHONE")),
+    ]
+    groups = template_groups(rows)
+    assert groups[0] == groups[1] != groups[2]
+
+
+def test_assign_folds_tidak_memecah_kelompok_dan_semua_lipatan_terisi():
+    groups = [0, 0, 1, 1, 2, 3, 3, 3, 4, 5]
+    folds = assign_folds(groups, 3, seed=1)
+    for group in set(groups):
+        assert len({folds[i] for i, g in enumerate(groups) if g == group}) == 1
+    assert set(folds) == {0, 1, 2}
+    assert folds == assign_folds(groups, 3, seed=1)  # deterministik
+
+
+def test_assign_folds_menolak_kelompok_kurang_dari_lipatan():
+    try:
+        assign_folds([0, 0, 1, 1], 3, seed=1)
+    except ValueError as exc:
+        assert "kelompok" in str(exc)
+        return
+    raise AssertionError("ValueError tidak muncul")

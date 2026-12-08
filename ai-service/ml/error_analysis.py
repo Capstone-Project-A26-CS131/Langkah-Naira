@@ -15,8 +15,14 @@ Dua cara memakai:
   1) --split test : prediksi pada data uji. Hanya untuk MEMAHAMI. Jangan
      memutuskan perbaikan dari sini, karena skor uji jadi tidak jujur lagi.
   2) --cv K       : prediksi out-of-fold pada data LATIH (tiap baris diprediksi
-     oleh model yang tidak pernah melihatnya). Aman dipakai untuk memutuskan
-     perbaikan dan memilih konfigurasi.
+     oleh model yang tidak pernah melihatnya). Dipakai untuk memutuskan perbaikan
+     dan memilih konfigurasi.
+
+PENTING tentang lipatan: bila data dibuat dari template kalimat yang berulang
+(seperti dataset DS saat ini: 74 dari 80 baris latih punya kembaran), lipatan
+ACAK menguji model pada kalimat yang sudah dikenalnya, sehingga skornya
+menggelembung. Karena itu lipatan bawaan dikelompokkan per template
+(--folds template); --folds random disediakan hanya untuk membandingkan.
 
 Pemakaian (dari folder ai-service/):
     python -m ml.error_analysis --ds ml/data/ds/dataset_ds_pendaftaran.csv --system crf_leksikon
@@ -26,6 +32,7 @@ Pemakaian (dari folder ai-service/):
 
 import argparse
 import random
+import re
 import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -150,22 +157,83 @@ def print_examples(rows, spans_per_row, max_examples: int) -> None:
             gold_txt = row["raw_text"][f.gold.start:f.gold.end] if f.gold else "-"
             pred_txt = row["raw_text"][f.pred.start:f.pred.end] if f.pred else "-"
             anchor = f.gold or f.pred
-            print(f"[{f.label} / {f.kind}] emas={gold_txt!r} prediksi={pred_txt!r}")
+            pred_label = f" (label {f.pred.label})" if f.pred and f.kind != "benar" else ""
+            print(f"[{f.label} / {f.kind}] emas={gold_txt!r} prediksi={pred_txt!r}{pred_label}")
             print(f"    {_context(row['raw_text'], anchor)}")
 
 
-def cv_spans(rows, use_lexicon, extra_rows, k, seed, c1, c2, max_iterations):
+def _template_bag(row: dict) -> set[str]:
+    """Kata-kata kerangka kalimat: entitas diganti penanda, angka diseragamkan."""
+    text, parts, cursor = row["raw_text"], [], 0
+    for span in sorted(row["spans"], key=lambda s: s.start):
+        parts.append(text[cursor:span.start])
+        parts.append(f" <{span.label}> ")
+        cursor = span.end
+    parts.append(text[cursor:])
+    return set(re.findall(r"[a-z<>_]+", re.sub(r"\d+", "0", "".join(parts).lower())))
+
+
+def template_groups(rows: list[dict], threshold: float = 0.7) -> list[int]:
+    """Kelompokkan baris yang kerangka kalimatnya serupa (kemiripan kata >= threshold).
+
+    Pada data DS, kembaran latih bernilai ~1.00 dan baris uji vs latih paling tinggi
+    ~0.35, jadi 0.7 memisahkan keduanya dengan jelas.
+    """
+    bags = [_template_bag(r) for r in rows]
+    parent = list(range(len(rows)))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for i in range(len(rows)):
+        for j in range(i + 1, len(rows)):
+            union = bags[i] | bags[j]
+            if union and len(bags[i] & bags[j]) / len(union) >= threshold:
+                parent[find(i)] = find(j)
+    roots = {find(i) for i in range(len(rows))}
+    ids = {root: n for n, root in enumerate(sorted(roots))}
+    return [ids[find(i)] for i in range(len(rows))]
+
+
+def assign_folds(groups: list[int], k: int, seed: int) -> list[int]:
+    """Bagi kelompok ke k lipatan tanpa memecah satu kelompok, dengan ukuran seimbang."""
+    members: dict[int, list[int]] = defaultdict(list)
+    for index, group in enumerate(groups):
+        members[group].append(index)
+    if len(members) < k:
+        raise ValueError(f"Hanya {len(members)} kelompok template, kurang dari {k} lipatan.")
+    order = list(members)
+    random.Random(seed).shuffle(order)
+    order.sort(key=lambda g: -len(members[g]))  # sort stabil: urutan acak dipertahankan antar ukuran sama
+    sizes = [0] * k
+    fold_of = [0] * len(groups)
+    for group in order:
+        fold = min(range(k), key=lambda f: (sizes[f], f))
+        for index in members[group]:
+            fold_of[index] = fold
+        sizes[fold] += len(members[group])
+    return fold_of
+
+
+def cv_spans(rows, use_lexicon, extra_rows, k, seed, c1, c2, max_iterations, fold_of=None):
     """Prediksi out-of-fold: tiap baris diprediksi model yang tidak pernah melihatnya.
 
     extra_rows (mis. data sintetis) hanya menambah data latih tiap fold, tidak pernah dievaluasi.
     """
     from ml.train_crf import load_tagger, predict_spans, train_crf
 
-    order = list(range(len(rows)))
-    random.Random(seed).shuffle(order)
+    if fold_of is None:  # lipatan acak per baris
+        order = list(range(len(rows)))
+        random.Random(seed).shuffle(order)
+        fold_of = [0] * len(rows)
+        for n, i in enumerate(order):
+            fold_of[i] = n % k
     preds: list[list[Span] | None] = [None] * len(rows)
     for fold in range(k):
-        held = {i for n, i in enumerate(order) if n % k == fold}
+        held = {i for i, f in enumerate(fold_of) if f == fold}
         train_rows = [r for i, r in enumerate(rows) if i not in held] + list(extra_rows)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             path = Path(tmp) / "fold.crfsuite"
@@ -198,6 +266,8 @@ def main() -> None:
     p.add_argument("--vs", choices=systems, default=None, help="bandingkan dengan sistem lain (tidak untuk --cv)")
     p.add_argument("--split", choices=["train", "test"], default="test")
     p.add_argument("--cv", type=int, default=0, help="K lipatan; prediksi out-of-fold pada data latih")
+    p.add_argument("--folds", choices=["template", "random"], default="template",
+                   help="cara membagi lipatan untuk --cv (bawaan: per kelompok template)")
     p.add_argument("--models", type=Path, default=Path("ml/models"))
     p.add_argument("--synthetic", type=Path, default=Path("ml/data/synthetic_train.csv"))
     p.add_argument("--synthetic-n", type=int, default=200)
@@ -215,8 +285,16 @@ def main() -> None:
         rows = filter_split(ds, "train")
         use_lexicon, add_synthetic = CONFIGS[args.system]
         extra = load_dataset(args.synthetic)[: args.synthetic_n] if add_synthetic and args.synthetic.is_file() else []
+        fold_of = None
+        if args.folds == "template":
+            groups = template_groups(rows)
+            fold_of = assign_folds(groups, args.cv, args.seed)
+            sizes = [sum(1 for f in fold_of if f == k) for k in range(args.cv)]
+            print(f"Lipatan per template: {len(set(groups))} kelompok template, ukuran lipatan {sizes}")
+        else:
+            print("PERINGATAN: lipatan acak; skor bisa menggelembung bila baris dibuat dari template yang berulang.")
         print(f"Out-of-fold {args.cv} lipatan pada {len(rows)} baris latih DS (+{len(extra)} sintetis tiap lipatan) | {args.system}")
-        spans = cv_spans(rows, use_lexicon, extra, args.cv, args.seed, args.c1, args.c2, args.max_iterations)
+        spans = cv_spans(rows, use_lexicon, extra, args.cv, args.seed, args.c1, args.c2, args.max_iterations, fold_of)
     else:
         rows = filter_split(ds, args.split)
         spans = [_spans_fn(args.system, args.models)(r["raw_text"]) for r in rows]
