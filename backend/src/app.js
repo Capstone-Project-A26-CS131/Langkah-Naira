@@ -6,6 +6,8 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 
 const pool = require('./config/db');
+const swaggerSpec = require('./config/swagger');
+const renderSwaggerUiHtml = require('./config/swaggerHtml');
 const authRoutes = require('./modules/auth/auth.routes');
 const studentRoutes = require('./modules/students/student.routes');
 const therapistRoutes = require('./modules/therapists/therapist.routes');
@@ -50,8 +52,20 @@ app.get('/', (req, res) => {
   return successResponse(res, 'Selamat datang di API Langkah Naira — Pusat Layanan & Terapi Anak Berkebutuhan Khusus LK Naira Kencana.', {
     version: '1.0.0',
     status: 'online',
+    docs: '/api/docs',
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get('/api/docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  return res.status(200).json(swaggerSpec);
+});
+
+app.get(['/api/docs', '/api/docs/'], (req, res) => {
+  res.removeHeader('Content-Security-Policy');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(renderSwaggerUiHtml());
 });
 
 app.get('/api/health', async (req, res, next) => {
