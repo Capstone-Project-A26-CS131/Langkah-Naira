@@ -40,12 +40,16 @@ describe('Swagger / OpenAPI Documentation', () => {
     );
   });
 
-  test('GET /api/docs/ merender Swagger UI HTML tanpa blokir CSP', async () => {
-    const res = await request(app).get('/api/docs/');
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toMatch(/text\/html/);
-    expect(res.headers['content-security-policy']).toBeUndefined();
-    expect(res.text).toContain('Langkah Naira API Docs');
-    expect(res.text).toContain('swagger-ui');
-  });
+  test.each(['/api/docs', '/api/docs/'])(
+    'GET %s merender Swagger UI HTML dengan CDN jsDelivr tanpa blokir CSP',
+    async (route) => {
+      const res = await request(app).get(route);
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toMatch(/text\/html/);
+      expect(res.headers['content-security-policy']).toBeUndefined();
+      expect(res.text).toContain('Langkah Naira API Docs');
+      expect(res.text).toContain('SwaggerUIBundle');
+      expect(res.text).toContain('/api/docs.json');
+    }
+  );
 });

@@ -4,10 +4,10 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const swaggerUi = require('swagger-ui-express');
 
 const pool = require('./config/db');
 const swaggerSpec = require('./config/swagger');
+const renderSwaggerUiHtml = require('./config/swaggerHtml');
 const authRoutes = require('./modules/auth/auth.routes');
 const studentRoutes = require('./modules/students/student.routes');
 const therapistRoutes = require('./modules/therapists/therapist.routes');
@@ -62,21 +62,11 @@ app.get('/api/docs.json', (req, res) => {
   return res.status(200).json(swaggerSpec);
 });
 
-app.use(
-  '/api/docs',
-  (req, res, next) => {
-    res.removeHeader('Content-Security-Policy');
-    next();
-  },
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerSpec, {
-    explorer: true,
-    customSiteTitle: 'Langkah Naira API Docs',
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-  })
-);
+app.get(['/api/docs', '/api/docs/'], (req, res) => {
+  res.removeHeader('Content-Security-Policy');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(renderSwaggerUiHtml());
+});
 
 app.get('/api/health', async (req, res, next) => {
   try {
