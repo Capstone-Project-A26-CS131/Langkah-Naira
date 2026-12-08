@@ -84,9 +84,15 @@ const updateSlotSchema = Joi.object({
   status: Joi.string().valid('available', 'full', 'closed'),
 }).min(1);
 
+const ensureWeekSlotsSchema = Joi.object({
+  start_date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+  end_date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+});
+
 module.exports = {
   createTherapistSchema,
   updateTherapistSchema,
   createSlotSchema,
   updateSlotSchema,
+  ensureWeekSlotsSchema,
 };

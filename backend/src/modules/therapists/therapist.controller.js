@@ -16,7 +16,15 @@ const getAllTherapists = async (req, res, next) => {
 
     if (search) {
       params.push(`%${search}%`);
-      whereClause += ` AND (t.name ILIKE $1 OR t.specialty ILIKE $1 OR t.room ILIKE $1 OR t.nip ILIKE $1 OR t.jabatan ILIKE $1)`;
+      whereClause += ` AND (
+        t.name ILIKE $1 OR t.specialty ILIKE $1 OR t.room ILIKE $1
+        OR t.nip ILIKE $1 OR t.jabatan ILIKE $1
+        OR EXISTS (
+          SELECT 1 FROM therapist_service_schedules search_schedule
+          WHERE search_schedule.therapist_id = t.id
+            AND search_schedule.service_type ILIKE $1
+        )
+      )`;
     }
 
     const query = `
@@ -26,6 +34,19 @@ const getAllTherapists = async (req, res, next) => {
         t.nip,
         t.name,
         t.jabatan,
+        t.additional_roles,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'service_type', schedule.service_type,
+            'day_of_week', schedule.day_of_week,
+            'start_time', TO_CHAR(schedule.start_time, 'HH24:MI'),
+            'end_time', TO_CHAR(schedule.end_time, 'HH24:MI'),
+            'room', schedule.room,
+            'session_duration_minutes', schedule.session_duration_minutes
+          ) ORDER BY schedule.day_of_week, schedule.start_time)
+          FROM therapist_service_schedules schedule
+          WHERE schedule.therapist_id = t.id
+        ), '[]'::json) AS service_schedules,
         t.education,
         t.specialty,
         t.phone,
@@ -33,8 +54,31 @@ const getAllTherapists = async (req, res, next) => {
         t.room,
         t.schedule_days AS "scheduleDays",
         t.is_active,
-        COALESCE(SUM(s.booked_count), 0)::INT AS "usedSlots",
-        COALESCE(NULLIF(SUM(s.max_quota), 0), t.default_max_slots)::INT AS "maxSlots",
+        CASE WHEN EXISTS (
+          SELECT 1 FROM therapist_service_schedules weekly_schedule
+          WHERE weekly_schedule.therapist_id = t.id
+        ) THEN COALESCE((
+          SELECT COUNT(*)::INT
+          FROM bookings weekly_booking
+          JOIN therapist_slots weekly_slot ON weekly_slot.id = weekly_booking.slot_id
+          WHERE weekly_booking.therapist_id = t.id
+            AND weekly_booking.status != 'cancelled'
+            AND weekly_slot.slot_date >= date_trunc(
+              'week',
+              NOW() AT TIME ZONE 'Asia/Jakarta'
+            )::date
+            AND weekly_slot.slot_date < (
+              date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date + 7
+            )
+        ), 0)
+        ELSE COALESCE(SUM(s.booked_count), 0)::INT
+        END AS "usedSlots",
+        CASE WHEN EXISTS (
+          SELECT 1 FROM therapist_service_schedules capacity_schedule
+          WHERE capacity_schedule.therapist_id = t.id
+        ) THEN t.default_max_slots
+        ELSE COALESCE(NULLIF(SUM(s.max_quota), 0), t.default_max_slots)::INT
+        END AS "maxSlots",
         t.created_at
       FROM therapists t
       LEFT JOIN therapist_slots s 
@@ -149,7 +193,7 @@ const updateTherapist = async (req, res, next) => {
       UPDATE therapists
       SET ${updates.join(', ')}
       WHERE id = $${paramIndex}
-      RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email, room,
+      RETURNING id, user_id, nip, name, jabatan, additional_roles, education, specialty, phone, email, room,
                 schedule_days AS "scheduleDays", default_max_slots AS "maxSlots", is_active, updated_at;
     `;
 
@@ -269,6 +313,56 @@ const createTherapistSlot = async (req, res, next) => {
       return errorResponse(res, 'Data terapis tidak ditemukan atau tidak aktif.', 'THERAPIST_NOT_FOUND', 404);
     }
 
+    const configuredSchedule = await pool.query(
+      'SELECT 1 FROM therapist_service_schedules WHERE therapist_id = $1 LIMIT 1',
+      [therapist_id]
+    );
+    if (configuredSchedule.rows.length > 0) {
+      const matchingSchedule = await pool.query(
+        `SELECT 1
+         FROM therapist_service_schedules
+         WHERE therapist_id = $1
+           AND day_of_week = EXTRACT(DOW FROM $2::date)::SMALLINT
+           AND $3::time >= start_time
+           AND $4::time <= end_time
+         LIMIT 1`,
+        [therapist_id, slotDateStr, start_time, end_time]
+      );
+      if (matchingSchedule.rows.length === 0) {
+        return errorResponse(
+          res,
+          'Slot berada di luar jadwal layanan terapis.',
+          'THERAPIST_SLOT_OUTSIDE_SCHEDULE',
+          400
+        );
+      }
+    }
+
+    const serviceSchedules = await pool.query(
+      'SELECT 1 FROM therapist_service_schedules WHERE therapist_id = $1 LIMIT 1',
+      [therapist_id]
+    );
+    if (serviceSchedules.rows.length > 0) {
+      const scheduledTime = await pool.query(
+        `SELECT 1
+         FROM therapist_service_schedules
+         WHERE therapist_id = $1
+           AND day_of_week = EXTRACT(DOW FROM $2::date)::SMALLINT
+           AND $3::time >= start_time
+           AND $4::time <= end_time
+         LIMIT 1`,
+        [therapist_id, slotDateStr, start_time, end_time]
+      );
+      if (scheduledTime.rows.length === 0) {
+        return errorResponse(
+          res,
+          'Slot berada di luar jadwal layanan terapis.',
+          'THERAPIST_SLOT_OUTSIDE_SCHEDULE',
+          400
+        );
+      }
+    }
+
     // Cek apakah rentang jam beririsan (overlap) dengan slot yang sudah ada di tanggal yang sama
     const overlapCheck = await pool.query(
       `SELECT id, start_time, end_time
@@ -325,6 +419,96 @@ const createTherapistSlot = async (req, res, next) => {
   }
 };
 
+const timeToMinutes = (time) => {
+  const [hours, minutes] = String(time).split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+const formatTime = (minutes) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+const ensureWeekSlots = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { start_date, end_date } = req.body;
+    const startDate = new Date(`${start_date}T00:00:00.000Z`);
+    const endDate = new Date(`${end_date}T00:00:00.000Z`);
+    const spanDays = (endDate.getTime() - startDate.getTime()) / 86400000;
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      spanDays < 0 ||
+      spanDays > 6
+    ) {
+      return errorResponse(
+        res,
+        'Rentang tanggal harus valid dan maksimal tujuh hari.',
+        'INVALID_DATE_RANGE',
+        400
+      );
+    }
+
+    const therapist = await pool.query(
+      'SELECT id FROM therapists WHERE id = $1 AND is_active = TRUE',
+      [id]
+    );
+    if (therapist.rows.length === 0) {
+      return errorResponse(res, 'Data terapis tidak ditemukan atau tidak aktif.', 'THERAPIST_NOT_FOUND', 404);
+    }
+
+    const schedules = await pool.query(
+      `SELECT day_of_week, start_time, end_time, session_duration_minutes
+       FROM therapist_service_schedules
+       WHERE therapist_id = $1
+       ORDER BY day_of_week, start_time`,
+      [id]
+    );
+    let generatedSlots = 0;
+
+    for (let timestamp = startDate.getTime(); timestamp <= endDate.getTime(); timestamp += 86400000) {
+      const date = new Date(timestamp);
+      const weekday = date.getUTCDay();
+      const slotDate = date.toISOString().slice(0, 10);
+      const daySchedules = schedules.rows.filter((schedule) => schedule.day_of_week === weekday);
+
+      for (const schedule of daySchedules) {
+        const startMinute = timeToMinutes(schedule.start_time);
+        const endMinute = timeToMinutes(schedule.end_time);
+        const duration = Number(schedule.session_duration_minutes);
+
+        for (
+          let sessionStart = startMinute;
+          sessionStart + duration <= endMinute;
+          sessionStart += duration
+        ) {
+          const slotStart = formatTime(sessionStart);
+          const slotEnd = formatTime(sessionStart + duration);
+          const inserted = await pool.query(
+            `INSERT INTO therapist_slots (
+              therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status
+            )
+            SELECT $1, $2::date, $3::time, $4::time, 1, 0, 'available'
+            WHERE ($2::date + $3::time) > (NOW() AT TIME ZONE 'Asia/Jakarta')
+            ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING
+            RETURNING id`,
+            [id, slotDate, slotStart, slotEnd]
+          );
+          generatedSlots += inserted.rowCount;
+        }
+      }
+    }
+
+    return successResponse(
+      res,
+      'Slot berdasarkan jadwal layanan berhasil disiapkan.',
+      { therapist_id: id, generated_slots: generatedSlots }
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
 // 6. Ambil daftar slot jadwal & sisa kuota (untuk Admin & Orang Tua saat memilih jadwal)
 const getTherapistSlots = async (req, res, next) => {
   try {
@@ -336,7 +520,8 @@ const getTherapistSlots = async (req, res, next) => {
         s.therapist_id,
         t.name AS therapist_name,
         t.specialty,
-        t.room,
+        COALESCE(service_schedule.room, t.room) AS room,
+        COALESCE(service_schedule.service_type, t.specialty) AS service_type,
         s.slot_date,
         s.start_time,
         s.end_time,
@@ -346,7 +531,12 @@ const getTherapistSlots = async (req, res, next) => {
         s.status
       FROM therapist_slots s
       JOIN therapists t ON s.therapist_id = t.id
-      WHERE 1=1
+      LEFT JOIN therapist_service_schedules service_schedule
+        ON service_schedule.therapist_id = t.id
+       AND service_schedule.day_of_week = EXTRACT(DOW FROM s.slot_date)::INT
+       AND s.start_time >= service_schedule.start_time
+       AND s.end_time <= service_schedule.end_time
+      WHERE t.is_active = TRUE
     `;
     const params = [];
     let paramIndex = 1;
@@ -457,6 +647,7 @@ module.exports = {
   updateTherapist,
   deleteTherapist,
   createTherapistSlot,
+  ensureWeekSlots,
   getTherapistSlots,
   updateTherapistSlot,
   deleteTherapistSlot,

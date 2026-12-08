@@ -78,7 +78,8 @@ export default function RegistrationPage({
     hasText(form.special_needs_diagnosis) &&
     hasText(form.birth_history) &&
     (form.birth_history !== "Lainnya" || hasText(form.birth_history_other)) &&
-    (hasText(form.health_notes_other) || (form.health_notes || []).length > 0) &&
+    (hasText(form.health_notes_other) ||
+      (form.health_notes || []).length > 0) &&
     (!(form.health_notes || []).includes("Lainnya") ||
       hasText(form.health_notes_other)) &&
     (!form.is_allergic || hasText(form.allergy_detail)) &&
@@ -236,13 +237,22 @@ export default function RegistrationPage({
     if (form.living_with === "Lainnya" && !hasText(form.living_with_other)) {
       return "Keterangan tinggal bersama lainnya wajib diisi.";
     }
-    if ((form.hobbies || []).includes("Lainnya") && !hasText(form.hobbies_other)) {
+    if (
+      (form.hobbies || []).includes("Lainnya") &&
+      !hasText(form.hobbies_other)
+    ) {
       return "Keterangan hobi lainnya wajib diisi.";
     }
-    if ((form.health_aids || []).includes("Lainnya") && !hasText(form.health_aids_other)) {
+    if (
+      (form.health_aids || []).includes("Lainnya") &&
+      !hasText(form.health_aids_other)
+    ) {
       return "Keterangan alat bantu lainnya wajib diisi.";
     }
-    if ((form.health_notes || []).includes("Lainnya") && !hasText(form.health_notes_other)) {
+    if (
+      (form.health_notes || []).includes("Lainnya") &&
+      !hasText(form.health_notes_other)
+    ) {
       return "Keterangan catatan diagnosis lainnya wajib diisi.";
     }
     if (form.is_allergic && !hasText(form.allergy_detail)) {
@@ -251,7 +261,10 @@ export default function RegistrationPage({
     if (form.ever_hospitalized && !hasText(form.hospitalized_detail)) {
       return "Detail riwayat rawat inap wajib diisi jika pernah dirawat.";
     }
-    if (form.birth_history === "Lainnya" && !hasText(form.birth_history_other)) {
+    if (
+      form.birth_history === "Lainnya" &&
+      !hasText(form.birth_history_other)
+    ) {
       return "Keterangan riwayat kelahiran lainnya wajib diisi.";
     }
     if (hasText(form.height_cm)) {
@@ -276,13 +289,22 @@ export default function RegistrationPage({
         return "Format nomor telepon kontak darurat tidak valid (9–20 digit/karakter).";
       }
     }
-    if ((form.personality_traits || []).includes("Lainnya") && !hasText(form.personality_other)) {
+    if (
+      (form.personality_traits || []).includes("Lainnya") &&
+      !hasText(form.personality_other)
+    ) {
       return "Keterangan sifat lainnya wajib diisi.";
     }
-    if ((form.emotional_expressions || []).includes("Lainnya") && !hasText(form.emotional_other)) {
+    if (
+      (form.emotional_expressions || []).includes("Lainnya") &&
+      !hasText(form.emotional_other)
+    ) {
       return "Keterangan ekspresi emosi lainnya wajib diisi.";
     }
-    if ((form.family_activities || []).includes("Lainnya") && !hasText(form.family_activities_other)) {
+    if (
+      (form.family_activities || []).includes("Lainnya") &&
+      !hasText(form.family_activities_other)
+    ) {
       return "Keterangan kegiatan bersama keluarga lainnya wajib diisi.";
     }
     return "";
@@ -333,7 +355,9 @@ export default function RegistrationPage({
         ? form.photo_url
         : null;
     const payload = {
-      ...(isEditing && !validUriPhotoUrl ? {} : { photo_url: validUriPhotoUrl }),
+      ...(isEditing && !validUriPhotoUrl
+        ? {}
+        : { photo_url: validUriPhotoUrl }),
       full_name: form.full_name,
       nickname: form.nickname || null,
       gender: form.gender,
@@ -394,11 +418,9 @@ export default function RegistrationPage({
             payload,
             { headers: { Authorization: `Bearer ${token}` } },
           )
-        : await axios.post(
-            `${apiUrl}/api/students/register`,
-            payload,
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
+        : await axios.post(`${apiUrl}/api/students/register`, payload, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
 
       const savedStudent = response.data.data;
       let uploadedPhotoUrl = savedStudent.photo_url || "";
@@ -454,8 +476,7 @@ export default function RegistrationPage({
               type="button"
               variant="ghost"
               className="back-link h-auto p-0 mb-3 text-[#524480] hover:text-[#3B325E] hover:bg-transparent font-medium inline-flex items-center gap-1.5"
-              onClick={onCancelEdit}
-            >
+              onClick={onCancelEdit}>
               <ArrowLeft size={13} /> {embeddedBackLabel}
             </Button>
           )}
@@ -463,7 +484,9 @@ export default function RegistrationPage({
             <div className="form-heading flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
-                  {isEditing ? `Edit Formulir · ${editingStudentId}` : "Formulir Pendaftaran"}
+                  {isEditing
+                    ? `Edit Formulir · ${editingStudentId}`
+                    : "Formulir Pendaftaran"}
                 </span>
                 <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-[#2A2345]">
                   {isEditing ? "Perbarui Data Siswa" : "Pendaftaran Anak Baru"}
@@ -478,7 +501,8 @@ export default function RegistrationPage({
                   <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
                     * Wajib diisi
                   </span>{" "}
-                  harus dilengkapi sebelum menyimpan. Kolom lain bersifat opsional kecuali opsi{" "}
+                  harus dilengkapi sebelum menyimpan. Kolom lain bersifat
+                  opsional kecuali opsi{" "}
                   <b className="text-[#2A2345]">Lainnya / Ya</b> dicentang.
                 </p>
               </div>
@@ -488,8 +512,7 @@ export default function RegistrationPage({
                   variant="outline"
                   size="sm"
                   onClick={onCancelEdit}
-                  className="rounded-full text-xs font-bold"
-                >
+                  className="rounded-full text-xs font-bold">
                   Batalkan Edit
                 </Button>
               )}
@@ -499,23 +522,32 @@ export default function RegistrationPage({
                 <strong>Catatan Penolakan Admin:</strong> {form.rejection_note}
               </div>
             )}
-            <div className="registration-stepper !mt-5 !mb-0" role="navigation" aria-label="Tahapan formulir pendaftaran">
+            <div
+              className="registration-stepper !mt-5 !mb-0"
+              role="navigation"
+              aria-label="Tahapan formulir pendaftaran">
               {stepperSteps.map((step, index) => (
                 <React.Fragment key={step.id}>
                   {index > 0 && (
-                    <i className={stepperSteps[index - 1].completed ? "completed" : ""} />
+                    <i
+                      className={
+                        stepperSteps[index - 1].completed ? "completed" : ""
+                      }
+                    />
                   )}
                   <button
                     type="button"
                     onClick={() => scrollToStep(step)}
-                    className={`registration-step border-0 bg-transparent p-0 text-left cursor-pointer transition-opacity hover:opacity-85 ${step.completed
+                    className={`registration-step border-0 bg-transparent p-0 text-left cursor-pointer transition-opacity hover:opacity-85 ${
+                      step.completed
                         ? "completed"
                         : activeStep === step.id
                           ? "active"
                           : ""
-                      }`}
-                  >
-                    <span>{step.completed ? <Check size={14} /> : step.id}</span>
+                    }`}>
+                    <span>
+                      {step.completed ? <Check size={14} /> : step.id}
+                    </span>
                     <h2>{step.label}</h2>
                   </button>
                 </React.Fragment>
@@ -529,16 +561,24 @@ export default function RegistrationPage({
                   setForm((current) => ({ ...current, ...patch }))
                 }
               />
-              <section id="step-data-pendaftaran" className="form-card scroll-mt-24">
-                <div className="form-card-title">
-                  <span className="number">01</span>
-                  <div>
-                    <h2>Data Pendaftaran</h2>
-                    <p>
-                      Informasi dasar calon siswa yang akan mengikuti program.
-                    </p>
-                  </div>
-                </div>
+              <details className="form-card" closed>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 pb-5 sm:pb-6 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <span className="number">01</span>
+                    <span>
+                      <h1 className="text-[#2D2258] text-base font-bold sm:text-lg">
+                        Pendaftaran Anak Baru
+                      </h1>
+                      <p className="mt-1 block text-sm font-light text-[#6E6888]">
+                        Mendaftarkan anak baru ke dalam sistem.
+                      </p>
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 text-[#524480] transition-transform group-open:rotate-180"
+                  />
+                </summary>
                 <div className="form-grid">
                   <Field label="Nama lengkap anak" required>
                     <input
@@ -600,8 +640,7 @@ export default function RegistrationPage({
                     <div className="select-wrap">
                       <select
                         value={form.religion}
-                        onChange={update("religion")}
-                      >
+                        onChange={update("religion")}>
                         <option value="">Pilih agama</option>
                         <option>Islam</option>
                         <option>Katolik</option>
@@ -645,13 +684,17 @@ export default function RegistrationPage({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold text-slate-700">
-                          {photoFile ? photoFile.name : "Belum ada foto dipilih"}
+                          {photoFile
+                            ? photoFile.name
+                            : "Belum ada foto dipilih"}
                         </p>
                         <p className="text-[11px] text-slate-400">
                           JPG, PNG, atau WEBP (maks. 2 MB)
                         </p>
                         {photoError && (
-                          <p className="mt-1 text-[11px] font-semibold text-red-600" role="alert">
+                          <p
+                            className="mt-1 text-[11px] font-semibold text-red-600"
+                            role="alert">
                             {photoError}
                           </p>
                         )}
@@ -662,8 +705,7 @@ export default function RegistrationPage({
                           variant="outline"
                           size="sm"
                           onClick={() => fileInputRef.current?.click()}
-                          className="h-8 rounded-lg border-slate-200 px-3 text-xs font-semibold text-[#524480] hover:bg-[#F3EEFA]"
-                        >
+                          className="h-8 rounded-lg border-slate-200 px-3 text-xs font-semibold text-[#524480] hover:bg-[#F3EEFA]">
                           {photoFile ? "Ganti" : "Pilih Foto"}
                         </Button>
                         {photoFile && (
@@ -673,8 +715,7 @@ export default function RegistrationPage({
                             size="icon"
                             onClick={handleRemovePhoto}
                             className="h-8 w-8 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
-                            aria-label="Hapus foto"
-                          >
+                            aria-label="Hapus foto">
                             <X size={14} />
                           </Button>
                         )}
@@ -683,7 +724,9 @@ export default function RegistrationPage({
                   </Field>
                   <Field label="Tinggal bersama">
                     <div className="select-wrap">
-                      <select value={form.living_with} onChange={update("living_with")}>
+                      <select
+                        value={form.living_with}
+                        onChange={update("living_with")}>
                         <option value="">Pilih</option>
                         <option>Kedua orang tua</option>
                         <option>Ayah</option>
@@ -711,31 +754,70 @@ export default function RegistrationPage({
                     </Field>
                   )}
                   <Field label="Saudara lebih tua">
-                    <input type="number" min="0" value={form.sibling_older} onChange={update("sibling_older")} />
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.sibling_older}
+                      onChange={update("sibling_older")}
+                    />
                   </Field>
                   <Field label="Saudara lebih muda">
-                    <input type="number" min="0" value={form.sibling_younger} onChange={update("sibling_younger")} />
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.sibling_younger}
+                      onChange={update("sibling_younger")}
+                    />
                   </Field>
                   <Field label="Golongan darah">
                     <div className="select-wrap">
-                      <select value={form.blood_type} onChange={update("blood_type")}>
+                      <select
+                        value={form.blood_type}
+                        onChange={update("blood_type")}>
                         <option value="">Pilih golongan darah</option>
-                        <option>A</option><option>B</option><option>AB</option><option>O</option>
+                        <option>A</option>
+                        <option>B</option>
+                        <option>AB</option>
+                        <option>O</option>
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                   <Field label="Tinggi badan (cm)">
-                    <input type="number" min="1" step="0.1" value={form.height_cm} onChange={update("height_cm")} placeholder="Contoh: 110" />
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.1"
+                      value={form.height_cm}
+                      onChange={update("height_cm")}
+                      placeholder="Contoh: 110"
+                    />
                   </Field>
                   <Field label="Berat badan (kg)">
-                    <input type="number" min="1" step="0.01" value={form.weight_kg} onChange={update("weight_kg")} placeholder="Contoh: 17.5" />
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={form.weight_kg}
+                      onChange={update("weight_kg")}
+                      placeholder="Contoh: 17.5"
+                    />
                   </Field>
                   <Field label="Hobi" as="div">
                     <div className="choice-grid">
-                      {["Membaca", "Menggambar", "Olahraga", "Musik", "Lainnya"].map((choice) => (
+                      {[
+                        "Membaca",
+                        "Menggambar",
+                        "Olahraga",
+                        "Musik",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.hobbies || []).includes(choice)} onChange={() => toggleChoice("hobbies", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(form.hobbies || []).includes(choice)}
+                            onChange={() => toggleChoice("hobbies", choice)}
+                          />
                           {choice}
                         </label>
                       ))}
@@ -743,20 +825,42 @@ export default function RegistrationPage({
                   </Field>
                   {form.hobbies.includes("Lainnya") && (
                     <Field label="Hobi (lainnya)" required>
-                      <input required value={form.hobbies_other} onChange={update("hobbies_other")} placeholder="Tulis hobi lain" />
+                      <input
+                        required
+                        value={form.hobbies_other}
+                        onChange={update("hobbies_other")}
+                        placeholder="Tulis hobi lain"
+                      />
                     </Field>
                   )}
                 </div>
-                <div id="step-riwayat-kesehatan" className="form-section-divider scroll-mt-24">
-                  <span>02 / Riwayat Kesehatan</span>
-                </div>
+              </details>
+
+              <details id="step-riwayat-kesehatan" className="form-card" closed>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 pb-5 sm:pb-6 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <span className="number">02</span>
+                    <span>
+                      <h1 className="text-[#2D2258] text-base font-bold sm:text-lg">
+                        Riwayat Kesehatan Anak
+                      </h1>
+                      <p className="mt-1 block text-sm font-light text-[#6E6888]">
+                        Informasi terkait kondisi kesehatan anak, alergi, dan
+                        riwayat rawat inap.
+                      </p>
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 text-[#524480] transition-transform group-open:rotate-180"
+                  />
+                </summary>
                 <div className="form-grid">
                   <Field label="Diagnosa / kebutuhan khusus">
                     <div className="select-wrap">
                       <select
                         value={form.special_needs_diagnosis}
-                        onChange={update("special_needs_diagnosis")}
-                      >
+                        onChange={update("special_needs_diagnosis")}>
                         <option value="">Pilih kebutuhan anak</option>
                         <option value="Autism">Autism</option>
                         <option value="ADD/ADHD">ADD/ADHD</option>
@@ -769,45 +873,83 @@ export default function RegistrationPage({
                   </Field>
                   <Field label="Riwayat kelahiran">
                     <div className="select-wrap">
-                      <select value={form.birth_history} onChange={update("birth_history")}>
+                      <select
+                        value={form.birth_history}
+                        onChange={update("birth_history")}>
                         <option value="">Pilih riwayat kelahiran</option>
-                        <option>Normal</option><option>Cesar</option><option>Vakum</option><option>Lainnya</option>
+                        <option>Normal</option>
+                        <option>Cesar</option>
+                        <option>Vakum</option>
+                        <option>Lainnya</option>
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                   {form.birth_history === "Lainnya" && (
                     <Field label="Riwayat kelahiran (lainnya)" required>
-                      <input required value={form.birth_history_other} onChange={update("birth_history_other")} placeholder="Tulis keterangan" />
+                      <input
+                        required
+                        value={form.birth_history_other}
+                        onChange={update("birth_history_other")}
+                        placeholder="Tulis keterangan"
+                      />
                     </Field>
                   )}
                   <Field label="Alergi" as="div">
                     <label className="choice-check">
-                      <input type="checkbox" checked={form.is_allergic} onChange={updateBoolean("is_allergic")} />
+                      <input
+                        type="checkbox"
+                        checked={form.is_allergic}
+                        onChange={updateBoolean("is_allergic")}
+                      />
                       Anak memiliki riwayat alergi
                     </label>
                   </Field>
                   {form.is_allergic && (
                     <Field label="Detail alergi" required>
-                      <input required value={form.allergy_detail} onChange={update("allergy_detail")} placeholder="Misalnya dingin, debu, atau makanan" />
+                      <input
+                        required
+                        value={form.allergy_detail}
+                        onChange={update("allergy_detail")}
+                        placeholder="Misalnya dingin, debu, atau makanan"
+                      />
                     </Field>
                   )}
                   <Field label="Rawat inap" as="div">
                     <label className="choice-check">
-                      <input type="checkbox" checked={form.ever_hospitalized} onChange={updateBoolean("ever_hospitalized")} />
+                      <input
+                        type="checkbox"
+                        checked={form.ever_hospitalized}
+                        onChange={updateBoolean("ever_hospitalized")}
+                      />
                       Pernah dirawat inap
                     </label>
                   </Field>
                   {form.ever_hospitalized && (
                     <Field label="Detail rawat inap" required>
-                      <input required value={form.hospitalized_detail} onChange={update("hospitalized_detail")} placeholder="Tanggal atau alasan rawat inap" />
+                      <input
+                        required
+                        value={form.hospitalized_detail}
+                        onChange={update("hospitalized_detail")}
+                        placeholder="Tanggal atau alasan rawat inap"
+                      />
                     </Field>
                   )}
                   <Field label="Alat bantu kesehatan" as="div">
                     <div className="choice-grid">
-                      {["Kacamata", "Alat bantu dengar", "Tongkat", "Kursi roda", "Lainnya"].map((choice) => (
+                      {[
+                        "Kacamata",
+                        "Alat bantu dengar",
+                        "Tongkat",
+                        "Kursi roda",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.health_aids || []).includes(choice)} onChange={() => toggleChoice("health_aids", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(form.health_aids || []).includes(choice)}
+                            onChange={() => toggleChoice("health_aids", choice)}
+                          />
                           {choice}
                         </label>
                       ))}
@@ -815,14 +957,31 @@ export default function RegistrationPage({
                   </Field>
                   {(form.health_aids || []).includes("Lainnya") && (
                     <Field label="Alat bantu (lainnya)" required>
-                      <input required value={form.health_aids_other} onChange={update("health_aids_other")} placeholder="Tulis alat bantu lain" />
+                      <input
+                        required
+                        value={form.health_aids_other}
+                        onChange={update("health_aids_other")}
+                        placeholder="Tulis alat bantu lain"
+                      />
                     </Field>
                   )}
                   <Field label="Catatan diagnosis kesehatan" as="div">
                     <div className="choice-grid">
-                      {["ADD/ADHD", "Autism", "Speech Delay", "CP", "Lainnya"].map((choice) => (
+                      {[
+                        "ADD/ADHD",
+                        "Autism",
+                        "Speech Delay",
+                        "CP",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.health_notes || []).includes(choice)} onChange={() => toggleChoice("health_notes", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(form.health_notes || []).includes(choice)}
+                            onChange={() =>
+                              toggleChoice("health_notes", choice)
+                            }
+                          />
                           {choice}
                         </label>
                       ))}
@@ -834,8 +993,7 @@ export default function RegistrationPage({
                         ? "Catatan diagnosis kesehatan (lainnya)"
                         : "Catatan kesehatan tambahan"
                     }
-                    required={(form.health_notes || []).includes("Lainnya")}
-                  >
+                    required={(form.health_notes || []).includes("Lainnya")}>
                     <input
                       required={(form.health_notes || []).includes("Lainnya")}
                       value={form.health_notes_other}
@@ -848,15 +1006,25 @@ export default function RegistrationPage({
                     />
                   </Field>
                 </div>
-              </section>
-              <section id="step-kontak-darurat" className="form-card scroll-mt-24">
-                <div className="form-card-title">
-                  <span className="number">03</span>
-                  <div>
-                    <h2>Kontak darurat</h2>
-                    <p>Tambahkan sampai tiga kontak selain orang tua atau wali.</p>
-                  </div>
-                </div>
+              </details>
+              <details id="step-kontak-darurat" className="form-card" closed>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 pb-5 sm:pb-6 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <span className="number">03</span>
+                    <span>
+                      <h1 className="text-[#2D2258] text-base font-bold sm:text-lg">
+                        Kontak Darurat
+                      </h1>
+                      <p className="mt-1 block text-sm font-light text-[#6E6888]">
+                        Informasi kontak darurat dan waktu terapi pilihan.
+                      </p>
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 text-[#524480] transition-transform group-open:rotate-180"
+                  />
+                </summary>
                 <div className="form-grid">
                   <Field label="Nomor kontak darurat">
                     <input
@@ -874,42 +1042,90 @@ export default function RegistrationPage({
                     />
                   </Field>
                   <Field label="Nomor kontak darurat 2">
-                    <input type="tel" value={form.emergency_contact_2_phone} onChange={update("emergency_contact_2_phone")} placeholder="08xxxxxxxxxx" />
+                    <input
+                      type="tel"
+                      value={form.emergency_contact_2_phone}
+                      onChange={update("emergency_contact_2_phone")}
+                      placeholder="08xxxxxxxxxx"
+                    />
                   </Field>
                   <Field label="Hubungan kontak darurat 2">
-                    <input value={form.emergency_contact_2_relation} onChange={update("emergency_contact_2_relation")} placeholder="Contoh: Bibi" />
+                    <input
+                      value={form.emergency_contact_2_relation}
+                      onChange={update("emergency_contact_2_relation")}
+                      placeholder="Contoh: Bibi"
+                    />
                   </Field>
                   <Field label="Nomor kontak darurat 3">
-                    <input type="tel" value={form.emergency_contact_3_phone} onChange={update("emergency_contact_3_phone")} placeholder="08xxxxxxxxxx" />
+                    <input
+                      type="tel"
+                      value={form.emergency_contact_3_phone}
+                      onChange={update("emergency_contact_3_phone")}
+                      placeholder="08xxxxxxxxxx"
+                    />
                   </Field>
                   <Field label="Hubungan kontak darurat 3">
-                    <input value={form.emergency_contact_3_relation} onChange={update("emergency_contact_3_relation")} placeholder="Contoh: Kakek" />
+                    <input
+                      value={form.emergency_contact_3_relation}
+                      onChange={update("emergency_contact_3_relation")}
+                      placeholder="Contoh: Kakek"
+                    />
                   </Field>
                   <Field label="Waktu terapi pilihan">
                     <div className="select-wrap">
-                      <select value={form.preferred_schedule} onChange={update("preferred_schedule")}>
+                      <select
+                        value={form.preferred_schedule}
+                        onChange={update("preferred_schedule")}>
                         <option value="">Pilih waktu</option>
-                        <option>Pagi</option><option>Siang</option><option>Sore</option>
+                        <option>Pagi</option>
+                        <option>Siang</option>
+                        <option>Sore</option>
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                 </div>
-              </section>
-              <section id="step-kebiasaan-kemandirian" className="form-card scroll-mt-24">
-                <div className="form-card-title">
-                  <span className="number">04</span>
-                  <div>
-                    <h2>Kebiasaan dan kemandirian</h2>
-                    <p>Informasi perilaku anak untuk menentukan pendampingan yang tepat.</p>
-                  </div>
-                </div>
+              </details>
+              <details id="step-kebiasaan-kemandirian" className="form-card" closed>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 pb-5 sm:pb-6 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <span className="number">04</span>
+                    <span>
+                      <h1 className="text-[#2D2258] text-base font-bold sm:text-lg">
+                        Kebiasaan dan Kemandirian Anak
+                      </h1>
+                      <p className="mt-1 block text-sm font-light text-[#6E6888]">
+                        Informasi terkait sifat, ekspresi emosi, dan kemandirian
+                        anak.
+                      </p>
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 text-[#524480] transition-transform group-open:rotate-180"
+                  />
+                </summary>
                 <div className="form-grid">
                   <Field label="Sifat kepribadian" as="div">
                     <div className="choice-grid">
-                      {["Pendiam", "Aktif", "Pemalu", "Cepat marah", "Ramah", "Lainnya"].map((choice) => (
+                      {[
+                        "Pendiam",
+                        "Aktif",
+                        "Pemalu",
+                        "Cepat marah",
+                        "Ramah",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.personality_traits || []).includes(choice)} onChange={() => toggleChoice("personality_traits", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(form.personality_traits || []).includes(
+                              choice,
+                            )}
+                            onChange={() =>
+                              toggleChoice("personality_traits", choice)
+                            }
+                          />
                           {choice}
                         </label>
                       ))}
@@ -917,14 +1133,34 @@ export default function RegistrationPage({
                   </Field>
                   {(form.personality_traits || []).includes("Lainnya") && (
                     <Field label="Sifat (lainnya)" required>
-                      <input required value={form.personality_other} onChange={update("personality_other")} placeholder="Tulis sifat lain" />
+                      <input
+                        required
+                        value={form.personality_other}
+                        onChange={update("personality_other")}
+                        placeholder="Tulis sifat lain"
+                      />
                     </Field>
                   )}
                   <Field label="Ekspresi emosi" as="div">
                     <div className="choice-grid">
-                      {["Senang", "Sedih", "Marah", "Cemas", "Sulit mengekspresikan", "Lainnya"].map((choice) => (
+                      {[
+                        "Senang",
+                        "Sedih",
+                        "Marah",
+                        "Cemas",
+                        "Sulit mengekspresikan",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.emotional_expressions || []).includes(choice)} onChange={() => toggleChoice("emotional_expressions", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(
+                              form.emotional_expressions || []
+                            ).includes(choice)}
+                            onChange={() =>
+                              toggleChoice("emotional_expressions", choice)
+                            }
+                          />
                           {choice}
                         </label>
                       ))}
@@ -932,40 +1168,76 @@ export default function RegistrationPage({
                   </Field>
                   {(form.emotional_expressions || []).includes("Lainnya") && (
                     <Field label="Ekspresi emosi (lainnya)" required>
-                      <input required value={form.emotional_other} onChange={update("emotional_other")} placeholder="Tulis ekspresi lain" />
+                      <input
+                        required
+                        value={form.emotional_other}
+                        onChange={update("emotional_other")}
+                        placeholder="Tulis ekspresi lain"
+                      />
                     </Field>
                   )}
                   <Field label="Frekuensi sosialisasi">
                     <div className="select-wrap">
-                      <select value={form.social_frequency} onChange={update("social_frequency")}>
-                        <option value="">Pilih frekuensi</option><option>Sering</option><option>Jarang</option><option>Tidak pernah</option>
+                      <select
+                        value={form.social_frequency}
+                        onChange={update("social_frequency")}>
+                        <option value="">Pilih frekuensi</option>
+                        <option>Sering</option>
+                        <option>Jarang</option>
+                        <option>Tidak pernah</option>
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                   <Field label="Waktu menonton TV">
                     <div className="select-wrap">
-                      <select value={form.tv_hours_per_day} onChange={update("tv_hours_per_day")}>
+                      <select
+                        value={form.tv_hours_per_day}
+                        onChange={update("tv_hours_per_day")}>
                         <option value="">Pilih durasi</option>
-                        {["0 jam", "<1 jam", "1-2 jam", "2-3 jam", ">3 jam"].map((choice) => <option key={choice}>{choice}</option>)}
+                        {[
+                          "0 jam",
+                          "<1 jam",
+                          "1-2 jam",
+                          "2-3 jam",
+                          ">3 jam",
+                        ].map((choice) => (
+                          <option key={choice}>{choice}</option>
+                        ))}
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                   <Field label="Waktu menggunakan gawai">
                     <div className="select-wrap">
-                      <select value={form.gadget_hours_per_day} onChange={update("gadget_hours_per_day")}>
+                      <select
+                        value={form.gadget_hours_per_day}
+                        onChange={update("gadget_hours_per_day")}>
                         <option value="">Pilih durasi</option>
-                        {["0 jam", "<1 jam", "1-2 jam", "2-3 jam", ">3 jam"].map((choice) => <option key={choice}>{choice}</option>)}
+                        {[
+                          "0 jam",
+                          "<1 jam",
+                          "1-2 jam",
+                          "2-3 jam",
+                          ">3 jam",
+                        ].map((choice) => (
+                          <option key={choice}>{choice}</option>
+                        ))}
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
                   </Field>
                   <Field label="Kebiasaan lain">
-                    <input value={form.other_habits} onChange={update("other_habits")} placeholder="Tuliskan kebiasaan penting" />
+                    <input
+                      value={form.other_habits}
+                      onChange={update("other_habits")}
+                      placeholder="Tuliskan kebiasaan penting"
+                    />
                   </Field>
                 </div>
-                <div className="form-section-divider"><span>Kemandirian Anak</span></div>
+                <div className="form-section-divider">
+                  <span>Kemandirian Anak</span>
+                </div>
                 <div className="form-grid">
                   {[
                     ["independence_eating", "Makan"],
@@ -988,9 +1260,24 @@ export default function RegistrationPage({
                   ))}
                   <Field label="Kegiatan bersama keluarga" as="div">
                     <div className="choice-grid">
-                      {["Makan bersama", "Bermain", "Berolahraga", "Beribadah", "Belajar", "Lainnya"].map((choice) => (
+                      {[
+                        "Makan bersama",
+                        "Bermain",
+                        "Berolahraga",
+                        "Beribadah",
+                        "Belajar",
+                        "Lainnya",
+                      ].map((choice) => (
                         <label className="choice-check" key={choice}>
-                          <input type="checkbox" checked={(form.family_activities || []).includes(choice)} onChange={() => toggleChoice("family_activities", choice)} />
+                          <input
+                            type="checkbox"
+                            checked={(form.family_activities || []).includes(
+                              choice,
+                            )}
+                            onChange={() =>
+                              toggleChoice("family_activities", choice)
+                            }
+                          />
                           {choice}
                         </label>
                       ))}
@@ -998,11 +1285,16 @@ export default function RegistrationPage({
                   </Field>
                   {(form.family_activities || []).includes("Lainnya") && (
                     <Field label="Kegiatan keluarga (lainnya)" required>
-                      <input required value={form.family_activities_other} onChange={update("family_activities_other")} placeholder="Tulis kegiatan lain" />
+                      <input
+                        required
+                        value={form.family_activities_other}
+                        onChange={update("family_activities_other")}
+                        placeholder="Tulis kegiatan lain"
+                      />
                     </Field>
                   )}
                 </div>
-              </section>
+              </details>
               <div className="form-footer">
                 <p>
                   <ShieldCheck size={16} /> Data Anda aman dan hanya digunakan
@@ -1016,8 +1308,7 @@ export default function RegistrationPage({
                 <Button
                   className="primary-button bg-[#524480] hover:bg-[#43376B] text-white font-bold py-3 px-6 rounded-full shadow-md"
                   type="submit"
-                  disabled={submitting}
-                >
+                  disabled={submitting}>
                   {submitting
                     ? "Menyimpan..."
                     : isEditing
@@ -1057,15 +1348,13 @@ export default function RegistrationPage({
           role="presentation"
           onClick={() => {
             if (!submitting) setConfirmOpen(false);
-          }}
-        >
+          }}>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="registration-confirm-title"
             className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => {
@@ -1073,8 +1362,7 @@ export default function RegistrationPage({
               }}
               disabled={submitting}
               aria-label="Tutup konfirmasi pendaftaran"
-              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors disabled:opacity-40"
-            >
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors disabled:opacity-40">
               <X size={16} />
             </button>
 
@@ -1084,8 +1372,7 @@ export default function RegistrationPage({
 
             <h2
               id="registration-confirm-title"
-              className="mt-2.5 font-display text-lg font-bold text-[#2D2258]"
-            >
+              className="mt-2.5 font-display text-lg font-bold text-[#2D2258]">
               {isEditing
                 ? "Apakah perubahan data sudah sesuai?"
                 : "Apakah data pendaftaran sudah sesuai?"}
@@ -1122,8 +1409,7 @@ export default function RegistrationPage({
                         : "Belum dipilih"}
                   </p>
                   <p className="text-[11px] text-[#78718E] truncate">
-                    Lahir:{" "}
-                    {form.birth_place ? `${form.birth_place}, ` : ""}
+                    Lahir: {form.birth_place ? `${form.birth_place}, ` : ""}
                     {form.birth_date || "-"}
                   </p>
                 </div>
@@ -1139,7 +1425,9 @@ export default function RegistrationPage({
                 <div>
                   <dt className="text-[#78718E]">Riwayat Alergi</dt>
                   <dd className="font-semibold text-[#2A2345] truncate">
-                    {form.is_allergic ? form.allergy_detail || "Ada" : "Tidak ada"}
+                    {form.is_allergic
+                      ? form.allergy_detail || "Ada"
+                      : "Tidak ada"}
                   </dd>
                 </div>
                 <div>
@@ -1163,16 +1451,14 @@ export default function RegistrationPage({
                 variant="outline"
                 disabled={submitting}
                 onClick={() => setConfirmOpen(false)}
-                className="rounded-full text-xs font-bold"
-              >
+                className="rounded-full text-xs font-bold">
                 Periksa Kembali
               </Button>
               <Button
                 type="button"
                 disabled={submitting}
                 onClick={executeSubmit}
-                className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5"
-              >
+                className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5">
                 <Check size={14} />
                 <span>
                   {submitting

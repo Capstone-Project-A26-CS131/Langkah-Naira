@@ -138,6 +138,8 @@ export default function AuthPage({
 
       if (user.role === "admin") {
         onNavigate("dashboard");
+      } else if (user.role === "employee" || user.role === "therapist") {
+        onNavigate("employee");
       } else {
         onNavigate("portal");
       }

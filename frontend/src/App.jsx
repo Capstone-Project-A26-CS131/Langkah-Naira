@@ -23,6 +23,9 @@ const SchedulePage = lazy(() =>
 const ParentPortalPage = lazy(() =>
   import("./features/parent-portal/pages/ParentPortalPage"),
 );
+const EmployeePortalPage = lazy(() =>
+  import("./features/employee-portal/pages/EmployeePortalPage"),
+);
 const AuthPage = lazy(() => import("./features/auth/pages/AuthPage"));
 
 const VALID_PAGES = new Set([
@@ -35,9 +38,17 @@ const VALID_PAGES = new Set([
   "register",
   "schedule",
   "dashboard",
+  "employee",
 ]);
 const PORTAL_TAB_ROUTES = new Set(["students", "status", "history", "register", "schedule"]);
 const MAX_TIMEOUT_MS = 2147483647;
+const isEmployeeRole = (role) => role === "employee" || role === "therapist";
+const getDefaultPageForRole = (role) => {
+  if (role === "admin") return "dashboard";
+  if (isEmployeeRole(role)) return "employee";
+  if (role === "parent") return "portal";
+  return "auth";
+};
 
 const getPageFromHash = () => {
   const hash = window.location.hash || "";
@@ -50,17 +61,35 @@ const resolveRoute = (requestedPage) => {
   const { hasToken, activeUser } = readValidSession();
 
   if (
-    (requestedPage === "portal" || PORTAL_TAB_ROUTES.has(requestedPage)) &&
-    !hasToken
+    !hasToken &&
+    (requestedPage === "employee" ||
+      requestedPage === "portal" ||
+      PORTAL_TAB_ROUTES.has(requestedPage))
   ) {
     return { page: "auth", portalTab: "students", hashRoute: "auth" };
+  }
+
+  if (requestedPage === "employee") {
+    if (!isEmployeeRole(activeUser?.role)) {
+      const target = getDefaultPageForRole(activeUser?.role);
+      return { page: target, portalTab: "students", hashRoute: target };
+    }
+    return { page: "employee", portalTab: "students", hashRoute: "employee" };
+  }
+
+  if (requestedPage === "portal" || PORTAL_TAB_ROUTES.has(requestedPage)) {
+    if (activeUser?.role !== "parent") {
+      const target = getDefaultPageForRole(activeUser?.role);
+      return { page: target, portalTab: "students", hashRoute: target };
+    }
   }
 
   if (
     requestedPage === "dashboard" &&
     (!hasToken || activeUser?.role !== "admin")
   ) {
-    return { page: "auth", portalTab: "students", hashRoute: "auth" };
+    const target = hasToken ? getDefaultPageForRole(activeUser?.role) : "auth";
+    return { page: target, portalTab: "students", hashRoute: target };
   }
 
   if (requestedPage === "portal" || requestedPage === "students") {
@@ -257,6 +286,7 @@ export default function App() {
         onTabChange={handlePortalTabChange}
       />
     ),
+    employee: <EmployeePortalPage user={user} />,
     register: <RegistrationPage form={form} setForm={setForm} onNavigate={navigate} />,
     schedule: <SchedulePage form={form} onNavigate={navigate} />,
     dashboard: (
@@ -306,13 +336,25 @@ export default function App() {
         onConfirm={handleLogout}
         userName={user?.name || "Orang Tua Siswa"}
         userEmail={user?.email || ""}
-        roleLabel={user?.role === "admin" ? "Admin Naira" : "Orang Tua / Wali"}
+        roleLabel={
+          user?.role === "admin"
+            ? "Admin Naira"
+            : isEmployeeRole(user?.role)
+              ? "Karyawan"
+              : "Orang Tua / Wali"
+        }
         title={
           user?.role === "admin"
             ? "Keluar dari Admin Portal?"
-            : "Keluar dari Akun Orang Tua?"
+            : isEmployeeRole(user?.role)
+              ? "Keluar dari Portal Karyawan?"
+              : "Keluar dari Akun Orang Tua?"
         }
-        description="Pastikan data pendaftaran anak atau pilihan jadwal terapi sudah tersimpan sebelum mengakhiri sesi."
+        description={
+          isEmployeeRole(user?.role)
+            ? "Pastikan perubahan status sesi sudah tersimpan sebelum mengakhiri sesi."
+            : "Pastikan data pendaftaran anak atau pilihan jadwal terapi sudah tersimpan sebelum mengakhiri sesi."
+        }
       />
     </div>
   );

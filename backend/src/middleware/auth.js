@@ -2,6 +2,8 @@ const jwt = require('jsonwebtoken');
 const queryWithRetry = require('../utils/queryWithRetry');
 const { errorResponse } = require('../utils/response');
 
+const normalizeRole = (role) => (role === 'therapist' ? 'employee' : role);
+
 const verifyToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -37,7 +39,7 @@ const authorize = (...allowedRoles) => {
       return errorResponse(res, 'Autentikasi diperlukan sebelum cek hak akses.', 'UNAUTHORIZED', 401);
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!allowedRoles.some((role) => normalizeRole(role) === normalizeRole(req.user.role))) {
       return errorResponse(
         res,
         `Akses terlarang. Role '${req.user.role}' tidak memiliki izin untuk tindakan ini.`,
