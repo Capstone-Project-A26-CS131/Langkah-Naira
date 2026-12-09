@@ -1,54 +1,34 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import {
   AlertTriangle,
   Briefcase,
   CalendarDays,
   CheckCircle2,
   Clock,
-  Eye,
-  EyeOff,
   Mail,
   MapPin,
   Pencil,
   Phone,
   Trash2,
-  UserPlus,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getFriendlyApiError } from "../../../lib/apiError";
 import { SERVICE_META } from "../data/dashboardData";
 import {
   JABATAN_OPTIONS,
   SERVICE_OPTIONS,
   TEACHING_JABATAN,
 } from "../lib/employeeStorage";
-import { getAuthConfig, API_URL } from "../../../lib/backendApi";
-
-const INITIAL_STAFF_FORM = {
-  name: "",
-  email: "",
-  phone: "",
-  password: "",
-  role: "therapist",
-};
 
 export default function TherapistsQuotaSection({
   therapists,
   query = "",
   error = "",
-  onRefreshEmployees,
   onOpenSchedule,
   onEditEmployee,
   onDeleteEmployee,
 }) {
   const [roleFilter, setRoleFilter] = useState("all");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [staffForm, setStaffForm] = useState(INITIAL_STAFF_FORM);
-  const [showPassword, setShowPassword] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState("");
   const [createNotice, setCreateNotice] = useState("");
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
@@ -59,10 +39,9 @@ export default function TherapistsQuotaSection({
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (!createOpen && !editTarget && !deleteTarget) return undefined;
+    if (!editTarget && !deleteTarget) return undefined;
     const handleEsc = (e) => {
       if (e.key !== "Escape") return;
-      if (createOpen && !creating) setCreateOpen(false);
       if (editTarget) {
         setEditTarget(null);
         setEditForm(null);
@@ -71,7 +50,7 @@ export default function TherapistsQuotaSection({
     };
     document.addEventListener("keydown", handleEsc);
     return () => document.removeEventListener("keydown", handleEsc);
-  }, [createOpen, creating, editTarget, deleteTarget]);
+  }, [editTarget, deleteTarget]);
 
   const openEditModal = (emp) => {
     setEditError("");
@@ -126,104 +105,13 @@ export default function TherapistsQuotaSection({
     }
   };
 
-  const handleCreateStaff = async (event) => {
-    event.preventDefault();
-    setCreateError("");
-
-    const trimmedName = staffForm.name.trim();
-    if (trimmedName.length < 3 || trimmedName.length > 150) {
-      setCreateError("Nama minimal 3 karakter (maksimal 150 karakter).");
-      return;
-    }
-    if (
-      staffForm.phone.trim() &&
-      !/^[0-9+() -]{9,20}$/.test(staffForm.phone.trim())
-    ) {
-      setCreateError("Format nomor telepon tidak valid.");
-      return;
-    }
-    if (
-      staffForm.password.length < 6 ||
-      staffForm.password.length > 50 ||
-      !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(staffForm.password)
-    ) {
-      setCreateError(
-        "Password wajib 6–50 karakter serta mengandung huruf besar, huruf kecil, dan angka.",
-      );
-      return;
-    }
-
-    const token =
-      localStorage.getItem("token") || localStorage.getItem("parent_token");
-    if (!token) {
-      setCreateError("Sesi admin tidak ditemukan. Silakan login kembali.");
-      return;
-    }
-
-    setCreating(true);
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
-      const response = await axios.post(
-        `${apiUrl}/api/auth/users`,
-        {
-          name: trimmedName,
-          email: staffForm.email.trim(),
-          password: staffForm.password,
-          phone: staffForm.phone.trim() || null,
-          role: staffForm.role,
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      const created = response.data?.data?.user;
-      if (staffForm.role === "therapist" && created?.id) {
-        const defaultSpecialty = SERVICE_OPTIONS[0];
-        const defaults = SERVICE_META[defaultSpecialty];
-        try {
-          await axios.post(
-            `${apiUrl}/api/therapists`,
-            {
-              user_id: created.id,
-              name: created.name || trimmedName,
-              email: staffForm.email.trim(),
-              phone: staffForm.phone.trim() || null,
-              jabatan: "Guru",
-              specialty: defaultSpecialty,
-              room: defaults.room,
-              schedule_days: defaults.scheduleDays,
-              default_max_slots: defaults.maxSlots,
-            },
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
-        } catch (profileError) {
-          setCreateNotice(
-            `Akun berhasil dibuat, tetapi profil terapis gagal disinkronkan: ${getFriendlyApiError(profileError, "coba muat ulang data.")}`,
-          );
-          await onRefreshEmployees?.();
-          setCreateOpen(false);
-          setStaffForm(INITIAL_STAFF_FORM);
-          return;
-        }
-        await onRefreshEmployees?.();
-      }
-      setCreateOpen(false);
-      setStaffForm(INITIAL_STAFF_FORM);
-      setCreateNotice(
-        `Akun ${created?.role === "admin" ? "Admin" : "Terapis"} (${created?.name || trimmedName}) berhasil dibuat.`,
-      );
-    } catch (error) {
-      setCreateError(getFriendlyApiError(error, "Gagal membuat akun staf."));
-    } finally {
-      setCreating(false);
-    }
-  };
-
   const teachingStaff = therapists.filter((t) => t.canTeach !== false);
   const managementStaff = therapists.filter(
     (t) => t.isManagement ?? t.canTeach === false,
   );
 
   const filteredTherapists = therapists.filter((t) => {
-    const matchesQuery = `${t.name} ${t.jabatan || ""} ${t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
+    const matchesQuery = `${t.name} ${t.displayJabatan || t.jabatan || ""} ${t.specialtyLabel || t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
       .toLowerCase()
       .includes(query.toLowerCase());
     const matchesRole =
@@ -280,17 +168,6 @@ export default function TherapistsQuotaSection({
                 {totalRemaining} Sesi
               </strong>
             </div>
-            <Button
-              type="button"
-              onClick={() => {
-                setCreateError("");
-                setCreateOpen(true);
-              }}
-              className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5 h-11 px-4 whitespace-nowrap shrink-0"
-            >
-              <UserPlus size={14} />
-              <span>Tambah Akun Staf</span>
-            </Button>
           </div>
         </div>
 
@@ -387,8 +264,10 @@ export default function TherapistsQuotaSection({
                         {therapist.name}
                       </h2>
                       <span className="text-xs font-semibold text-[#5B4B9A]">
-                        {therapist.jabatan}
-                        {canTeach && therapist.specialty ? ` · ${therapist.specialty}` : ""}
+                        {therapist.displayJabatan || therapist.jabatan}
+                        {canTeach && (therapist.specialtyLabel || therapist.specialty)
+                          ? ` · ${therapist.specialtyLabel || therapist.specialty}`
+                          : ""}
                       </span>
                     </div>
                   </div>
@@ -412,15 +291,22 @@ export default function TherapistsQuotaSection({
                       </span>
                     </div>
                   ) : (
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
-                        therapist.isPractitioner
-                          ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
-                          : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
-                      }`}
-                    >
-                      {therapist.isPractitioner ? "Praktisi Pendamping" : "Non-Pengajar"}
-                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      {therapist.isManagement && (
+                        <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
+                          Manajemen
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+                          therapist.isPractitioner || therapist.isSchoolTeacher
+                            ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
+                            : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
+                        }`}
+                      >
+                        {therapist.status}
+                      </span>
+                    </div>
                   )}
                 </div>
 
@@ -505,8 +391,10 @@ export default function TherapistsQuotaSection({
                       <p className="flex items-center gap-2">
                         <Briefcase size={13} className="text-[#5B4B9A] shrink-0" />
                         <span>
-                          Jabatan: {therapist.jabatan}
-                          {therapist.specialty ? ` · ${therapist.specialty}` : ""}
+                          Jabatan: {therapist.displayJabatan || therapist.jabatan}
+                          {(therapist.specialtyLabel || therapist.specialty)
+                            ? ` · ${therapist.specialtyLabel || therapist.specialty}`
+                            : ""}
                           {therapist.education ? ` · ${therapist.education}` : ""}
                         </span>
                       </p>
@@ -572,158 +460,6 @@ export default function TherapistsQuotaSection({
           })
         )}
       </div>
-
-      {createOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4"
-          role="presentation"
-          onClick={() => {
-            if (!creating) setCreateOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-staff-title"
-            className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                if (!creating) setCreateOpen(false);
-              }}
-              disabled={creating}
-              aria-label="Tutup modal tambah akun"
-              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors disabled:opacity-40"
-            >
-              <X size={16} />
-            </button>
-
-            <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
-              Manajemen Akun Staf
-            </span>
-            <h2
-              id="create-staff-title"
-              className="mt-2 font-display text-lg font-bold text-[#2D2258]"
-            >
-              Buat Akun Terapis atau Admin
-            </h2>
-            <p className="mt-1 text-xs text-[#6E6888]">
-              Akun terapis dan admin hanya dapat didaftarkan oleh administrator melalui formulir ini.
-            </p>
-
-            <form onSubmit={handleCreateStaff} className="mt-4 space-y-3.5">
-              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-                <span>Role Akun *</span>
-                <select
-                  value={staffForm.role}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({ ...prev, role: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2.5 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                >
-                  <option value="therapist">Terapis (Therapist)</option>
-                  <option value="admin">Administrator (Admin)</option>
-                </select>
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-                <span>Nama Lengkap *</span>
-                <input
-                  required
-                  value={staffForm.name}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({ ...prev, name: e.target.value }))
-                  }
-                  placeholder="Contoh: Rani Sanganram, A.Md"
-                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2.5 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-                <span>Email *</span>
-                <input
-                  required
-                  type="email"
-                  value={staffForm.email}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({ ...prev, email: e.target.value }))
-                  }
-                  placeholder="terapis@lknaira.id"
-                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2.5 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-                <span>Nomor WhatsApp / Telepon</span>
-                <input
-                  type="tel"
-                  value={staffForm.phone}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({ ...prev, phone: e.target.value }))
-                  }
-                  placeholder="0812xxxxxxxx"
-                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2.5 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-                <span>Password Awal *</span>
-                <div className="flex items-center rounded-xl border border-[#DCE8F5] bg-white px-3 focus-within:border-[#524480]">
-                  <input
-                    required
-                    type={showPassword ? "text" : "password"}
-                    value={staffForm.password}
-                    onChange={(e) =>
-                      setStaffForm((prev) => ({ ...prev, password: e.target.value }))
-                    }
-                    placeholder="Min. 6 karakter (huruf besar, kecil & angka)"
-                    className="w-full bg-transparent py-2.5 text-xs font-semibold text-[#2D2258] outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
-                    className="text-slate-400 hover:text-[#524480] p-1"
-                  >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </label>
-
-              {createError && (
-                <p
-                  className="rounded-xl border border-[#FAD7D7] bg-[#FDF2F2] px-3 py-2 text-xs font-semibold text-[#B33939]"
-                  role="alert"
-                >
-                  {createError}
-                </p>
-              )}
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={creating}
-                  onClick={() => setCreateOpen(false)}
-                  className="rounded-full text-xs font-bold"
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5"
-                >
-                  <UserPlus size={14} />
-                  <span>{creating ? "Menyimpan..." : "Buat Akun Staf"}</span>
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {editTarget && editForm && (
         <div
@@ -988,7 +724,7 @@ export default function TherapistsQuotaSection({
             <p className="mt-1.5 text-center text-xs leading-relaxed text-[#6E6888]">
               Anda akan menghapus{" "}
               <b className="text-[#2D2258]">{deleteTarget.name}</b> (
-              {deleteTarget.jabatan}
+              {deleteTarget.displayJabatan || deleteTarget.jabatan}
               {deleteTarget.nip ? ` · NIP ${deleteTarget.nip}` : ""}).
             </p>
             {deleteTarget.isManagement && (

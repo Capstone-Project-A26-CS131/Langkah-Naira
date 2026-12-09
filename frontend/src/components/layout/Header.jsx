@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  CalendarDays,
   ChevronDown,
   History,
   LogOut,
@@ -179,6 +180,13 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
       .join("")
       .toUpperCase();
   };
+  const isAdmin = user?.role === "admin";
+  const isEmployee = user?.role === "employee" || user?.role === "therapist";
+  const roleLabel = isAdmin
+    ? "Admin Naira"
+    : isEmployee
+      ? "Karyawan"
+      : "Orang Tua / Wali";
 
   return (
     <header
@@ -240,7 +248,7 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
                           {user.name || "Pengguna Terdaftar"}
                         </span>
                         <span className="bg-[#FFF6D6] text-[#7A610A] border border-[#FBEEC2] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                          {user.role === "admin" ? "Admin Naira" : "Orang Tua"}
+                          {isAdmin ? "Admin Naira" : isEmployee ? "Karyawan" : "Orang Tua"}
                         </span>
                       </div>
                       <span className="text-[11px] text-[#78718E] block truncate mt-0.5">
@@ -248,7 +256,7 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
                       </span>
                     </div>
                   </div>
-                  {user.role === "admin" ? (
+                  {isAdmin ? (
                     <Button
                       type="button"
                       onClick={() => navigate("dashboard")}
@@ -257,6 +265,30 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
                       <Activity size={15} />
                       Dashboard Admin
                     </Button>
+                  ) : isEmployee ? (
+                    <>
+                      <Button
+                        type="button"
+                        onClick={() => navigate("employee")}
+                        className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
+                      >
+                        <CalendarDays size={15} />
+                        Jadwal Saya
+                      </Button>
+                      {onOpenProfile && (
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onOpenProfile();
+                          }}
+                          className="mobile-nav-pill w-full justify-center gap-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 h-auto text-xs font-bold text-white shadow-sm"
+                        >
+                          <UserRound size={15} />
+                          Profil Saya
+                        </Button>
+                      )}
+                    </>
                   ) : (
                     <>
                       <Button
@@ -346,15 +378,15 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
                       {user.name || "Pengguna Terdaftar"}
                     </span>
                     <span className="text-[10px] text-[#78718E] block truncate mt-0.5">
-                      {user.email || "Orang Tua Siswa"}
+                      {user.email || "Pengguna Langkah Naira"}
                     </span>
                     <span className="inline-block mt-2 bg-[#FFF6D6] text-[#7A610A] border border-[#FBEEC2] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      {user.role === "admin" ? "Admin Naira" : "Orang Tua / Wali"}
+                      {roleLabel}
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    {user.role === "admin" ? (
+                    {isAdmin ? (
                       <Button
                         variant="ghost"
                         onClick={() => navigate("dashboard")}
@@ -363,6 +395,30 @@ export default function Header({ page, user, onNavigate, onOpenProfile, onLogout
                         <Activity size={15} className="text-[#524480]" />
                         <span>Dashboard Admin</span>
                       </Button>
+                    ) : isEmployee ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          onClick={() => navigate("employee")}
+                          className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#F3EEFA] transition-colors h-auto"
+                        >
+                          <CalendarDays size={15} className="text-[#524480]" />
+                          <span>Jadwal Saya</span>
+                        </Button>
+                        {onOpenProfile && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setProfileOpen(false);
+                              onOpenProfile();
+                            }}
+                            className="w-full flex justify-start items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#2A2345] hover:bg-[#F3EEFA] transition-colors h-auto"
+                          >
+                            <UserRound size={15} className="text-[#524480]" />
+                            <span>Profil Saya</span>
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       <>
                         <Button

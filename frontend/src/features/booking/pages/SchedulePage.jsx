@@ -164,8 +164,17 @@ export default function SchedulePage({
 
   const activePhotoSrc = resolvePhotoSrc(activeStudent.photo_url, apiUrl);
   const activeStudentName = activeStudent.full_name;
-  const activeService = activeTherapist?.specialty || "—";
-  const activeRoom = activeTherapist?.room || "—";
+  const selectedWeekday = selected.isoDate
+    ? new Date(`${selected.isoDate}T00:00:00.000Z`).getUTCDay()
+    : -1;
+  const activeServiceSchedule = activeTherapist?.serviceSchedules?.find(
+    (schedule) => schedule.dayOfWeek === selectedWeekday,
+  );
+  const hasServiceSchedules = Boolean(activeTherapist?.serviceSchedules?.length);
+  const activeService = activeServiceSchedule?.serviceType ||
+    (hasServiceSchedules ? "Tidak ada layanan terjadwal" : activeTherapist?.specialty || "—");
+  const activeRoom = activeServiceSchedule?.room ||
+    (hasServiceSchedules ? "—" : activeTherapist?.room || "—");
 
   const selectedStartTime = extractStartTime(selected.time);
   const selectedServerSlot = serverSlots.find(
@@ -444,7 +453,7 @@ export default function SchedulePage({
             >
               {teachingEmployees.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.specialty})
+                  {t.name} ({t.specialtyLabel || t.specialty})
                 </option>
               ))}
             </select>
