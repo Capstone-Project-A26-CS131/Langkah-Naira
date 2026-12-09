@@ -75,6 +75,18 @@ def _clean(text: str) -> str | None:
     return cleaned or None
 
 
+def _clean_no_digits(text: str) -> str | None:
+    """Seperti _clean, tetapi nilai yang memuat angka dibuang.
+
+    Nama dan tempat lahir tidak berisi angka; nilai seperti "12-03-2016" di kolom
+    tempat lahir adalah salah label (tanggal terbaca sebagai tempat), lebih baik null.
+    """
+    cleaned = _clean(text)
+    if cleaned is None or any(ch.isdigit() for ch in cleaned):
+        return None
+    return cleaned
+
+
 def normalize_phone(text: str) -> str | None:
     """[ASUMSI 1] '+62 812-0000-0012' / '62812...' / '0812 0000 0012' -> '081200000012'."""
     compact = re.sub(r"[\s().-]", "", text)
@@ -195,8 +207,8 @@ def normalize_living_with(text: str) -> str | None:
 
 
 _NORMALIZERS = {
-    "CHILD_NAME": _clean,
-    "BIRTH_PLACE": _clean,
+    "CHILD_NAME": _clean_no_digits,
+    "BIRTH_PLACE": _clean_no_digits,
     "DIAGNOSIS": _clean,  # format label "Keluhan:/Diagnosis ..." belum diputuskan
     "BIRTH_DATE": lambda s: normalize_date(_clean(s) or ""),
     "LIVING_WITH": normalize_living_with,

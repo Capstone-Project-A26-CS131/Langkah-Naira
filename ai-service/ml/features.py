@@ -9,7 +9,9 @@ Dua konfigurasi, supaya nanti bisa dibandingkan dengan metrik yang sama:
   - use_lexicon=True  -> dasar + daftar kata (bulan, kekerabatan, kondisi)
 
 Daftar kata di bawah ditulis sendiri dari istilah umum (nama bulan, kerabat,
-dan kategori kondisi yang disebut di Project Plan). Bukan data siswa.
+kategori kondisi yang disebut di Project Plan, kota). Bukan data siswa.
+Daftar disusun setelah melihat data DS, jadi mengandung kosakata yang dijumpai di sana.
+Akhiran -nya dibuang saat mencocokkan ("papanya" dianggap "papa").
 """
 
 import re
@@ -24,22 +26,46 @@ MONTHS = frozenset({
 })
 
 KINSHIP = frozenset({
-    "ayah", "ibu", "bapak", "papa", "mama", "bunda", "orang", "tua", "kedua",
-    "paman", "om", "bibi", "tante", "kakek", "nenek", "saudara", "kandung",
-    "kerabat", "angkat", "wali", "kakak", "adik",
+    "ayah", "ibu", "bapak", "papa", "papah", "papi", "mama", "mamah", "mami", "bunda",
+    "ibunda", "ayahanda", "abah", "abi", "orang", "ortu", "tua", "kedua", "lengkap",
+    "paman", "om", "oom", "pakde", "paklik", "bibi", "tante", "bulek", "bude", "budhe",
+    "kakek", "nenek", "eyang", "kakung", "mbah", "uti", "oma", "opa", "akung", "aki", "nini",
+    "saudara", "kandung", "kerabat", "jauh", "angkat", "wali", "pengasuh", "babysitter",
+    "panti", "asuhan", "kakak", "abang", "adik", "adek",
 })
 
+# "wicara" sengaja tidak ada: "terapi wicara" adalah nama layanan, bukan keluhan.
+# "cp" dipertahankan, tetapi di pesan nyata juga dipakai sebagai singkatan contact person;
+# konteks (angka telepon di sebelahnya) yang membedakannya.
 CONDITIONS = frozenset({
-    "autis", "autisme", "autism", "adhd", "add", "cerebral", "palsy", "cp",
-    "speech", "delay", "bicara", "wicara", "terlambat", "hiperaktif",
+    "autis", "autisme", "autism", "autistik", "asd", "adhd", "add", "cerebral", "palsy", "cp",
+    "speech", "delay", "developmental", "global", "bicara", "terlambat", "keterlambatan",
+    "hiperaktif", "hiperaktivitas", "disleksia", "dyslexia", "tantrum", "sensory", "gangguan",
+    "motorik", "konsentrasi", "fokus", "merespon", "respon", "down", "syndrome",
 })
 
 # Kata pemicu: kata di sekitar nilai yang sering menandai jenis field.
 TRIGGERS = frozenset({
-    "nama", "anak", "lahir", "lahirnya", "di", "tinggal", "bersama", "dengan",
-    "nomor", "no", "hp", "wa", "whatsapp", "kontak", "telepon", "keluhan",
-    "diagnosa", "diagnosis", "tanggal", "tgl", "kota",
+    "nama", "namanya", "anak", "an", "atas", "buat", "daftar", "daftarin", "daftarkan",
+    "lahir", "lahirnya", "lhr", "ttl", "tgl", "tggl", "tanggal", "tempat", "kota", "asal", "kelahiran",
+    "di", "tinggal", "bersama", "dengan", "dgn", "sm", "sama", "domisili", "domisil", "diasuh", "ikut",
+    "nomor", "no", "hp", "wa", "whatsapp", "kontak", "telepon", "telp", "cp",
+    "keluhan", "diagnosa", "diagnosis", "kondisi", "kondisinya", "catatan",
 })
+
+# Daftar kota dan singkatan lazim. DISUSUN SENDIRI dari pengetahuan umum dan dari
+# contoh data latih; BUKAN daftar resmi. Di README harus ditulis demikian, atau
+# diganti daftar resmi (mis. BPS/Kemendagri) bila dipakai sebagai sumber.
+CITIES = frozenset({
+    "jakarta", "bekasi", "bogor", "depok", "tangerang", "bandung", "surabaya", "semarang",
+    "yogyakarta", "medan", "malang", "karawang", "cikarang", "cibubur", "cibitung", "serang",
+    "cilegon", "lampung", "palembang", "makassar", "denpasar", "padang", "balikpapan",
+    "pontianak", "banjarmasin", "manado", "solo", "surakarta", "cirebon", "sukabumi",
+    "purwakarta", "subang", "bintaro", "pamulang", "ciputat", "serpong", "cileungsi", "cibinong",
+    "jkt", "jaksel", "jaktim", "jakbar", "jakut", "jakpus", "bks", "bdg", "bgr", "dpk", "tgr",
+    "tangsel", "tng", "sby", "smg", "mlg", "mdn", "plg", "mks", "jogja", "yogya",
+})
+REGION_WORDS = frozenset({"selatan", "utara", "barat", "timur", "pusat", "tengah"})
 
 _DATE_NUMERIC = re.compile(r"^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}$")
 _PHONE_LIKE = re.compile(r"^(?:\+?62|0)8\d(?:[-.]?\d){6,12}$")
@@ -67,6 +93,11 @@ def word_shape(word: str) -> str:
     return "".join(folded)
 
 
+def _in(vocab: frozenset, lower: str) -> bool:
+    """Ada di daftar kata, dengan atau tanpa akhiran -nya."""
+    return lower in vocab or (lower.endswith("nya") and lower[:-3] in vocab)
+
+
 def _own_features(word: str, use_lexicon: bool) -> dict:
     lower = word.lower()
     feats = {
@@ -86,9 +117,11 @@ def _own_features(word: str, use_lexicon: bool) -> dict:
     }
     if use_lexicon:
         feats["is_month"] = lower in MONTHS
-        feats["is_kinship"] = lower in KINSHIP
-        feats["is_condition"] = lower in CONDITIONS
-        feats["is_trigger"] = lower in TRIGGERS
+        feats["is_kinship"] = _in(KINSHIP, lower)
+        feats["is_condition"] = _in(CONDITIONS, lower)
+        feats["is_trigger"] = _in(TRIGGERS, lower)
+        feats["is_city"] = lower in CITIES
+        feats["is_region_word"] = lower in REGION_WORDS
     return feats
 
 
@@ -103,7 +136,7 @@ def token_features(tokens: list[Token], i: int, use_lexicon: bool = False) -> di
             for key, value in _own_features(tokens[j].text, use_lexicon).items():
                 # Hanya sebagian fitur tetangga yang dipakai, agar tidak membengkak.
                 if key in ("lower", "shape", "is_title", "is_digit", "is_month",
-                           "is_kinship", "is_condition", "is_trigger"):
+                           "is_kinship", "is_condition", "is_trigger", "is_city", "is_region_word"):
                     feats[f"{tag}:{key}"] = value
         else:
             feats["BOS" if offset == -1 else "EOS"] = True

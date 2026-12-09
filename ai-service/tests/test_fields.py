@@ -169,3 +169,17 @@ def test_living_with_ambigu_atau_campuran_jadi_none():
     assert normalize_living_with("eyang") is None  # kakek atau nenek?
     assert normalize_living_with("ibu dan nenek") is None  # dua pihak berbeda
     assert normalize_living_with("kakek nenek") is None
+
+
+def test_nama_atau_tempat_berisi_angka_dibuang_jadi_none():
+    text = "anak 12-03-2016 lahir di Bekasi2"
+    for value, label in (("12-03-2016", "CHILD_NAME"), ("Bekasi2", "BIRTH_PLACE")):
+        out = assemble_fields(text, [span_of(text, value, label)])
+        field = "child_name" if label == "CHILD_NAME" else "birth_place"
+        assert out[field] is None
+
+
+def test_diagnosis_boleh_berisi_angka_dan_nama_biasa_tetap_lolos():
+    text = "anak saya Budi, kondisinya tipe 2"
+    out = assemble_fields(text, [span_of(text, "Budi", "CHILD_NAME"), span_of(text, "tipe 2", "DIAGNOSIS")])
+    assert out["child_name"] == "Budi" and out["special_needs_diagnosis"] == "tipe 2"
