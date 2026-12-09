@@ -190,6 +190,21 @@ const getAllStudents = async (req, res, next) => {
   }
 };
 
+const getUnlinkedStudents = async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, status
+       FROM students
+       WHERE parent_id IS NULL
+         AND deleted_at IS NULL
+       ORDER BY created_at DESC`,
+    );
+    return successResponse(res, 'Daftar siswa yang belum tertaut ke akun parent berhasil diambil.', result.rows);
+  } catch (err) {
+    next(err);
+  }
+};
+
 const getStudentById = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -445,6 +460,7 @@ module.exports = {
   registerStudent,
   getMyStudents,
   getAllStudents,
+  getUnlinkedStudents,
   getStudentById,
   updateStudent,
   uploadStudentPhoto,

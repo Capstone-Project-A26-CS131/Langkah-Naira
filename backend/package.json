@@ -7,6 +7,7 @@
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
     "db:reset": "node scripts/reset_db.js",
+    "db:import-ds-employees": "node scripts/import_ds_employees.js",
     "test": "jest --runInBand --detectOpenHandles --forceExit"
   },
   "dependencies": {

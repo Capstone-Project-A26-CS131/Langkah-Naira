@@ -104,6 +104,16 @@ cp .env.example .env
 npm run dev
 ```
 
+Untuk validasi roster karyawan DS, jalankan dry-run dari folder `backend/`:
+```bash
+npm run db:import-ds-employees
+```
+Setelah memeriksa ringkasan hasilnya, impor atau sinkronkan profil ke database yang ditentukan oleh `DATABASE_URL`:
+```bash
+npm run db:import-ds-employees -- --apply
+```
+Impor ini memperbarui profil berdasarkan NIP, menonaktifkan profil di luar roster tanpa menghapus histori/relasi, tidak membuat akun login, dan menggunakan `Belum ditentukan` jika jadwal kerja tidak tersedia di dataset. M. Syahdilah Fikri disimpan sebagai Wakasek dengan peran tambahan Guru dan jadwal layanan terapi. Mardiawati dan Ferdy Muzzamil tetap memakai jabatan Prompter dan Konsultan dari dataset, dengan label tambahan Manajemen.
+
 ### 4. AI Service (`ai-service/`)
 ```bash
 cd ai-service
