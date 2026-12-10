@@ -60,15 +60,15 @@ function mapTherapist(row, index = 0) {
     : [row.specialty].filter(Boolean);
   const displayJabatan = [jabatan, ...additionalRoles].join(" · ");
   const canTeach =
-    normalizedRole === "guru" ||
+    ["guru", "prompter", "konsultan"].includes(normalizedRole) ||
     (serviceSchedules.length > 0 &&
-      additionalRoles.some((role) => role.toLowerCase() === "guru"));
+      additionalRoles.some((role) => ["guru", "prompter", "konsultan"].includes(role.toLowerCase())));
   const isPractitioner =
     ["guru", "prompter", "konsultan"].includes(normalizedRole) || canTeach;
   const isManagement =
-    ["wakasek", "kepsek", "ketua yayasan"].includes(normalizedRole) ||
+    ["wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(normalizedRole) ||
     additionalRoles.some((role) =>
-      ["manajemen", "wakasek", "kepsek", "ketua yayasan"].includes(role.toLowerCase()),
+      ["manajemen", "wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(role.toLowerCase()),
     );
   const isSchoolTeacher =
     !serviceSchedules.length &&

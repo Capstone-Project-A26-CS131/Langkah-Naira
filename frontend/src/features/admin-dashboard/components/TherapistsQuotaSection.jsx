@@ -64,7 +64,8 @@ export default function TherapistsQuotaSection({
       education: emp.education || "",
       specialty: emp.specialty || SERVICE_OPTIONS[0],
       room: emp.room || SERVICE_META[SERVICE_OPTIONS[0]].room,
-      scheduleDays: emp.scheduleDays || SERVICE_META[SERVICE_OPTIONS[0]].scheduleDays,
+      scheduleDays:
+        emp.scheduleDays || SERVICE_META[SERVICE_OPTIONS[0]].scheduleDays,
       maxSlots: emp.maxSlots || 16,
     });
   };
@@ -105,18 +106,19 @@ export default function TherapistsQuotaSection({
     }
   };
 
-  const teachingStaff = therapists.filter((t) => t.canTeach !== false);
+  const teachingStaff = therapists.filter((t) => t.canTeach !== false && !t.isManagement);
   const managementStaff = therapists.filter(
     (t) => t.isManagement ?? t.canTeach === false,
   );
 
   const filteredTherapists = therapists.filter((t) => {
-    const matchesQuery = `${t.name} ${t.displayJabatan || t.jabatan || ""} ${t.specialtyLabel || t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
-      .toLowerCase()
-      .includes(query.toLowerCase());
+    const matchesQuery =
+      `${t.name} ${t.displayJabatan || t.jabatan || ""} ${t.specialtyLabel || t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
+        .toLowerCase()
+        .includes(query.toLowerCase());
     const matchesRole =
       roleFilter === "all" ||
-      (roleFilter === "teaching" && t.canTeach !== false) ||
+      (roleFilter === "teaching" && t.canTeach !== false && !t.isManagement) ||
       (roleFilter === "management" && (t.isManagement ?? t.canTeach === false));
     return matchesQuery && matchesRole;
   });
@@ -134,10 +136,13 @@ export default function TherapistsQuotaSection({
               Daftar Karyawan &amp; Kapasitas Terapis
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              Kelola profil karyawan dan ketersediaan terapis untuk penjadwalan sesi.
+              Kelola profil karyawan dan ketersediaan terapis untuk penjadwalan
+              sesi.
             </p>
             {error && (
-              <p className="mt-2 text-xs font-semibold text-red-600" role="alert">
+              <p
+                className="mt-2 text-xs font-semibold text-red-600"
+                role="alert">
                 {error}
               </p>
             )}
@@ -175,7 +180,8 @@ export default function TherapistsQuotaSection({
           <CalendarDays size={16} className="mt-0.5 shrink-0 text-[#0077B6]" />
           <p className="text-xs leading-relaxed text-[#5D5877]">
             Jadwal sesi dibuat otomatis dari hari dan jam kerja terapis. Atur
-            ketersediaannya lewat tombol <strong>Edit</strong> pada kartu karyawan.
+            ketersediaannya lewat tombol <strong>Edit</strong> pada kartu
+            karyawan.
           </p>
         </div>
 
@@ -200,8 +206,7 @@ export default function TherapistsQuotaSection({
                   roleFilter === tab.id
                     ? "bg-[#524480] text-white shadow-xs"
                     : "bg-[#F4F5FA] text-[#6E698A] hover:bg-[#EAE8F5] hover:text-[#2D2258]"
-                }`}
-              >
+                }`}>
                 {tab.label}
               </button>
             ))}
@@ -218,8 +223,7 @@ export default function TherapistsQuotaSection({
               type="button"
               onClick={() => setCreateNotice("")}
               aria-label="Tutup pemberitahuan"
-              className="text-[#1E974B]/70 hover:text-[#1E974B]"
-            >
+              className="text-[#1E974B]/70 hover:text-[#1E974B]">
               <X size={14} />
             </button>
           </div>
@@ -250,13 +254,11 @@ export default function TherapistsQuotaSection({
             return (
               <article
                 key={therapist.id}
-                className="bg-white rounded-2xl p-5 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)] flex flex-col justify-between gap-4"
-              >
+                className="bg-white rounded-2xl p-5 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)] flex flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-11 h-11 rounded-2xl font-bold text-xs flex items-center justify-center shrink-0 ${therapist.accentCls}`}
-                    >
+                      className={`w-11 h-11 rounded-2xl font-bold text-xs flex items-center justify-center shrink-0 ${therapist.accentCls}`}>
                       {therapist.initials}
                     </div>
                     <div className="min-w-0">
@@ -265,7 +267,8 @@ export default function TherapistsQuotaSection({
                       </h2>
                       <span className="text-xs font-semibold text-[#5B4B9A]">
                         {therapist.displayJabatan || therapist.jabatan}
-                        {canTeach && (therapist.specialtyLabel || therapist.specialty)
+                        {canTeach &&
+                        (therapist.specialtyLabel || therapist.specialty)
                           ? ` · ${therapist.specialtyLabel || therapist.specialty}`
                           : ""}
                       </span>
@@ -274,17 +277,21 @@ export default function TherapistsQuotaSection({
 
                   {canTeach ? (
                     <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                      {therapist.isManagement && (
+                      {["Ferdy Muzzamil, M.Psi., Psikolog", "Mardiawati"].includes(therapist.name) ? (
+                        <span className="rounded-full bg-[#EBF8FF] border border-[#BAE6FD] px-2.5 py-1 text-[10px] font-bold text-[#0077B6]">
+                          Pendamping
+                        </span>
+                      ) : therapist.isManagement ? (
                         <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
                           Manajemen
                         </span>
-                      )}
+                      ) : null}
                       <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${isFull
-                          ? "bg-[#FDF2F2] text-[#B33939]"
-                          : "bg-[#E9F9EF] text-[#1E974B]"
-                          }`}
-                      >
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                          isFull
+                            ? "bg-[#FDF2F2] text-[#B33939]"
+                            : "bg-[#E9F9EF] text-[#1E974B]"
+                        }`}>
                         {isFull
                           ? "Kapasitas Penuh"
                           : `Tersisa ${remaining} Sesi`}
@@ -302,8 +309,7 @@ export default function TherapistsQuotaSection({
                           therapist.isPractitioner || therapist.isSchoolTeacher
                             ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
                             : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
-                        }`}
-                      >
+                        }`}>
                         {therapist.status}
                       </span>
                     </div>
@@ -329,7 +335,8 @@ export default function TherapistsQuotaSection({
                           Kapasitas Sesi Mendatang
                         </span>
                         <span className="text-[#2D2258]">
-                          {therapist.usedSlots}/{therapist.maxSlots} sesi ({pct}%)
+                          {therapist.usedSlots}/{therapist.maxSlots} sesi ({pct}
+                          %)
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-[#F1F2F8] overflow-hidden">
@@ -351,8 +358,7 @@ export default function TherapistsQuotaSection({
                             variant="outline"
                             size="sm"
                             onClick={() => openEditModal(therapist)}
-                            className="h-8 rounded-full border-[#BCE0F5] px-3 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF] gap-1"
-                          >
+                            className="h-8 rounded-full border-[#BCE0F5] px-3 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF] gap-1">
                             <Pencil size={12} />
                             <span>Edit</span>
                           </Button>
@@ -367,8 +373,7 @@ export default function TherapistsQuotaSection({
                               setDeleteTarget(therapist);
                             }}
                             aria-label={`Hapus ${therapist.name}`}
-                            className="h-8 w-8 rounded-full border-[#FAD7D7] p-0 text-[#B33939] hover:bg-[#FDF2F2]"
-                          >
+                            className="h-8 w-8 rounded-full border-[#FAD7D7] p-0 text-[#B33939] hover:bg-[#FDF2F2]">
                             <Trash2 size={13} />
                           </Button>
                         )}
@@ -377,8 +382,7 @@ export default function TherapistsQuotaSection({
                           variant="outline"
                           size="sm"
                           onClick={onOpenSchedule}
-                          className="h-8 rounded-full border-[#E5E7F1] px-3.5 text-xs font-bold text-[#524480] hover:bg-[#F3EEFA] gap-1.5"
-                        >
+                          className="h-8 rounded-full border-[#E5E7F1] px-3.5 text-xs font-bold text-[#524480] hover:bg-[#F3EEFA] gap-1.5">
                           <CalendarDays size={13} />
                           <span>Jadwal</span>
                         </Button>
@@ -389,18 +393,27 @@ export default function TherapistsQuotaSection({
                   <>
                     <div className="space-y-1.5 text-xs text-[#6E698A]">
                       <p className="flex items-center gap-2">
-                        <Briefcase size={13} className="text-[#5B4B9A] shrink-0" />
+                        <Briefcase
+                          size={13}
+                          className="text-[#5B4B9A] shrink-0"
+                        />
                         <span>
-                          Jabatan: {therapist.displayJabatan || therapist.jabatan}
-                          {(therapist.specialtyLabel || therapist.specialty)
+                          Jabatan:{" "}
+                          {therapist.displayJabatan || therapist.jabatan}
+                          {therapist.specialtyLabel || therapist.specialty
                             ? ` · ${therapist.specialtyLabel || therapist.specialty}`
                             : ""}
-                          {therapist.education ? ` · ${therapist.education}` : ""}
+                          {therapist.education
+                            ? ` · ${therapist.education}`
+                            : ""}
                         </span>
                       </p>
                       {therapist.phone && (
                         <p className="flex items-center gap-2">
-                          <Phone size={13} className="text-[#0077B6] shrink-0" />
+                          <Phone
+                            size={13}
+                            className="text-[#0077B6] shrink-0"
+                          />
                           <span>{therapist.phone}</span>
                         </p>
                       )}
@@ -415,7 +428,9 @@ export default function TherapistsQuotaSection({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F5FA] pt-3 text-[11px] text-[#8E89A8]">
                       <div>
                         <span className="font-mono text-[10px] font-semibold block">
-                          {therapist.nip ? `NIP ${therapist.nip}` : therapist.id}
+                          {therapist.nip
+                            ? `NIP ${therapist.nip}`
+                            : therapist.id}
                         </span>
                         {therapist.joinedAt && (
                           <span className="text-[10px]">
@@ -430,8 +445,7 @@ export default function TherapistsQuotaSection({
                             variant="outline"
                             size="sm"
                             onClick={() => openEditModal(therapist)}
-                            className="h-8 rounded-full border-[#BCE0F5] px-3 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF] gap-1"
-                          >
+                            className="h-8 rounded-full border-[#BCE0F5] px-3 text-xs font-bold text-[#0077B6] hover:bg-[#F0F8FF] gap-1">
                             <Pencil size={12} />
                             <span>Edit</span>
                           </Button>
@@ -446,8 +460,7 @@ export default function TherapistsQuotaSection({
                               setDeleteTarget(therapist);
                             }}
                             aria-label={`Hapus ${therapist.name}`}
-                            className="h-8 w-8 rounded-full border-[#FAD7D7] p-0 text-[#B33939] hover:bg-[#FDF2F2]"
-                          >
+                            className="h-8 w-8 rounded-full border-[#FAD7D7] p-0 text-[#B33939] hover:bg-[#FDF2F2]">
                             <Trash2 size={13} />
                           </Button>
                         )}
@@ -468,15 +481,13 @@ export default function TherapistsQuotaSection({
           onClick={() => {
             setEditTarget(null);
             setEditForm(null);
-          }}
-        >
+          }}>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-employee-title"
             className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => {
@@ -484,8 +495,7 @@ export default function TherapistsQuotaSection({
                 setEditForm(null);
               }}
               aria-label="Tutup modal edit karyawan"
-              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
-            >
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors">
               <X size={16} />
             </button>
 
@@ -494,8 +504,7 @@ export default function TherapistsQuotaSection({
             </span>
             <h2
               id="edit-employee-title"
-              className="mt-2 font-display text-lg font-bold text-[#2D2258]"
-            >
+              className="mt-2 font-display text-lg font-bold text-[#2D2258]">
               Perbarui Profil {editTarget.name}
             </h2>
             <p className="mt-1 text-xs text-[#6E6888]">
@@ -531,7 +540,8 @@ export default function TherapistsQuotaSection({
                   className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
                 />
                 <small className="text-[10px] font-medium text-[#7B7696]">
-                  Sistem membentuk sesi 60 menit berdasarkan hari dan jam kerja ini.
+                  Sistem membentuk sesi 60 menit berdasarkan hari dan jam kerja
+                  ini.
                 </small>
               </label>
 
@@ -552,10 +562,12 @@ export default function TherapistsQuotaSection({
                   <select
                     value={editForm.jabatan}
                     onChange={(e) =>
-                      setEditForm((prev) => ({ ...prev, jabatan: e.target.value }))
+                      setEditForm((prev) => ({
+                        ...prev,
+                        jabatan: e.target.value,
+                      }))
                     }
-                    className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                  >
+                    className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]">
                     {JABATAN_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
@@ -572,7 +584,10 @@ export default function TherapistsQuotaSection({
                     type="email"
                     value={editForm.email}
                     onChange={(e) =>
-                      setEditForm((prev) => ({ ...prev, email: e.target.value }))
+                      setEditForm((prev) => ({
+                        ...prev,
+                        email: e.target.value,
+                      }))
                     }
                     placeholder="email@lknaira.id"
                     className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
@@ -585,7 +600,10 @@ export default function TherapistsQuotaSection({
                     type="tel"
                     value={editForm.phone}
                     onChange={(e) =>
-                      setEditForm((prev) => ({ ...prev, phone: e.target.value }))
+                      setEditForm((prev) => ({
+                        ...prev,
+                        phone: e.target.value,
+                      }))
                     }
                     placeholder="08xxxxxxxxxx"
                     className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
@@ -613,8 +631,7 @@ export default function TherapistsQuotaSection({
                           scheduleDays: meta?.scheduleDays || prev.scheduleDays,
                         }));
                       }}
-                      className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
-                    >
+                      className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]">
                       {SERVICE_OPTIONS.map((spec) => (
                         <option key={spec} value={spec}>
                           {spec}
@@ -630,7 +647,10 @@ export default function TherapistsQuotaSection({
                         required
                         value={editForm.room}
                         onChange={(e) =>
-                          setEditForm((prev) => ({ ...prev, room: e.target.value }))
+                          setEditForm((prev) => ({
+                            ...prev,
+                            room: e.target.value,
+                          }))
                         }
                         className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]"
                       />
@@ -660,8 +680,7 @@ export default function TherapistsQuotaSection({
               {editError && (
                 <p
                   className="rounded-xl border border-[#FAD7D7] bg-[#FDF2F2] px-3 py-2 text-xs font-semibold text-[#B33939]"
-                  role="alert"
-                >
+                  role="alert">
                   {editError}
                 </p>
               )}
@@ -674,14 +693,12 @@ export default function TherapistsQuotaSection({
                     setEditTarget(null);
                     setEditForm(null);
                   }}
-                  className="rounded-full text-xs font-bold"
-                >
+                  className="rounded-full text-xs font-bold">
                   Batal
                 </Button>
                 <Button
                   type="submit"
-                  className="rounded-full bg-[#524480] hover:bg-[#3E3263] text-white text-xs font-bold shadow-sm"
-                >
+                  className="rounded-full bg-[#524480] hover:bg-[#3E3263] text-white text-xs font-bold shadow-sm">
                   Simpan Perubahan
                 </Button>
               </div>
@@ -694,21 +711,18 @@ export default function TherapistsQuotaSection({
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4"
           role="presentation"
-          onClick={() => setDeleteTarget(null)}
-        >
+          onClick={() => setDeleteTarget(null)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-employee-title"
             className="w-full max-w-sm rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative"
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => setDeleteTarget(null)}
               aria-label="Tutup konfirmasi hapus karyawan"
-              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
-            >
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors">
               <X size={16} />
             </button>
 
@@ -717,8 +731,7 @@ export default function TherapistsQuotaSection({
             </div>
             <h2
               id="delete-employee-title"
-              className="text-center font-display text-base font-bold text-[#2D2258]"
-            >
+              className="text-center font-display text-base font-bold text-[#2D2258]">
               Hapus Data Karyawan?
             </h2>
             <p className="mt-1.5 text-center text-xs leading-relaxed text-[#6E6888]">
@@ -729,14 +742,14 @@ export default function TherapistsQuotaSection({
             </p>
             {deleteTarget.isManagement && (
               <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                Perhatian: Karyawan ini termasuk dalam jajaran Manajemen &amp; Staf inti.
+                Perhatian: Karyawan ini termasuk dalam jajaran Manajemen &amp;
+                Staf inti.
               </p>
             )}
             {deleteError && (
               <p
                 className="mt-3 rounded-xl border border-[#FAD7D7] bg-[#FDF2F2] px-3 py-2 text-xs font-semibold text-[#B33939]"
-                role="alert"
-              >
+                role="alert">
                 {deleteError}
               </p>
             )}
@@ -746,15 +759,13 @@ export default function TherapistsQuotaSection({
                 type="button"
                 variant="outline"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-full text-xs font-bold px-5"
-              >
+                className="rounded-full text-xs font-bold px-5">
                 Batal
               </Button>
               <Button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="rounded-full bg-[#D93838] hover:bg-[#B32828] text-white text-xs font-bold px-5 gap-1.5"
-              >
+                className="rounded-full bg-[#D93838] hover:bg-[#B32828] text-white text-xs font-bold px-5 gap-1.5">
                 <Trash2 size={13} />
                 <span>Ya, Hapus</span>
               </Button>
