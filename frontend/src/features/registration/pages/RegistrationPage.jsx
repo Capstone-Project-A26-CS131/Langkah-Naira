@@ -561,7 +561,7 @@ export default function RegistrationPage({
                   setForm((current) => ({ ...current, ...patch }))
                 }
               />
-              <details className="form-card" closed>
+              <details className="form-card" open>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 pb-5 sm:pb-6 [&::-webkit-details-marker]:hidden">
                   <span className="flex items-center gap-2">
                     <span className="number">01</span>

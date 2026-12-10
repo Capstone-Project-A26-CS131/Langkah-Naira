@@ -22,16 +22,15 @@ import { useBookings } from "../../booking/lib/bookingStorage";
 import { useEmployees } from "../lib/employeeStorage";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
-import StatCardsGrid from "../components/StatCardsGrid";
 import AttendanceCalendarCard from "../components/AttendanceCalendarCard";
 import ActivitiesFeedCard from "../components/ActivitiesFeedCard";
-import ProgramPerformanceCard from "../components/ProgramPerformanceCard";
 import TopStudentsCard from "../components/TopStudentsCard";
 import StudentTableSection from "../components/StudentTableSection";
 import StudentVerifyModal from "../components/StudentVerifyModal";
 import AccountManagementSection from "../components/AccountManagementSection";
 import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
 import StreamlitDashboardSection from "../components/StreamlitDashboardSection";
+import BackendAnalyticsSection from "../components/BackendAnalyticsSection";
 import { dashboardStats } from "../data/dashboardData";
 
 import logoImage from "../../../assets/images/logo-naira-kencana.webp";
@@ -337,7 +336,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     { id: "students", label: "Data Siswa ABK", icon: <Users size={16} />, tab: "students" },
     { id: "therapists", label: "Daftar Karyawan", icon: <HeartHandshake size={16} />, tab: "therapists" },
     { id: "accounts", label: "Manajemen Akun", icon: <UserPlus size={16} />, tab: "accounts" },
-    { id: "dsAnalytics", label: "Analitik DS", icon: <BarChart3 size={16} />, tab: "dsAnalytics" },
+    { id: "dsAnalytics", label: "Laporan & Analisis", icon: <BarChart3 size={16} />, tab: "dsAnalytics" },
   ];
 
   const handleMenuSelect = (item) => {
@@ -617,7 +616,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 }
                 onDeleteEmployee={(id) => deleteEmployee(id, activeBookings)}
               />
-              <ProgramPerformanceCard programs={resolvedProgramPerformance} />
             </div>
           ) : activeTab === "accounts" ? (
             <AccountManagementSection onRefreshEmployees={refreshEmployees} />
@@ -635,7 +633,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                     .join(" ")}
                 </div>
               )}
-              <StatCardsGrid stats={resolvedStats} />
+              {/* Migrasi Live Backend Analytics Section ke Dashboard */}
+              <BackendAnalyticsSection />
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <div className="lg:col-span-6 space-y-5">
@@ -650,7 +649,6 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 </div>
 
                 <div className="lg:col-span-6 space-y-5">
-                  <ProgramPerformanceCard programs={resolvedProgramPerformance} />
                   <TopStudentsCard
                     students={resolvedTopStudents}
                     periodLabel="Semua booking"

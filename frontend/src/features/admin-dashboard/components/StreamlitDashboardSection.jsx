@@ -99,12 +99,12 @@ export default function StreamlitDashboardSection() {
       localStorage.removeItem(DS_URL_STORAGE_KEY);
       setSavedUrl("");
       setShowEmbed(false);
-      setUrlNotice("URL preview Streamlit dikosongkan.");
+      setUrlNotice("Alamat tautan laporan dikosongkan.");
       return;
     }
     const nextEmbed = buildEmbedUrl(trimmed);
     if (!nextEmbed) {
-      setUrlNotice("Format URL tidak valid. Sertakan http:// atau https://");
+      setUrlNotice("Format alamat tidak valid. Pastikan diawali dengan http:// atau https://");
       return;
     }
     try {
@@ -115,7 +115,7 @@ export default function StreamlitDashboardSection() {
     setSavedUrl(trimmed);
     setShowEmbed(true);
     setFrameKey((prev) => prev + 1);
-    setUrlNotice("URL Streamlit diterapkan ke panel preview.");
+    setUrlNotice("Alamat tautan laporan berhasil diterapkan.");
   };
 
   return (
@@ -125,16 +125,16 @@ export default function StreamlitDashboardSection() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
               <BarChart3 size={12} />
-              Integrasi Dashboard Data Science
+              Pusat Laporan & Analisis Lanjutan
             </span>
             <h1 className="font-display text-xl sm:text-2xl font-bold text-[#2D2258] mt-2">
-              Dashboard Analitik &amp; Streamlit (DS)
+              Laporan Hasil Penelitian & Audit Data Analitik
             </h1>
             <p className="text-xs sm:text-sm text-[#7B7696] mt-1">
-              Tampilkan dashboard Streamlit DS (BQ1–BQ5) di halaman ini. Angka mengikuti sumber data yang sedang digunakan Streamlit.
+              Tampilkan halaman interaktif laporan analitik atau tinjau galeri ringkasan grafik di bawah ini.
             </p>
             <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Streamlit dapat membaca tabel PostgreSQL jika DATABASE_URL tersedia; jika tidak, ia memakai file olahan. Galeri gambar BQ1–BQ5 di bawah selalu berupa snapshot. Periksa “Sumber Data Aktif” di sidebar Streamlit untuk melihat sumber yang sedang digunakan.
+              Sistem laporan dapat menampilkan data otomatis secara langsung atau menggunakan data arsip tersimpan. Galeri grafik di bawah selalu siap dibaca sebagai ringkasan resmi.
             </p>
           </div>
 
@@ -148,7 +148,7 @@ export default function StreamlitDashboardSection() {
             >
               <MonitorPlay size={14} />
               <span>
-                {showEmbed ? "Sembunyikan Frame Streamlit" : "Buka Frame Streamlit"}
+                {showEmbed ? "Sembunyikan Tampilan Interaktif" : "Buka Tampilan Interaktif"}
               </span>
             </Button>
             {embedUrl && (
@@ -165,7 +165,7 @@ export default function StreamlitDashboardSection() {
           </div>
         </div>
 
-        {/* Form URL Preview Streamlit (Lokal / Streamlit Cloud) */}
+        {/* Form URL Preview */}
         <form
           onSubmit={handleApplyUrl}
           className="mt-4 pt-4 border-t border-[#F4F5FA] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
@@ -179,7 +179,7 @@ export default function StreamlitDashboardSection() {
               type="url"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="Tempel URL Streamlit (contoh lokal: http://localhost:8501 atau https://...streamlit.app)"
+              placeholder="Tempel alamat tautan laporan (contoh: http://localhost:8501)"
               className="w-full h-9 rounded-full border border-[#DCE8F5] bg-[#FAFBFD] pl-9 pr-4 text-xs text-[#2D2258] placeholder-[#9A95B5] outline-none focus:border-[#524480] focus:bg-white"
             />
           </div>
@@ -189,7 +189,7 @@ export default function StreamlitDashboardSection() {
               size="sm"
               className="h-9 rounded-full bg-[#0077B6] hover:bg-[#005F94] px-4 text-xs font-bold text-white"
             >
-              Terapkan URL
+              Terapkan Tautan
             </Button>
             {embedUrl && (
               <Button
@@ -217,22 +217,10 @@ export default function StreamlitDashboardSection() {
             {!embedUrl ? (
               <div className="rounded-xl border border-dashed border-[#DCE8F5] bg-[#F8FAFD] p-5 text-xs text-[#5E587A] space-y-2">
                 <p className="font-bold text-[#2D2258]">
-                  URL Streamlit belum diset untuk pratinjau live.
+                  Alamat tautan laporan belum diatur.
                 </p>
                 <p>
-                  Untuk mencoba secara lokal: jalankan{" "}
-                  <code className="rounded bg-white px-1.5 py-0.5 border border-[#E5E7F1] text-[#2D2258]">
-                    streamlit run data-science/dashboard/app.py
-                  </code>{" "}
-                  lalu masukkan{" "}
-                  <code className="rounded bg-white px-1.5 py-0.5 border border-[#E5E7F1] text-[#2D2258]">
-                    http://localhost:8501
-                  </code>{" "}
-                  pada kolom URL di atas (atau isi link Streamlit Cloud berawalan{" "}
-                  <code className="rounded bg-white px-1.5 py-0.5 border border-[#E5E7F1] text-[#2D2258]">
-                    https://
-                  </code>
-                  ).
+                  Masukkan alamat tautan laporan pada kolom di atas untuk menampilkan halaman interaktif secara langsung.
                 </p>
               </div>
             ) : isHttpsPageWithHttpTarget ? (
@@ -240,11 +228,10 @@ export default function StreamlitDashboardSection() {
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <div>
                   <strong className="font-bold block">
-                    URL lokal HTTP tidak bisa di-embed di halaman HTTPS
+                    Alamat lokal tidak dapat dimuat di halaman web aman
                   </strong>
                   <span>
-                    Saat membuka web live (`https://...`), masukkan URL Streamlit Cloud yang memakai{" "}
-                    <code>https://</code>, atau buka preview lokal lewat `http://localhost:5173`.
+                    Gunakan alamat tautan berawalan `https://` atau buka melalui tombol tab baru di atas.
                   </span>
                 </div>
               </div>
@@ -252,19 +239,19 @@ export default function StreamlitDashboardSection() {
               <div className="rounded-2xl border border-[#DCE8F5] overflow-hidden bg-[#F8FAFC]">
                 <div className="px-4 py-2 bg-[#F4F5FA] border-b border-[#E5E7F1] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5E587A]">
                   <span>
-                    Sumber Frame:{" "}
+                    Sumber Halaman:{" "}
                     <strong className="text-[#2D2258] font-mono">
                       {embedUrl}
                     </strong>
                   </span>
                   <span>
-                    Jika frame kosong, pastikan server Streamlit sedang aktif atau sudah di-deploy.
+                    Pastikan program laporan sedang aktif dijalankan.
                   </span>
                 </div>
                 <iframe
                   key={frameKey}
                   src={embedUrl}
-                  title="Dashboard Analitik Data Science Langkah Naira"
+                  title="Dashboard Laporan Analisis Langkah Naira"
                   className="w-full h-[760px] border-0 bg-white"
                   loading="lazy"
                 />
@@ -278,10 +265,10 @@ export default function StreamlitDashboardSection() {
       <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)] space-y-4">
         <div>
           <h2 className="font-display text-base sm:text-lg font-bold text-[#2D2258]">
-            Visualisasi Grafik Analisis Data Science (BQ1–BQ5)
+            Galeri Grafik Ringkasan Laporan (BQ1–BQ5)
           </h2>
           <p className="text-xs text-[#7B7696] mt-0.5">
-            Grafik resmi dari `data-science/dashboard/charts/` sehingga tetap dapat ditinjau langsung di FE meskipun server Streamlit lokal sedang mati.
+            Grafik resmi laporan analitik yang selalu siap dibaca kapan pun sebagai ringkasan visual.
           </p>
         </div>
 
