@@ -135,7 +135,7 @@ function mapTherapist(row, index = 0) {
     displayJabatan,
     serviceSchedules,
     specialties,
-    specialtyLabel: specialties.join(" · "),
+    specialtyLabel,
     canTeach,
     isPractitioner,
     isManagement,
