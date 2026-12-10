@@ -3,11 +3,7 @@ const path = require('path');
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
 const PROCESSED_DIR = path.join(REPOSITORY_ROOT, 'data-science', 'data', 'processed');
-const ADDITIONAL_ROLES_BY_DS_ID = new Map([
-  ['TRP-003', ['Guru']],
-  ['TRP-004', ['Manajemen']],
-  ['TRP-007', ['Manajemen']],
-]);
+const ADDITIONAL_ROLES_BY_DS_ID = new Map([]);
 const SERVICE_SCHEDULES_BY_DS_ID = new Map([
   ['TRP-003', [
     { service_type: 'Terapi ABA', day_of_week: 1, start_time: '08:00', end_time: '11:30' },
