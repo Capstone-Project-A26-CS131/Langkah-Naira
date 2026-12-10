@@ -61,9 +61,19 @@ function mapTherapist(row, index = 0) {
         sessionDurationMinutes: Number(schedule.session_duration_minutes) || 60,
       }))
     : [];
-  const specialties = serviceSchedules.length
-    ? [...new Set(serviceSchedules.map((schedule) => schedule.serviceType))]
-    : [row.specialty].filter(Boolean);
+  const isManagerOnly = [
+    "wakasek",
+    "kepsek",
+    "ketua yayasan",
+    "prompter",
+    "konsultan",
+  ].includes(normalizedRole);
+  const specialties = isManagerOnly
+    ? [row.specialty].filter(Boolean)
+    : serviceSchedules.length
+      ? [...new Set(serviceSchedules.map((schedule) => schedule.serviceType))]
+      : [row.specialty].filter(Boolean);
+  const specialtyLabel = specialties.join(" · ");
   const displayJabatan = [jabatan, ...additionalRoles].join(" · ");
   const canTeach =
     ["guru", "prompter", "konsultan", "wakasek"].includes(normalizedRole) ||
