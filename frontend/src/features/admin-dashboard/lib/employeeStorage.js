@@ -43,7 +43,13 @@ function mapTherapist(row, index = 0) {
   const jabatan = String(row.jabatan || "Guru").trim();
   const normalizedRole = jabatan.toLowerCase();
   const additionalRoles = Array.isArray(row.additional_roles)
-    ? [...new Set(row.additional_roles.map((role) => String(role).trim()).filter(Boolean))]
+    ? [
+        ...new Set(
+          row.additional_roles
+            .map((role) => String(role).trim())
+            .filter(Boolean),
+        ),
+      ]
     : [];
   const serviceSchedules = Array.isArray(row.service_schedules)
     ? row.service_schedules.map((schedule) => ({
@@ -60,15 +66,27 @@ function mapTherapist(row, index = 0) {
     : [row.specialty].filter(Boolean);
   const displayJabatan = [jabatan, ...additionalRoles].join(" · ");
   const canTeach =
-    ["guru", "prompter", "konsultan"].includes(normalizedRole) ||
+    ["guru", "prompter", "konsultan", "wakasek"].includes(normalizedRole) ||
     (serviceSchedules.length > 0 &&
-      additionalRoles.some((role) => ["guru", "prompter", "konsultan"].includes(role.toLowerCase())));
+      additionalRoles.some((role) =>
+        ["wakasek", "prompter", "konsultan"].includes(role.toLowerCase()),
+      ));
   const isPractitioner =
-    ["guru", "prompter", "konsultan"].includes(normalizedRole) || canTeach;
+    ["guru", "prompter", "konsultan", "wakasek"].includes(normalizedRole) ||
+    canTeach;
   const isManagement =
-    ["wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(normalizedRole) ||
+    ["wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(
+      normalizedRole,
+    ) ||
     additionalRoles.some((role) =>
-      ["manajemen", "wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(role.toLowerCase()),
+      [
+        "manajemen",
+        "wakasek",
+        "kepsek",
+        "ketua yayasan",
+        "prompter",
+        "konsultan",
+      ].includes(role.toLowerCase()),
     );
   const isSchoolTeacher =
     !serviceSchedules.length &&
@@ -76,8 +94,18 @@ function mapTherapist(row, index = 0) {
   const maxSlots = Number(row.maxSlots ?? row.default_max_slots) || 10;
   const usedSlots = Number(row.usedSlots) || 0;
   const classes = ACCENT_CLASSES[index % ACCENT_CLASSES.length];
-  const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-  const scheduledRooms = [...new Set(serviceSchedules.map((schedule) => schedule.room))];
+  const dayNames = [
+    "Minggu",
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+  ];
+  const scheduledRooms = [
+    ...new Set(serviceSchedules.map((schedule) => schedule.room)),
+  ];
   const scheduleDays = serviceSchedules.length
     ? serviceSchedules
         .map(
@@ -119,7 +147,7 @@ function mapTherapist(row, index = 0) {
         ? "Praktisi Pendamping"
         : isSchoolTeacher
           ? "Pengajar Sekolah"
-        : "Non-Pengajar",
+          : "Non-Pengajar",
     accentCls: classes.accentCls,
     barCls: classes.barCls,
   };
@@ -145,9 +173,15 @@ export function validateEmployeeEdit(
   if (nip.length > 50) {
     return { error: "NIP maksimal 50 karakter." };
   }
-  const duplicateNip = nip && currentList.some(
-    (e) => e.id !== targetId && String(e.nip || "").trim().toLowerCase() === nip.toLowerCase(),
-  );
+  const duplicateNip =
+    nip &&
+    currentList.some(
+      (e) =>
+        e.id !== targetId &&
+        String(e.nip || "")
+          .trim()
+          .toLowerCase() === nip.toLowerCase(),
+    );
   if (duplicateNip) {
     return { error: `NIP ${nip} sudah digunakan oleh karyawan lain.` };
   }
@@ -165,7 +199,9 @@ export function validateEmployeeEdit(
     const duplicateEmail = currentList.some(
       (e) =>
         e.id !== targetId &&
-        String(e.email || "").trim().toLowerCase() === email.toLowerCase(),
+        String(e.email || "")
+          .trim()
+          .toLowerCase() === email.toLowerCase(),
     );
     if (duplicateEmail) {
       return { error: `Email ${email} sudah digunakan oleh karyawan lain.` };
@@ -189,7 +225,11 @@ export function validateEmployeeEdit(
       error: `Tidak dapat mengubah jabatan ke non-pengajar karena ${existing.name} masih memiliki ${activeForEmployee.length} jadwal terapi aktif.`,
     };
   }
-  if (existing.canTeach && name !== existing.name && activeForEmployee.length > 0) {
+  if (
+    existing.canTeach &&
+    name !== existing.name &&
+    activeForEmployee.length > 0
+  ) {
     return {
       error: `Tidak dapat mengubah nama karena ${existing.name} masih terikat pada ${activeForEmployee.length} jadwal terapi aktif.`,
     };
@@ -207,9 +247,13 @@ export function validateEmployeeEdit(
       : existing.specialty || SERVICE_OPTIONS[0];
     const meta = SERVICE_META[specialty];
     room = String(draft.room || meta.room).trim() || meta.room;
-    scheduleDays = String(draft.scheduleDays || meta.scheduleDays).trim() || meta.scheduleDays;
+    scheduleDays =
+      String(draft.scheduleDays || meta.scheduleDays).trim() ||
+      meta.scheduleDays;
 
-    const parsedMax = Number(draft.maxSlots ?? existing.maxSlots ?? meta.maxSlots);
+    const parsedMax = Number(
+      draft.maxSlots ?? existing.maxSlots ?? meta.maxSlots,
+    );
     if (!Number.isInteger(parsedMax) || parsedMax < 1 || parsedMax > 40) {
       return { error: "Kuota slot mingguan harus berupa bilangan bulat 1–40." };
     }
@@ -318,7 +362,10 @@ export function useEmployees() {
 
     setLoading(true);
     try {
-      const response = await axios.get(`${API_URL}/api/therapists`, getAuthConfig(currentToken));
+      const response = await axios.get(
+        `${API_URL}/api/therapists`,
+        getAuthConfig(currentToken),
+      );
       const rows = response.data?.data;
       if (!Array.isArray(rows)) {
         throw new Error("Respons daftar terapis dari server tidak valid.");
@@ -368,7 +415,8 @@ export function useEmployees() {
       nip: cleanPatch.nip || null,
       jabatan: cleanPatch.jabatan,
       education: cleanPatch.education || null,
-      specialty: cleanPatch.specialty || existing?.specialty || "Layanan Terapi",
+      specialty:
+        cleanPatch.specialty || existing?.specialty || "Layanan Terapi",
       phone: cleanPatch.phone || null,
       email: cleanPatch.email || null,
       room: cleanPatch.room || existing?.room || "Ruang Terapi",
@@ -385,15 +433,22 @@ export function useEmployees() {
         payload,
         getAuthConfig(),
       );
-      const updated = mapTherapist(response.data?.data, employees.indexOf(existing));
+      const updated = mapTherapist(
+        response.data?.data,
+        employees.indexOf(existing),
+      );
       setEmployees((current) =>
-        current.map((employee) => (employee.id === targetId ? updated : employee)),
+        current.map((employee) =>
+          employee.id === targetId ? updated : employee,
+        ),
       );
       setError("");
       await refreshEmployees();
       return updated;
     } catch (requestError) {
-      throw new Error(getFriendlyApiError(requestError, "Gagal memperbarui data terapis."));
+      throw new Error(
+        getFriendlyApiError(requestError, "Gagal memperbarui data terapis."),
+      );
     }
   };
 
@@ -401,16 +456,28 @@ export function useEmployees() {
     if (!getAuthToken()) {
       throw new Error("Silakan masuk untuk menghapus data karyawan.");
     }
-    const validationError = validateEmployeeDelete(employees, targetId, activeBookings);
+    const validationError = validateEmployeeDelete(
+      employees,
+      targetId,
+      activeBookings,
+    );
     if (validationError) throw new Error(validationError);
 
     try {
-      await axios.delete(`${API_URL}/api/therapists/${targetId}`, getAuthConfig());
+      await axios.delete(
+        `${API_URL}/api/therapists/${targetId}`,
+        getAuthConfig(),
+      );
       const removed = employees.find((employee) => employee.id === targetId);
       await refreshEmployees();
       return removed;
     } catch (requestError) {
-      throw new Error(getFriendlyApiError(requestError, "Tidak dapat menghapus data terapis."));
+      throw new Error(
+        getFriendlyApiError(
+          requestError,
+          "Tidak dapat menghapus data terapis.",
+        ),
+      );
     }
   };
 
