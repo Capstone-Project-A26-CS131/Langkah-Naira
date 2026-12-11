@@ -12,6 +12,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL, getAuthConfig } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
 
@@ -151,30 +152,41 @@ export default function BackendAnalyticsSection() {
 
       {/* Summary KPI Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-[#8E89A8]">Total Sesi</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.total_bookings ?? 0}</h3>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-[#22B559]">Terkonfirmasi</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.confirmed_bookings ?? 0}</h3>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-[#0077B6]">Selesai</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.completed_bookings ?? 0}</h3>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-red-500">Dibatalkan</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.cancelled_bookings ?? 0}</h3>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-[#524480]">Kapasitas Slot</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.total_slots ?? 0}</h3>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
-          <span className="text-[11px] font-semibold text-[#00B4D8]">Slot Kosong</span>
-          <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.available_slots ?? 0}</h3>
-        </div>
+        {loading ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-6 w-12" />
+            </div>
+          ))
+        ) : (
+          <>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-[#8E89A8]">Total Sesi</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.total_bookings ?? 0}</h3>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-[#22B559]">Terkonfirmasi</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.confirmed_bookings ?? 0}</h3>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-[#0077B6]">Selesai</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.completed_bookings ?? 0}</h3>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-red-500">Dibatalkan</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.cancelled_bookings ?? 0}</h3>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-[#524480]">Kapasitas Slot</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.total_slots ?? 0}</h3>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-[#EEF0F7] shadow-sm">
+              <span className="text-[11px] font-semibold text-[#00B4D8]">Slot Kosong</span>
+              <h3 className="text-xl font-bold text-[#2D2258] mt-1">{summary.available_slots ?? 0}</h3>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Charts Grid */}
@@ -188,7 +200,17 @@ export default function BackendAnalyticsSection() {
             <p className="text-[11px] text-[#7B7696]">Proporsi kunjungan terapi berdasarkan kategori layanan</p>
           </div>
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#8E89A8]">Memuat data...</div>
+            <div className="space-y-3 py-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-32" />
+                    <Skeleton className="h-3 w-12" />
+                  </div>
+                  <Skeleton className="h-2.5 w-full rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : !series.bookings_by_service || series.bookings_by_service.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#8E89A8]">Belum ada data layanan pada rentang tanggal ini.</div>
           ) : (
@@ -224,7 +246,17 @@ export default function BackendAnalyticsSection() {
             <p className="text-[11px] text-[#7B7696]">Perbandingan status terkonfirmasi, selesai, dan dibatalkan</p>
           </div>
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#8E89A8]">Memuat data...</div>
+            <div className="space-y-3 py-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-3 w-12" />
+                  </div>
+                  <Skeleton className="h-2.5 w-full rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : !series.bookings_by_status || series.bookings_by_status.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#8E89A8]">Belum ada data status pada rentang tanggal ini.</div>
           ) : (
@@ -272,7 +304,17 @@ export default function BackendAnalyticsSection() {
             <p className="text-[11px] text-[#7B7696]">Jumlah sesi penggunaan di setiap ruang terapi</p>
           </div>
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#8E89A8]">Memuat data...</div>
+            <div className="space-y-3 py-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-32" />
+                    <Skeleton className="h-3 w-12" />
+                  </div>
+                  <Skeleton className="h-2.5 w-full rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : !series.bookings_by_room || series.bookings_by_room.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#8E89A8]">Belum ada data ruangan pada rentang tanggal ini.</div>
           ) : (
@@ -308,7 +350,17 @@ export default function BackendAnalyticsSection() {
             <p className="text-[11px] text-[#7B7696]">Jumlah sesi penanganan oleh masing-masing tenaga terapis</p>
           </div>
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#8E89A8]">Memuat data...</div>
+            <div className="space-y-3 py-2 max-h-64 overflow-hidden">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-36" />
+                    <Skeleton className="h-3 w-12" />
+                  </div>
+                  <Skeleton className="h-2.5 w-full rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : !series.bookings_by_therapist || series.bookings_by_therapist.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#8E89A8]">Belum ada data terapis pada rentang tanggal ini.</div>
           ) : (
