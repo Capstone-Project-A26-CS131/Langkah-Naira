@@ -1,10 +1,57 @@
 const pool = require('../../config/db');
 const { successResponse, errorResponse } = require('../../utils/response');
 
+const DEFAULT_SWITCH_POLICY =
+  'Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.';
+
 const normalizeNullable = (val) => {
   if (val === undefined || val === null) return null;
   const trimmed = String(val).trim();
   return trimmed === '' ? null : trimmed;
+};
+
+// Pola durasi sesi riil berdasarkan CSV_Dataset_Master_Data_Jadwal_Terapi.csv
+const SERVICE_DURATION_SEQUENCES = {
+  'terapi aba': [45, 45, 45, 75],
+  'sensory integration (si)': [45, 45, 45, 75],
+  'sensory integration': [45, 45, 45, 75],
+  'pendamping / prompter terapi': [45, 45, 45, 75],
+  'terapi wicara': [40, 40, 40, 40, 60],
+};
+
+const buildSessionWindows = (startMinute, endMinute, serviceType, fallbackDuration) => {
+  const normalizedService = String(serviceType || '').trim().toLowerCase();
+  const sequence = SERVICE_DURATION_SEQUENCES[normalizedService];
+  const windows = [];
+
+  if (sequence && sequence.length > 0) {
+    let cursor = startMinute;
+    let idx = 0;
+    while (cursor < endMinute) {
+      const duration = sequence[idx] !== undefined
+        ? sequence[idx]
+        : sequence[sequence.length - 1];
+      if (cursor + duration > endMinute) break;
+      windows.push({
+        start: cursor,
+        end: cursor + duration,
+        duration,
+      });
+      cursor += duration;
+      idx += 1;
+    }
+    if (windows.length > 0) return windows;
+  }
+
+  const safeDuration = Math.max(Number(fallbackDuration) || 45, 15);
+  for (let cursor = startMinute; cursor + safeDuration <= endMinute; cursor += safeDuration) {
+    windows.push({
+      start: cursor,
+      end: cursor + safeDuration,
+      duration: safeDuration,
+    });
+  }
+  return windows;
 };
 
 // 1. Ambil daftar terapis beserta ringkasan kuota (untuk TherapistsQuotaSection.jsx)
@@ -62,7 +109,7 @@ const getAllTherapists = async (req, res, next) => {
           FROM bookings weekly_booking
           JOIN therapist_slots weekly_slot ON weekly_slot.id = weekly_booking.slot_id
           WHERE weekly_booking.therapist_id = t.id
-            AND weekly_booking.status != 'cancelled'
+            AND weekly_booking.status IN ('confirmed', 'completed')
             AND weekly_slot.slot_date >= date_trunc(
               'week',
               NOW() AT TIME ZONE 'Asia/Jakarta'
@@ -87,7 +134,7 @@ const getAllTherapists = async (req, res, next) => {
        AND s.slot_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
       ${whereClause}
       GROUP BY t.id
-      ORDER BY t.name ASC;
+      ORDER BY t.nip ASC NULLS LAST, t.name ASC;
     `;
 
     const result = await pool.query(query, params);
@@ -131,7 +178,7 @@ const createTherapist = async (req, res, next) => {
       normalizeNullable(email),
       room,
       schedule_days,
-      default_max_slots || 10,
+      default_max_slots || 5,
     ];
 
     const result = await pool.query(query, values);
@@ -224,7 +271,6 @@ const deleteTherapist = async (req, res, next) => {
       return errorResponse(res, 'Data terapis tidak ditemukan.', 'THERAPIST_NOT_FOUND', 404);
     }
 
-    // Tolak penghapusan jika masih ada booking aktif (confirmed)
     const activeBookingCheck = await client.query(
       `SELECT 1 FROM bookings WHERE therapist_id = $1 AND status = 'confirmed' LIMIT 1`,
       [id]
@@ -239,7 +285,6 @@ const deleteTherapist = async (req, res, next) => {
       );
     }
 
-    // Jika ada riwayat booking terdahulu (completed/cancelled), nonaktifkan saja agar riwayat tetap terjaga
     const historyBookingCheck = await client.query(
       `SELECT 1 FROM bookings WHERE therapist_id = $1 LIMIT 1`,
       [id]
@@ -275,9 +320,8 @@ const deleteTherapist = async (req, res, next) => {
 // 5. Buat slot jam praktik & kuota harian terapis (Fitur Wajib Admin)
 const createTherapistSlot = async (req, res, next) => {
   try {
-    const { therapist_id, slot_date, start_time, end_time, max_quota } = req.body;
+    const { therapist_id, slot_date, start_time, end_time, max_quota, is_switchable, switch_policy } = req.body;
 
-    // Validasi logika jam selesai harus lebih besar dari jam mulai
     if (start_time >= end_time) {
       return errorResponse(
         res,
@@ -290,7 +334,6 @@ const createTherapistSlot = async (req, res, next) => {
     const slotDateStr =
       slot_date instanceof Date ? slot_date.toISOString().slice(0, 10) : String(slot_date).slice(0, 10);
 
-    // Tolak pembuatan slot untuk tanggal atau jam yang sudah lewat (WIB)
     const pastCheck = await pool.query(
       `SELECT (($1::date + $2::time) <= (NOW() AT TIME ZONE 'Asia/Jakarta')) AS is_past`,
       [slotDateStr, start_time]
@@ -304,7 +347,6 @@ const createTherapistSlot = async (req, res, next) => {
       );
     }
 
-    // Pastikan terapis aktif dan tersedia
     const therapistCheck = await pool.query(
       'SELECT id, name, room FROM therapists WHERE id = $1 AND is_active = TRUE',
       [therapist_id]
@@ -338,32 +380,6 @@ const createTherapistSlot = async (req, res, next) => {
       }
     }
 
-    const serviceSchedules = await pool.query(
-      'SELECT 1 FROM therapist_service_schedules WHERE therapist_id = $1 LIMIT 1',
-      [therapist_id]
-    );
-    if (serviceSchedules.rows.length > 0) {
-      const scheduledTime = await pool.query(
-        `SELECT 1
-         FROM therapist_service_schedules
-         WHERE therapist_id = $1
-           AND day_of_week = EXTRACT(DOW FROM $2::date)::SMALLINT
-           AND $3::time >= start_time
-           AND $4::time <= end_time
-         LIMIT 1`,
-        [therapist_id, slotDateStr, start_time, end_time]
-      );
-      if (scheduledTime.rows.length === 0) {
-        return errorResponse(
-          res,
-          'Slot berada di luar jadwal layanan terapis.',
-          'THERAPIST_SLOT_OUTSIDE_SCHEDULE',
-          400
-        );
-      }
-    }
-
-    // Cek apakah rentang jam beririsan (overlap) dengan slot yang sudah ada di tanggal yang sama
     const overlapCheck = await pool.query(
       `SELECT id, start_time, end_time
        FROM therapist_slots
@@ -387,8 +403,10 @@ const createTherapistSlot = async (req, res, next) => {
     }
 
     const query = `
-      INSERT INTO therapist_slots (therapist_id, slot_date, start_time, end_time, max_quota)
-      VALUES ($1, $2::date, $3, $4, $5)
+      INSERT INTO therapist_slots (
+        therapist_id, slot_date, start_time, end_time, max_quota, is_switchable, switch_policy
+      )
+      VALUES ($1, $2::date, $3, $4, $5, $6, $7)
       RETURNING *;
     `;
     const result = await pool.query(query, [
@@ -397,6 +415,8 @@ const createTherapistSlot = async (req, res, next) => {
       start_time,
       end_time,
       max_quota || 1,
+      is_switchable !== undefined ? Boolean(is_switchable) : true,
+      normalizeNullable(switch_policy) || DEFAULT_SWITCH_POLICY,
     ]);
 
     return successResponse(
@@ -406,7 +426,6 @@ const createTherapistSlot = async (req, res, next) => {
       201
     );
   } catch (err) {
-    // Error code 23505 = melanggar constraint UNIQUE (jadwal kembar)
     if (err.code === '23505') {
       return errorResponse(
         res,
@@ -427,6 +446,7 @@ const timeToMinutes = (time) => {
 const formatTime = (minutes) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
+// Generate slot mingguan mengikuti aturan durasi riil dataset (ABA/SI 45/75 mnt, Wicara 40/60 mnt)
 const ensureWeekSlots = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -450,7 +470,7 @@ const ensureWeekSlots = async (req, res, next) => {
     }
 
     const therapist = await pool.query(
-      'SELECT id FROM therapists WHERE id = $1 AND is_active = TRUE',
+      'SELECT id, specialty FROM therapists WHERE id = $1 AND is_active = TRUE',
       [id]
     );
     if (therapist.rows.length === 0) {
@@ -458,7 +478,7 @@ const ensureWeekSlots = async (req, res, next) => {
     }
 
     const schedules = await pool.query(
-      `SELECT day_of_week, start_time, end_time, session_duration_minutes
+      `SELECT service_type, day_of_week, start_time, end_time, session_duration_minutes
        FROM therapist_service_schedules
        WHERE therapist_id = $1
        ORDER BY day_of_week, start_time`,
@@ -475,24 +495,26 @@ const ensureWeekSlots = async (req, res, next) => {
       for (const schedule of daySchedules) {
         const startMinute = timeToMinutes(schedule.start_time);
         const endMinute = timeToMinutes(schedule.end_time);
-        const duration = Number(schedule.session_duration_minutes);
+        const windows = buildSessionWindows(
+          startMinute,
+          endMinute,
+          schedule.service_type || therapist.rows[0].specialty,
+          schedule.session_duration_minutes
+        );
 
-        for (
-          let sessionStart = startMinute;
-          sessionStart + duration <= endMinute;
-          sessionStart += duration
-        ) {
-          const slotStart = formatTime(sessionStart);
-          const slotEnd = formatTime(sessionStart + duration);
+        for (const window of windows) {
+          const slotStart = formatTime(window.start);
+          const slotEnd = formatTime(window.end);
           const inserted = await pool.query(
             `INSERT INTO therapist_slots (
-              therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status
+              therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status,
+              is_switchable, switch_policy
             )
-            SELECT $1, $2::date, $3::time, $4::time, 1, 0, 'available'
+            SELECT $1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE, $5
             WHERE ($2::date + $3::time) > (NOW() AT TIME ZONE 'Asia/Jakarta')
             ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING
             RETURNING id`,
-            [id, slotDate, slotStart, slotEnd]
+            [id, slotDate, slotStart, slotEnd, DEFAULT_SWITCH_POLICY]
           );
           generatedSlots += inserted.rowCount;
         }
@@ -509,15 +531,16 @@ const ensureWeekSlots = async (req, res, next) => {
   }
 };
 
-// 6. Ambil daftar slot jadwal & sisa kuota (untuk Admin & Orang Tua saat memilih jadwal)
+// 6. Ambil daftar slot jadwal & sisa kuota (untuk Admin, Terapis & Orang Tua)
 const getTherapistSlots = async (req, res, next) => {
   try {
-    const { therapist_id, date, status } = req.query;
+    const { therapist_id, date, status, service_type } = req.query;
 
     let query = `
       SELECT 
         s.id,
         s.therapist_id,
+        t.nip AS therapist_nip,
         t.name AS therapist_name,
         t.specialty,
         COALESCE(service_schedule.room, t.room) AS room,
@@ -525,10 +548,16 @@ const getTherapistSlots = async (req, res, next) => {
         s.slot_date,
         s.start_time,
         s.end_time,
+        (EXTRACT(EPOCH FROM (s.end_time - s.start_time)) / 60)::INT AS duration_minutes,
         s.max_quota,
         s.booked_count,
-        (s.max_quota - s.booked_count) AS remaining_quota,
-        s.status
+        GREATEST(s.max_quota - s.booked_count, 0)::INT AS remaining_quota,
+        s.status,
+        s.is_switchable,
+        s.switch_policy,
+        active_booking.id AS active_booking_id,
+        active_booking.student_id AS active_student_id,
+        active_booking.student_name AS active_student_name
       FROM therapist_slots s
       JOIN therapists t ON s.therapist_id = t.id
       LEFT JOIN therapist_service_schedules service_schedule
@@ -536,6 +565,18 @@ const getTherapistSlots = async (req, res, next) => {
        AND service_schedule.day_of_week = EXTRACT(DOW FROM s.slot_date)::INT
        AND s.start_time >= service_schedule.start_time
        AND s.end_time <= service_schedule.end_time
+      LEFT JOIN LATERAL (
+        SELECT
+          b.id,
+          b.student_id,
+          COALESCE(to_jsonb(st)->>'full_name', to_jsonb(st)->>'name', 'Siswa') AS student_name
+        FROM bookings b
+        JOIN students st ON st.id = b.student_id
+        WHERE b.slot_id = s.id
+          AND b.status = 'confirmed'
+        ORDER BY b.created_at DESC
+        LIMIT 1
+      ) active_booking ON TRUE
       WHERE t.is_active = TRUE
     `;
     const params = [];
@@ -559,7 +600,13 @@ const getTherapistSlots = async (req, res, next) => {
       paramIndex++;
     }
 
-    query += ' ORDER BY s.slot_date ASC, s.start_time ASC;';
+    if (service_type) {
+      query += ` AND COALESCE(service_schedule.service_type, t.specialty) ILIKE $${paramIndex}`;
+      params.push(`%${service_type}%`);
+      paramIndex++;
+    }
+
+    query += ' ORDER BY s.slot_date ASC, s.start_time ASC, t.name ASC;';
 
     const result = await pool.query(query, params);
     return successResponse(res, 'Daftar slot jadwal terapis berhasil diambil.', result.rows);
@@ -572,7 +619,7 @@ const getTherapistSlots = async (req, res, next) => {
 const updateTherapistSlot = async (req, res, next) => {
   try {
     const { slotId } = req.params;
-    const { max_quota, status } = req.body;
+    const { max_quota, status, is_switchable, switch_policy } = req.body;
 
     const checkResult = await pool.query('SELECT * FROM therapist_slots WHERE id = $1', [slotId]);
     if (checkResult.rows.length === 0) {
@@ -592,19 +639,30 @@ const updateTherapistSlot = async (req, res, next) => {
 
     const newMaxQuota = max_quota !== undefined ? max_quota : existingSlot.max_quota;
     let newStatus = status !== undefined ? status : existingSlot.status;
+    const newIsSwitchable =
+      is_switchable !== undefined ? Boolean(is_switchable) : existingSlot.is_switchable;
+    const newSwitchPolicy =
+      switch_policy !== undefined
+        ? normalizeNullable(switch_policy) || DEFAULT_SWITCH_POLICY
+        : existingSlot.switch_policy;
 
-    // Otomatis sesuaikan status jika kuota diubah
     if (!status && newStatus !== 'closed') {
       newStatus = existingSlot.booked_count >= newMaxQuota ? 'full' : 'available';
     }
 
     const query = `
       UPDATE therapist_slots
-      SET max_quota = $1, status = $2, updated_at = NOW()
-      WHERE id = $3
-      RETURNING *;
+      SET max_quota = $1, status = $2, is_switchable = $3, switch_policy = $4, updated_at = NOW()
+      WHERE id = $5
+      RETURNING *, GREATEST(max_quota - booked_count, 0)::INT AS remaining_quota;
     `;
-    const result = await pool.query(query, [newMaxQuota, newStatus, slotId]);
+    const result = await pool.query(query, [
+      newMaxQuota,
+      newStatus,
+      newIsSwitchable,
+      newSwitchPolicy,
+      slotId,
+    ]);
 
     return successResponse(res, 'Pengaturan slot jadwal berhasil diperbarui.', result.rows[0]);
   } catch (err) {
