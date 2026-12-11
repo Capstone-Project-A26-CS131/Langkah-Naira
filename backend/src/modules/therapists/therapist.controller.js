@@ -484,13 +484,26 @@ const ensureWeekSlots = async (req, res, next) => {
        ORDER BY day_of_week, start_time`,
       [id]
     );
+
+    let targetSchedules = [...schedules.rows];
+    if (targetSchedules.length === 0) {
+      const defaultService = therapist.rows[0].specialty || 'Terapi';
+      targetSchedules = [1, 2, 3, 4, 5].map((day_of_week) => ({
+        service_type: defaultService,
+        day_of_week,
+        start_time: '08:00',
+        end_time: '15:00',
+        session_duration_minutes: 60,
+      }));
+    }
+
     let generatedSlots = 0;
 
     for (let timestamp = startDate.getTime(); timestamp <= endDate.getTime(); timestamp += 86400000) {
       const date = new Date(timestamp);
       const weekday = date.getUTCDay();
       const slotDate = date.toISOString().slice(0, 10);
-      const daySchedules = schedules.rows.filter((schedule) => schedule.day_of_week === weekday);
+      const daySchedules = targetSchedules.filter((schedule) => schedule.day_of_week === weekday);
 
       for (const schedule of daySchedules) {
         const startMinute = timeToMinutes(schedule.start_time);
@@ -510,8 +523,7 @@ const ensureWeekSlots = async (req, res, next) => {
               therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status,
               is_switchable, switch_policy
             )
-            SELECT $1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE, $5
-            WHERE ($2::date + $3::time) > (NOW() AT TIME ZONE 'Asia/Jakarta')
+            VALUES ($1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE, $5)
             ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING
             RETURNING id`,
             [id, slotDate, slotStart, slotEnd, DEFAULT_SWITCH_POLICY]
