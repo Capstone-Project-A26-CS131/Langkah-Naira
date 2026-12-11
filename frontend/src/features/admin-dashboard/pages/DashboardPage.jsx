@@ -40,10 +40,47 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("overview");
-  const [activeNavId, setActiveNavId] = useState("overview");
+  const SIDEBAR_STATE_KEY = "langkah_naira_admin_desktop_sidebar_v1";
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
+    try {
+      const stored = localStorage.getItem(SIDEBAR_STATE_KEY);
+      return stored !== null ? JSON.parse(stored) : true;
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(desktopSidebarOpen));
+    } catch {
+      // ignore
+    }
+  }, [desktopSidebarOpen]);
+  const ADMIN_TAB_STORAGE_KEY = "langkah_naira_admin_active_tab_v1";
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      return localStorage.getItem(ADMIN_TAB_STORAGE_KEY) || "overview";
+    } catch {
+      return "overview";
+    }
+  });
+  const [activeNavId, setActiveNavId] = useState(() => {
+    try {
+      return localStorage.getItem(ADMIN_TAB_STORAGE_KEY) || "overview";
+    } catch {
+      return "overview";
+    }
+  });
   const [localForm, setLocalForm] = useState(initialForm);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ADMIN_TAB_STORAGE_KEY, activeTab);
+    } catch {
+      // ignore
+    }
+  }, [activeTab]);
 
   const [apiStudents, setApiStudents] = useState([]);
   const [studentsMeta, setStudentsMeta] = useState({ page: 1, total: 0, totalPages: 1 });
