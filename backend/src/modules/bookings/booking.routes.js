@@ -4,15 +4,16 @@ const {
   createBooking,
   getAllBookings,
   updateBookingStatus,
+  switchBookingStudent,
 } = require('./booking.controller');
 const {
   createBookingSchema,
   updateBookingStatusSchema,
+  switchBookingSchema,
 } = require('./booking.schema');
 const validate = require('../../middleware/validate');
 const { verifyToken, authorize } = require('../../middleware/auth');
 
-// Semua endpoint pemesanan jadwal wajib login
 router.use(verifyToken);
 
 router.get('/', authorize('admin', 'therapist', 'parent'), getAllBookings);
@@ -22,6 +23,12 @@ router.patch(
   authorize('admin', 'therapist', 'parent'),
   validate(updateBookingStatusSchema),
   updateBookingStatus
+);
+router.post(
+  '/:id/switch',
+  authorize('admin', 'therapist'),
+  validate(switchBookingSchema),
+  switchBookingStudent
 );
 
 module.exports = router;

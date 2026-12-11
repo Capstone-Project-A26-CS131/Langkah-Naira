@@ -3,103 +3,112 @@
 **Tim Capstone:** A26-CS131 (Program Asah 2026 - Dicoding Indonesia Supported by GoTo)  
 **Mitra UMKM:** Lembaga Pendidikan & Terapi ABK (Anak Berkebutuhan Khusus) **LK Naira Kencana**  
 **Role:** Data Scientist  
+**Live Dashboard (Streamlit Community Cloud):** [https://langkah-naira-dashboard.streamlit.app/](https://langkah-naira-dashboard.streamlit.app/)  
+**Live Dashboard (Mode Embed `<iframe>`):** `https://langkah-naira-dashboard.streamlit.app/?embed=true`
 
 ---
 
 ## 1. Latar Belakang Masalah & Peran Data dalam Solusi
 
-**LK Naira Kencana** Merupakan Lembaga Layanan Terapi Anak Berkebutuhan Khusus (ABK) yang Mengelola Penjadwalan Ratusan Sesi Terapi Mingguan Lintas Program (*Terapi ABA*, *Terapi Wicara*, *Sensory Integration (SI)*), Terapis, dan Ruangan Terbatas. Dalam Operasional Hariannya, LK Naira Kencana Menghadapi Tiga Kendala Utama:
+**LK Naira Kencana** merupakan Lembaga Layanan Terapi Anak Berkebutuhan Khusus (ABK) yang Mengelola Penjadwalan Ratusan Sesi Terapi Mingguan (*Terapi ABA*, *Terapi Wicara*, *Sensory Integration (SI)*), Terapis, dan Ruangan terbatas. Dalam Operasional Hariannya, LK Naira Kencana menghadapi Tiga Kendala Utama:
 
 1. **Ketidakstabilan Jadwal (*Session Switch* & Ketidakhadiran):** Perubahan Terapis/Ruangan Mendadak maupun Ketidakhadiran Siswa Tanpa Kabar (*alpha*) Mengganggu Ritme Terapi dan Menurunkan Efisiensi Slot Harian.
-2. **Ketimpangan Beban Kerja & Okupansi:** Sebagian Terapis dan Ruangan Mengalami Penumpukan Jadwal pada Jam Sibuk (*Peak Hours* Pukul 09.00–10.00), Sementara Slot di Luar Jam Sibuk Kurang Teroptimasi.
+2. **Ketimpangan Beban Kerja & Okupansi:** Sebagian Terapis dan Ruangan mengalami Penumpukan Jadwal pada Jam Sibuk (*Peak Hours* pukul 09.00–10.00), sementara Slot di Luar Jam Sibuk kurang Teroptimasi.
 3. **Perencanaan Kapasitas Reaktif:** Penentuan Kebutuhan Kuota Terapis dan Ruang untuk Pekan berikutnya masih dilakukan secara Manual Tanpa Proyeksi Kuantitatif Berbasis Data Historis.
 
 ### Peran Data Science dalam Solusi Tim
-Alur Kerja Data Science Menjembatani Data Operasional Menjadi Sistem Pendukung Keputusan (*Decision Support System*) yang Terintegrasi ke Aplikasi Web Tim **Full-Stack** dan **AI Engineer**:
+Alur kerja Data Science Menjembatani Data Operasional menjadi Sistem Pendukung Keputusan (*Decision Support System*) yang Terintegrasi ke Aplikasi Web Tim **Full-Stack** dan **AI Engineer**:
 * **Analitik Deskriptif & Diagnostik (BQ1–BQ5):** Mengaudit Tingkat Stabilitas Kehadiran, Utilisasi Terapis, Okupansi Ruangan, Potensi Bentrok Jam Sibuk, serta Efisiensi Pencatatan Digital dibanding Manual.
-* **Integrasi Rekomendasi Relokasi Ruangan:** Mengintegrasikan Modul Rekomendasi Ruang Pengganti yang dikembangkan oleh Tim AI Engineer ke dalam Antarmuka Dasbor Streamlit agar Admin dapat langsung melihat Saran Ruangan ketika Terdeteksi Sesi Melebihi Kapasitas.
+* **Integrasi Rekomendasi Relokasi Ruangan:** Mengintegrasikan Modul Rekomendasi Ruang Pengganti yang dikembangkan oleh Tim AI Engineer (`rekomendasi_ruangan.py`) ke dalam Antarmuka Dasbor Streamlit agar Admin dapat langsung melihat Saran Ruangan ketika Terdeteksi Sesi Melebihi Kapasitas.
 * **Pemodelan Prediktif (*Machine Learning*):**
   * **Klasifikasi Risiko Intervensi (`HistGradientBoostingClassifier`):** Memprediksi Probabilitas suatu Sesi mengalami *switch* atau Ketidakhadiran agar Admin dapat melakukan Konfirmasi Prioritas H-1.
-  * **Forecasting Permintaan Mingguan (`Ridge Regression`):** Memproyeksikan Total Kebutuhan Sesi Terapi untuk Pekan Berikutnya guna membantu Perencanaan Kapasitas Terapis dan Ruangan.
-* **Dasbor Pemantauan Interaktif (`Streamlit`):** Menyediakan Antarmuka Eksplorasi KPI yang mendukung Pemfilteran dinamis, Unggah Pembaruan Data (`.csv`/`.xlsx`), Unduh Laporan Excel, dan Penyematan (*embed*) ke Aplikasi Web React.
+  * **Forecasting Permintaan Mingguan (`Ridge Regression`):** Memproyeksikan Total Kebutuhan Sesi Terapi untuk Pekan Berikutnya guna Membantu Perencanaan Kapasitas Terapis dan Ruangan.
+* **Dasbor Pemantauan Interaktif & *Actionable Insights* (`Streamlit`):** Menyediakan Antarmuka Eksplorasi KPI Berbasis Web yang telah ter-Deploy di **Streamlit Community Cloud** (`https://langkah-naira-dashboard.streamlit.app/`), dilengkapi Ringkasan *Insight* & Rekomendasi Otomatis di setiap Tab, Pemfilteran Dinamis, Unggah Pembaruan Data (`.csv`/`.xlsx`), Unduh Laporan Excel Multi-Sheet, serta Mode Penyematan (`?embed=true`) untuk Aplikasi Web React.
 
 ---
 
-## 2. Struktur Direktori (`data-science/`)
+## 2. Struktur Direktori (`Langkah-Naira/` & `data-science/`)
+
+File `requirements.txt` ditempatkan pada **Root Direktori Repositori (`Langkah-Naira/requirements.txt`)** agar Terbaca Otomatis oleh **Streamlit Community Cloud** saat proses *Auto-Deploy* dari branch `main`.
 
 ```text
-data-science/
-├── dashboard/
-│   ├── .streamlit/
-│   │   └── config.toml                             # Konfigurasi Tema & Server Streamlit
-│   ├── charts/                                     # Grafik Statis untuk UI Front-End & Laporan
-│   │   ├── bq1_kehadiran_switch.png
-│   │   ├── bq2_utilisasi_terapis.png
-│   │   ├── bq3_okupansi_ruangan.png
-│   │   ├── bq4_bentrok_jam_sibuk.png
-│   │   ├── bq5_pendaftaran_efisiensi.png
-│   │   └── ml_evaluation_summary.png
-│   ├── components/                                 # Komponen Modular Tampilan Dasbor
-│   ├── pages/                                      # Halaman Tambahan Multi-Page Streamlit
-│   ├── app.py                                      # Entry-Point Utama Dasbor Interaktif (Mendukung ?embed=true)
-│   ├── rekomendasi_ruangan.py                      # Modul Logika Relokasi Ruangan (Kontribusi AI Engineer)
-│   └── test_rekomendasi_ruangan.py                 # Unit Test Modul Rekomendasi Ruangan
-├── data/
-│   ├── raw/                                        # Direktori Sumber Data Mentah
-│   ├── processed/                                  # Dataset Bersih (Star Schema), Kamus Data, & Kontrak JSON ML
-│   │   ├── business_understanding.json
-│   │   ├── CSV_Dataset_Jadwal_Kegiatan_TAGANJIL_2026_2027.csv
-│   │   ├── CSV_Dataset_Jadwal_Metadata_dan_Pengesahan.csv
-│   │   ├── CSV_Dataset_Jadwal_Sensory_Integration.csv
-│   │   ├── CSV_Dataset_Jadwal_Terapi_ABA.csv
-│   │   ├── CSV_Dataset_Jadwal_Terapi_Wicara.csv
-│   │   ├── CSV_Dataset_Karyawan_Update.csv
-│   │   ├── CSV_Dataset_Katalog_Naira_Kencana.csv
-│   │   ├── CSV_Dataset_Master_Data_Jadwal_Terapi.csv
-│   │   ├── CSV_Dataset_Ringkasan_Statistik_Jadwal.csv
-│   │   ├── CSV_Dataset_Ringkasan_Statistik_Katalog.csv
-│   │   ├── CSV_Dataset_Ringkasan_Statistik_Siswa_Karyawan.csv
-│   │   ├── CSV_Dataset_Siswa_Update.csv
-│   │   ├── CSV_Formulir_Siswa_Naira_Kencana.csv
-│   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Aktivitas_Sekolah.csv
-│   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Kurikulum_Materi.csv
-│   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Misi_Sekolah.csv
-│   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Profil_Kontak.csv
-│   │   ├── data_dictionary_langkah_naira.csv
-│   │   ├── Dataset_Karyawan_Update.xlsx
-│   │   ├── Dataset_Ringkasan_Statistik_Siswa_Karyawan_Update.xlsx
-│   │   ├── Dataset_Sekolah_Naira_Kencana_Update.xlsx
-│   │   ├── dim_ruangan_clean.csv
-│   │   ├── dim_siswa_clean.csv
-│   │   ├── dim_terapis_clean.csv
-│   │   ├── fact_sesi_terapi_clean.csv
-│   │   ├── kpi_summary_langkah_naira.json
-│   │   ├── ml_predictions_langkah_naira.json
-│   │   ├── project_metadata.json
-│   │   ├── test_sesi.csv
-│   │   └── train_sesi.csv
-│   └── synthetic/                                  # Dataset Operasional & Katalog Simulasi Klinik
-│       ├── Dataset_Jadwal_Kegiatan_TAGANJIL_2026_2027.xlsx
-│       ├── Dataset_Jadwal_Metadata_dan_Pengesahan.xlsx
-│       ├── Dataset_Jadwal_Sensory_Integration.xlsx
-│       ├── Dataset_Jadwal_Terapi_ABA.xlsx
-│       ├── Dataset_Jadwal_Terapi_Wicara.xlsx
-│       ├── Dataset_Karyawan.xlsx
-│       ├── Dataset_Katalog_Naira_Kencana.json
-│       ├── Dataset_Katalog_Naira_Kencana.xlsx
-│       ├── Dataset_Master_Data_Jadwal_Terapi.xlsx
-│       ├── Dataset_Ringkasan_Statistik_Jadwal.xlsx
-│       └── Dataset_Ringkasan_Statistik_Katalog.xlsx
-├── models/
-│   ├── switch_risk_pipeline.joblib                 # Pipeline Klasifikasi Risiko Sesi (HistGradientBoosting)
-│   └── weekly_demand_forecaster.joblib             # Pipeline Forecasting Permintaan Mingguan (Ridge)
-├── notebooks/
-│   └── Capstone_Project_Langkah_Naira.ipynb        # Notebook End-to-End (Wrangling, EDA, BQ1-5, ML)
-├── src/
-│   ├── export_frontend_dataset.py                  # Utilitas Ekspor Dataset Bersih untuk Tim Full-Stack/AI
-│   └── inference_service.py                        # Modul Layanan Inferensi Python Siap Integrasi API
-├── requirements.txt                                # Daftar Dependensi Library Python
-└── README.md                                       # Dokumentasi Lengkap Role Data Science
+Langkah-Naira/
+├── requirements.txt                                # Daftar Dependensi Library Python (Root untuk Streamlit Cloud)
+└── data-science/
+    ├── dashboard/
+    │   ├── __pycache__/                            # Cache Bytecode Python Lokal
+    │   │   └── rekomendasi_ruangan.cpython-315.pyc
+    │   ├── .streamlit/
+    │   ├── charts/                                 # Grafik Statis untuk UI Front-End & Laporan
+    │   │   ├── bq1_kehadiran_switch.png
+    │   │   ├── bq2_utilisasi_terapis.png
+    │   │   ├── bq3_okupansi_ruangan.png
+    │   │   ├── bq4_bentrok_jam_sibuk.png
+    │   │   ├── bq5_pendaftaran_efisiensi.png
+    │   │   └── ml_evaluation_summary.png
+    │   ├── components/                             # Komponen Modular Tampilan Dasbor
+    │   ├── pages/                                  # Halaman Tambahan Multi-Page Streamlit
+    │   ├── app.py                                  # Entry-Point Utama Dasbor Interaktif (Mendukung ?embed=true)
+    │   ├── rekomendasi_ruangan.py                  # Modul Logika Relokasi Ruangan (Kontribusi AI Engineer)
+    │   ├── test_rekomendasi_ruangan.py             # Unit Test Modul Rekomendasi Ruangan
+    │   └── url-dashboard.txt                                 # Referensi Cepat URL Deployment Streamlit Cloud
+    ├── data/
+    │   ├── raw/                                    # Direktori Sumber Data Mentah
+    │   ├── processed/                              # Dataset Bersih (Star Schema), Kamus Data, & Kontrak JSON ML
+    │   │   ├── business_understanding.json
+    │   │   ├── CSV_Dataset_Jadwal_Kegiatan_TAGANJIL_2026_2027.csv
+    │   │   ├── CSV_Dataset_Jadwal_Metadata_dan_Pengesahan.csv
+    │   │   ├── CSV_Dataset_Jadwal_Sensory_Integration.csv
+    │   │   ├── CSV_Dataset_Jadwal_Terapi_ABA.csv
+    │   │   ├── CSV_Dataset_Jadwal_Terapi_Wicara.csv
+    │   │   ├── CSV_Dataset_Karyawan_Update.csv
+    │   │   ├── CSV_Dataset_Katalog_Naira_Kencana.csv
+    │   │   ├── CSV_Dataset_Master_Data_Jadwal_Terapi.csv
+    │   │   ├── CSV_Dataset_Ringkasan_Statistik_Jadwal.csv
+    │   │   ├── CSV_Dataset_Ringkasan_Statistik_Katalog.csv
+    │   │   ├── CSV_Dataset_Ringkasan_Statistik_Siswa_Karyawan.csv
+    │   │   ├── CSV_Dataset_Siswa_Update.csv
+    │   │   ├── CSV_Formulir_Siswa_Naira_Kencana.csv
+    │   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Aktivitas_Sekolah.csv
+    │   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Kurikulum_Materi.csv
+    │   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Misi_Sekolah.csv
+    │   │   ├── CSV_katalog_per_sheet_Dataset_Katalog_Profil_Kontak.csv
+    │   │   ├── data_dictionary_langkah_naira.csv
+    │   │   ├── Dataset_Karyawan_Update.xlsx
+    │   │   ├── Dataset_Ringkasan_Statistik_Siswa_Karyawan_Update.xlsx
+    │   │   ├── Dataset_Sekolah_Naira_Kencana_Update.xlsx
+    │   │   ├── dim_ruangan_clean.csv
+    │   │   ├── dim_siswa_clean.csv
+    │   │   ├── dim_terapis_clean.csv
+    │   │   ├── fact_sesi_terapi_clean.csv
+    │   │   ├── kpi_summary_langkah_naira.json
+    │   │   ├── ml_predictions_langkah_naira.json
+    │   │   ├── project_metadata.json
+    │   │   ├── test_sesi.csv
+    │   │   └── train_sesi.csv
+    │   └── synthetic/                              # Dataset Operasional & Katalog Simulasi Klinik
+    │       ├── data_dictionary_whatsapp.xlsx
+    │       ├── Dataset_Jadwal_Kegiatan_TAGANJIL_2026_2027.xlsx
+    │       ├── Dataset_Jadwal_Metadata_dan_Pengesahan.xlsx
+    │       ├── Dataset_Jadwal_Sensory_Integration.xlsx
+    │       ├── Dataset_Jadwal_Terapi_ABA.xlsx
+    │       ├── Dataset_Jadwal_Terapi_Wicara.xlsx
+    │       ├── Dataset_Karyawan.xlsx
+    │       ├── Dataset_Katalog_Naira_Kencana.json
+    │       ├── Dataset_Katalog_Naira_Kencana.xlsx
+    │       ├── Dataset_Master_Data_Jadwal_Terapi.xlsx
+    │       ├── Dataset_Ringkasan_Statistik_Jadwal.xlsx
+    │       ├── Dataset_Ringkasan_Statistik_Katalog.xlsx
+    │       └── Dataset_Whatsapp_Sintetis_100_labeled.csv
+    ├── models/
+    │   ├── switch_risk_pipeline.joblib             # Pipeline Klasifikasi Risiko Sesi (HistGradientBoosting)
+    │   └── weekly_demand_forecaster.joblib             # Pipeline Forecasting Permintaan Mingguan (Ridge)
+    ├── notebooks/
+    │   └── Capstone_Project_Langkah_Naira.ipynb        # Notebook End-to-End (Wrangling, EDA, BQ1-5, ML)
+    ├── src/
+    │   ├── export_frontend_dataset.py                  # Utilitas Ekspor Dataset Bersih untuk Tim Full-Stack/AI
+    │   └── inference_service.py                    # Modul Layanan Inferensi Python Siap Integrasi API
+    └── README.md                                       # Dokumentasi Lengkap Role Data Science                                   # Dokumentasi Lengkap Role Data Science
 ```
 
 ---
@@ -141,7 +150,7 @@ pip install -r data-science\requirements.txt
 4. Klik **Run All** untuk Mengeksekusi Seluruh Tahapan mulai dari *Data Wrangling* (Bagian 1–4), Analisis Pertanyaan Bisnis BQ1–BQ5 (Bagian 5–8), Ekspor Kamus Data (Bagian 9), hingga Pelatihan & Evaluasi Model Machine Learning (Bagian 10.1–10.5).
 
 ### B. Menguji Layanan Inferensi Model (`src/inference_service.py`)
-Pastikan kedua File `.joblib` di Folder `models/` sudah Tersedia, lalu Jalankan perintah berikut dari Direktori `data-science`:
+Pastikan kedua File `.joblib` di Folder `models/` sudah Tersedia, lalu Jalankan Perintah berikut dari Direktori `data-science`:
 ```powershell
 cd C:\Projects\Langkah-Naira\data-science
 python src/inference_service.py
@@ -155,9 +164,9 @@ cd C:\Projects\Langkah-Naira\data-science
 streamlit run dashboard/app.py
 ```
 * **Mode Normal (Eksplorasi Penuh dengan Sidebar Filter & Unggah Data):**  
-  Buka `http://localhost:8501` di browser.
+  Buka [https://langkah-naira-dashboard.streamlit.app/](https://langkah-naira-dashboard.streamlit.app/) di browser.
 * **Mode Embed (Tampilan Bersih Tanpa Menu Streamlit untuk `<iframe>` React):**  
-  Buka `http://localhost:8501/?embed=true` di Browser.
+  Buka `https://langkah-naira-dashboard.streamlit.app/?embed=true` di Browser.
 
 #### Fitur Utama di dalam `dashboard/app.py`
 * **Sumber Data Fleksibel:** Otomatis memuat Data dari Database PostgreSQL (`DATABASE_URL`) jika Dikonfigurasi, atau menggunakan *Star Schema* CSV di `data/processed/` (`fact_sesi_terapi_clean.csv` + 3 Tabel Dimensi). Pengguna juga dapat memperbarui Data secara langsung melalui Unggahan File `.csv` maupun Excel Multi-Sheet (`.xlsx`) di Sidebar.
@@ -252,10 +261,10 @@ Seluruh Artefak Integrasi telah disiapkan agar Tim Lain dapat langsung menggunak
   ```
 
 ### 2. Penyematan (*Embed*) Dasbor Streamlit ke Aplikasi Web
-Setelah `data-science/dashboard/app.py` di-Deploy ke **Streamlit Community Cloud**, sematkan URL publik dengan akhiran `/?embed=true` ke Halaman Analitik Web menggunakan Tag `<iframe>`:
+Setelah `data-science/dashboard/app.py` di-Deploy ke **Streamlit Community Cloud**, Sematkan URL Publik dengan akhiran `/?embed=true` ke Halaman Analitik Web menggunakan Tag `<iframe>`:
 ```html
 <iframe
-  src="https://<url-streamlit-langkah-naira>.streamlit.app/?embed=true"
+  src="https://langkah-naira-dashboard.streamlit.app/?embed=true"
   width="100%"
   height="850"
   style="border: none; border-radius: 12px;"

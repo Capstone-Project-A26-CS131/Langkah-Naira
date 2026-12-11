@@ -1,6 +1,5 @@
 const Joi = require('joi');
 
-// Validasi tambah data terapis baru
 const createTherapistSchema = Joi.object({
   user_id: Joi.string().uuid().allow(null, ''),
   nip: Joi.string().trim().max(50).allow(null, '').messages({
@@ -39,17 +38,15 @@ const createTherapistSchema = Joi.object({
     'string.empty': 'Hari dan jam kerja wajib diisi.',
     'any.required': 'Jadwal hari kerja terapis wajib diisi.',
   }),
-  default_max_slots: Joi.number().integer().min(1).max(50).default(10),
+  default_max_slots: Joi.number().integer().min(1).max(50).default(5),
 });
 
-// Validasi update data terapis
 const updateTherapistSchema = createTherapistSchema
   .fork(['name', 'specialty', 'room', 'schedule_days'], (schema) => schema.optional())
   .keys({
     is_active: Joi.boolean().optional(),
   });
 
-// Validasi pengaturan slot & kuota harian terapis
 const createSlotSchema = Joi.object({
   therapist_id: Joi.string().uuid().required().messages({
     'string.guid': 'Format ID terapis tidak valid (harus UUID).',
@@ -76,12 +73,15 @@ const createSlotSchema = Joi.object({
   max_quota: Joi.number().integer().min(1).max(20).default(1).messages({
     'number.min': 'Kuota maksimal minimal 1 sesi.',
   }),
+  is_switchable: Joi.boolean().optional(),
+  switch_policy: Joi.string().trim().max(500).allow('', null).optional(),
 });
 
-// Validasi update kuota atau status slot (misal admin menutup slot)
 const updateSlotSchema = Joi.object({
   max_quota: Joi.number().integer().min(1).max(20),
   status: Joi.string().valid('available', 'full', 'closed'),
+  is_switchable: Joi.boolean(),
+  switch_policy: Joi.string().trim().max(500).allow('', null),
 }).min(1);
 
 const ensureWeekSlotsSchema = Joi.object({

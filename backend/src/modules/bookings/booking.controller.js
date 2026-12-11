@@ -2,9 +2,11 @@ const pool = require('../../config/db');
 const { successResponse, errorResponse } = require('../../utils/response');
 
 const ALLOWED_STATUS_TRANSITIONS = {
-  confirmed: ['completed', 'cancelled'],
+  confirmed: ['completed', 'cancelled', 'no_show'],
   completed: [],
   cancelled: [],
+  no_show: [],
+  switched: [],
 };
 
 // 1. Pemesanan & Penguncian Slot Jadwal Otomatis (Zero Double-Booking Engine)
@@ -16,8 +18,6 @@ const createBooking = async (req, res, next) => {
 
     await client.query('BEGIN');
 
-    // Kunci baris siswa (FOR UPDATE) agar pemesanan bersamaan untuk siswa yang sama
-    // diproses secara serial sehingga pengecekan jadwal bentrok bebas race condition/phantom read
     const studentResult = await client.query(
       'SELECT id, parent_id, status, deleted_at, full_name FROM students WHERE id = $1 FOR UPDATE',
       [student_id]
@@ -49,7 +49,6 @@ const createBooking = async (req, res, next) => {
       );
     }
 
-    // Kunci baris slot agar tidak bisa direbut oleh transaksi lain di detik yang sama
     const slotResult = await client.query(
       `SELECT s.*, t.name AS therapist_name, t.room, t.is_active AS therapist_is_active,
               ((s.slot_date + s.start_time) <= (NOW() AT TIME ZONE 'Asia/Jakarta')) AS is_past_slot
@@ -142,7 +141,7 @@ const createBooking = async (req, res, next) => {
          FROM bookings b
          JOIN therapist_slots booked_slot ON booked_slot.id = b.slot_id
          WHERE b.therapist_id = $1
-           AND b.status != 'cancelled'
+           AND b.status IN ('confirmed', 'completed')
            AND booked_slot.slot_date >= date_trunc(
              'week',
              $2::date::timestamp
@@ -164,13 +163,12 @@ const createBooking = async (req, res, next) => {
       }
     }
 
-    // Cegah siswa yang sama terdaftar di 2 sesi berbeda pada jam yang beririsan
     const studentConflict = await client.query(
       `SELECT b.id, s.start_time, s.end_time
        FROM bookings b
        JOIN therapist_slots s ON b.slot_id = s.id
        WHERE b.student_id = $1
-         AND b.status != 'cancelled'
+         AND b.status IN ('confirmed', 'completed')
          AND s.slot_date = $2
          AND s.start_time < $4::time
          AND s.end_time > $3::time`,
@@ -188,7 +186,6 @@ const createBooking = async (req, res, next) => {
       );
     }
 
-    // Simpan data pemesanan jadwal
     const insertBooking = await client.query(
       `INSERT INTO bookings (student_id, slot_id, therapist_id, service_type, notes, booked_by)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -196,7 +193,6 @@ const createBooking = async (req, res, next) => {
       [student_id, slot_id, slot.therapist_id, service_type, notes || null, bookedBy]
     );
 
-    // Tambah jumlah terisi (booked_count) dan ubah status menjadi 'full' jika kuota penuh
     const newBookedCount = slot.booked_count + 1;
     const newSlotStatus = newBookedCount >= slot.max_quota ? 'full' : 'available';
 
@@ -250,6 +246,9 @@ const getAllBookings = async (req, res, next) => {
         b.id,
         b.student_id,
         COALESCE(to_jsonb(st)->>'full_name', to_jsonb(st)->>'name', 'Siswa') AS student_name,
+        b.switched_from_student_id,
+        b.switch_reason,
+        b.switched_at,
         b.therapist_id,
         t.name AS therapist_name,
         t.specialty,
@@ -258,6 +257,8 @@ const getAllBookings = async (req, res, next) => {
         s.slot_date,
         s.start_time,
         s.end_time,
+        s.is_switchable,
+        s.switch_policy,
         b.service_type,
         b.notes,
         b.status,
@@ -271,7 +272,6 @@ const getAllBookings = async (req, res, next) => {
     const params = [];
     let paramIndex = 1;
 
-    // Parent hanya boleh melihat booking untuk siswa miliknya sendiri
     if (req.user.role === 'parent') {
       query += ` AND st.parent_id = $${paramIndex} AND st.deleted_at IS NULL`;
       params.push(req.user.id);
@@ -312,7 +312,7 @@ const getAllBookings = async (req, res, next) => {
   }
 };
 
-// 3. Ubah status sesi (completed / cancelled) & kembalikan kuota hanya pada transisi confirmed -> cancelled
+// 3. Ubah status sesi (completed / cancelled / no_show) & pulihkan kuota jika siswa batal/tidak hadir
 const updateBookingStatus = async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -383,11 +383,11 @@ const updateBookingStatus = async (req, res, next) => {
       );
     }
 
-    if (existing.status === 'completed') {
+    if (['completed', 'no_show', 'switched'].includes(existing.status)) {
       await client.query('ROLLBACK');
       return errorResponse(
         res,
-        'Pemesanan yang sudah selesai (completed) tidak dapat diubah kembali.',
+        `Pemesanan dengan status '${existing.status}' tidak dapat diubah kembali.`,
         'INVALID_STATUS_TRANSITION',
         400
       );
@@ -422,8 +422,8 @@ const updateBookingStatus = async (req, res, next) => {
       );
     }
 
-    // Pulihkan 1 kuota slot HANYA pada transisi valid confirmed -> cancelled
-    if (existing.status === 'confirmed' && status === 'cancelled') {
+    // Pulihkan 1 kuota slot pada transisi valid confirmed -> cancelled atau confirmed -> no_show (agar slot bisa diisi/di-switch siswa lain)
+    if (existing.status === 'confirmed' && ['cancelled', 'no_show'].includes(status)) {
       const slotResult = await client.query(
         'SELECT * FROM therapist_slots WHERE id = $1 FOR UPDATE',
         [existing.slot_id]
@@ -461,8 +461,201 @@ const updateBookingStatus = async (req, res, next) => {
   }
 };
 
+// 4. Kebijakan Switch Jadwal: Alihkan slot siswa yang tidak hadir langsung ke siswa pengganti
+const switchBookingStudent = async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { replacement_student_id, reason, notes } = req.body;
+    const switchedBy = req.user?.id || req.user?.userId || null;
+
+    await client.query('BEGIN');
+
+    const bookingResult = await client.query(
+      `SELECT b.*, t.user_id AS therapist_user_id, t.name AS therapist_name, t.room
+       FROM bookings b
+       JOIN therapists t ON b.therapist_id = t.id
+       WHERE b.id = $1
+       FOR UPDATE OF b`,
+      [id]
+    );
+
+    if (bookingResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Data pemesanan jadwal tidak ditemukan.', 'BOOKING_NOT_FOUND', 404);
+    }
+
+    const existingBooking = bookingResult.rows[0];
+
+    if (
+      ['employee', 'therapist'].includes(req.user.role) &&
+      (!existingBooking.therapist_user_id || existingBooking.therapist_user_id !== req.user.id)
+    ) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Akses terlarang. Anda hanya dapat melakukan switch untuk jadwal terapis Anda sendiri.',
+        'FORBIDDEN',
+        403
+      );
+    }
+
+    if (existingBooking.status !== 'confirmed') {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        `Hanya pemesanan berstatus 'confirmed' yang dapat di-switch (status saat ini: '${existingBooking.status}').`,
+        'BOOKING_NOT_SWITCHABLE',
+        400
+      );
+    }
+
+    if (String(existingBooking.student_id) === String(replacement_student_id)) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Siswa pengganti tidak boleh sama dengan siswa yang sedang terjadwal.',
+        'SAME_STUDENT_SWITCH',
+        400
+      );
+    }
+
+    const slotResult = await client.query(
+      'SELECT * FROM therapist_slots WHERE id = $1 FOR UPDATE',
+      [existingBooking.slot_id]
+    );
+    const slot = slotResult.rows[0];
+
+    if (!slot || slot.status === 'closed') {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Slot jadwal sudah ditutup atau tidak ditemukan.', 'SLOT_CLOSED', 400);
+    }
+
+    if (slot.is_switchable === false) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Slot jadwal ini tidak mengizinkan pengalihan (switch) siswa.',
+        'SLOT_NOT_SWITCHABLE',
+        400
+      );
+    }
+
+    const replacementResult = await client.query(
+      'SELECT id, status, deleted_at, full_name FROM students WHERE id = $1 FOR UPDATE',
+      [replacement_student_id]
+    );
+    if (replacementResult.rows.length === 0 || replacementResult.rows[0].deleted_at) {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Data siswa pengganti tidak ditemukan atau tidak aktif.', 'STUDENT_NOT_FOUND', 404);
+    }
+
+    const replacementStudent = replacementResult.rows[0];
+    if (!['approved', 'active'].includes(replacementStudent.status)) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Siswa pengganti belum berstatus disetujui/aktif.',
+        'STUDENT_NOT_APPROVED',
+        400
+      );
+    }
+
+    const conflictCheck = await client.query(
+      `SELECT b.id, s.start_time, s.end_time
+       FROM bookings b
+       JOIN therapist_slots s ON b.slot_id = s.id
+       WHERE b.student_id = $1
+         AND b.status IN ('confirmed', 'completed')
+         AND s.slot_date = $2
+         AND s.start_time < $4::time
+         AND s.end_time > $3::time`,
+      [replacement_student_id, slot.slot_date, slot.start_time, slot.end_time]
+    );
+
+    if (conflictCheck.rows.length > 0) {
+      await client.query('ROLLBACK');
+      const bentrok = conflictCheck.rows[0];
+      return errorResponse(
+        res,
+        `Siswa pengganti sudah memiliki jadwal terapi lain pada pukul ${String(bentrok.start_time).slice(0, 5)} - ${String(bentrok.end_time).slice(0, 5)}.`,
+        'STUDENT_SCHEDULE_CONFLICT',
+        409
+      );
+    }
+
+    const switchReason =
+      reason || 'Siswa terjadwal tidak hadir sehingga slot langsung di-switch ke siswa pengganti.';
+
+    await client.query(
+      `UPDATE bookings
+       SET status = 'switched',
+           switch_reason = $1,
+           switched_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $2`,
+      [switchReason, existingBooking.id]
+    );
+
+    const newBookingResult = await client.query(
+      `INSERT INTO bookings (
+        student_id, slot_id, therapist_id, service_type, notes, booked_by,
+        switched_from_student_id, switch_reason, switched_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+      RETURNING *`,
+      [
+        replacement_student_id,
+        existingBooking.slot_id,
+        existingBooking.therapist_id,
+        existingBooking.service_type,
+        notes || existingBooking.notes || null,
+        switchedBy,
+        existingBooking.student_id,
+        switchReason,
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return successResponse(
+      res,
+      'Jadwal berhasil di-switch kepada siswa pengganti.',
+      {
+        previous_booking_id: existingBooking.id,
+        previous_student_id: existingBooking.student_id,
+        booking: {
+          ...newBookingResult.rows[0],
+          student_name: replacementStudent.full_name || 'Siswa',
+          therapist_name: existingBooking.therapist_name,
+          room: existingBooking.room,
+          slot_date: slot.slot_date,
+          start_time: slot.start_time,
+          end_time: slot.end_time,
+          remaining_quota: Math.max(slot.max_quota - slot.booked_count, 0),
+        },
+      },
+      201
+    );
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      return errorResponse(
+        res,
+        'Siswa pengganti sudah terdaftar pada slot jadwal tersebut.',
+        'DUPLICATE_BOOKING',
+        409
+      );
+    }
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   createBooking,
   getAllBookings,
   updateBookingStatus,
+  switchBookingStudent,
 };
