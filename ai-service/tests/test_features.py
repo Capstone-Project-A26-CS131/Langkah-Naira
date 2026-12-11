@@ -102,3 +102,11 @@ def test_fitur_leksikon_baru_tidak_ada_pada_konfigurasi_dasar():
     tokens = tokenize("asal Bandung")
     f = token_features(tokens, idx(tokens, "Bandung"), use_lexicon=False)
     assert "is_city" not in f and "is_region_word" not in f and "-1:is_trigger" not in f
+
+
+def test_kata_yang_menyesatkan_tidak_ada_di_daftar():
+    tokens = tokenize("No HP Ortu: 0812 sensory integration dan wicara")
+    flags = {t.text: token_features(tokens, i, use_lexicon=True) for i, t in enumerate(tokens)}
+    assert flags["Ortu"]["is_kinship"] is False  # label kolom, bukan pihak tempat anak tinggal
+    assert flags["sensory"]["is_condition"] is False  # nama layanan
+    assert flags["wicara"]["is_condition"] is False

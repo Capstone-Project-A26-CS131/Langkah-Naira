@@ -27,20 +27,22 @@ MONTHS = frozenset({
 
 KINSHIP = frozenset({
     "ayah", "ibu", "bapak", "papa", "papah", "papi", "mama", "mamah", "mami", "bunda",
-    "ibunda", "ayahanda", "abah", "abi", "orang", "ortu", "tua", "kedua", "lengkap",
+    "ibunda", "ayahanda", "abah", "abi", "orang", "tua", "kedua", "lengkap",
     "paman", "om", "oom", "pakde", "paklik", "bibi", "tante", "bulek", "bude", "budhe",
     "kakek", "nenek", "eyang", "kakung", "mbah", "uti", "oma", "opa", "akung", "aki", "nini",
     "saudara", "kandung", "kerabat", "jauh", "angkat", "wali", "pengasuh", "babysitter",
     "panti", "asuhan", "kakak", "abang", "adik", "adek",
 })
 
-# "wicara" sengaja tidak ada: "terapi wicara" adalah nama layanan, bukan keluhan.
+# "wicara" dan "sensory" sengaja tidak ada: "terapi wicara" dan "sensory integration"
+# adalah nama layanan, bukan keluhan. "ortu" juga tidak ada di KINSHIP: pada
+# "No HP Ortu:" ia hanya label kolom, bukan pihak tempat anak tinggal.
 # "cp" dipertahankan, tetapi di pesan nyata juga dipakai sebagai singkatan contact person;
 # konteks (angka telepon di sebelahnya) yang membedakannya.
 CONDITIONS = frozenset({
     "autis", "autisme", "autism", "autistik", "asd", "adhd", "add", "cerebral", "palsy", "cp",
     "speech", "delay", "developmental", "global", "bicara", "terlambat", "keterlambatan",
-    "hiperaktif", "hiperaktivitas", "disleksia", "dyslexia", "tantrum", "sensory", "gangguan",
+    "hiperaktif", "hiperaktivitas", "disleksia", "dyslexia", "tantrum", "gangguan",
     "motorik", "konsentrasi", "fokus", "merespon", "respon", "down", "syndrome",
 })
 
