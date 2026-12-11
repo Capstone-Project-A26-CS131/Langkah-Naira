@@ -111,17 +111,19 @@ export default function TherapistsQuotaSection({
     (t) => t.isManagement ?? t.canTeach === false,
   );
 
-  const filteredTherapists = therapists.filter((t) => {
-    const matchesQuery =
-      `${t.name} ${t.displayJabatan || t.jabatan || ""} ${t.specialtyLabel || t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
-        .toLowerCase()
-        .includes(query.toLowerCase());
-    const matchesRole =
-      roleFilter === "all" ||
-      (roleFilter === "teaching" && t.canTeach !== false && !t.isManagement) ||
-      (roleFilter === "management" && (t.isManagement ?? t.canTeach === false));
-    return matchesQuery && matchesRole;
-  });
+  const filteredTherapists = therapists
+    .filter((t) => {
+      const matchesQuery =
+        `${t.name} ${t.displayJabatan || t.jabatan || ""} ${t.specialtyLabel || t.specialty || ""} ${t.room || ""} ${t.nip || ""}`
+          .toLowerCase()
+          .includes(query.toLowerCase());
+      const matchesRole =
+        roleFilter === "all" ||
+        (roleFilter === "teaching" && t.canTeach !== false && !t.isManagement) ||
+        (roleFilter === "management" && (t.isManagement ?? t.canTeach === false));
+      return matchesQuery && matchesRole;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const totalUsed = teachingStaff.reduce((sum, t) => sum + t.usedSlots, 0);
   const totalMax = teachingStaff.reduce((sum, t) => sum + t.maxSlots, 0);
