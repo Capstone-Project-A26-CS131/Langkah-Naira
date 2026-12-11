@@ -23,7 +23,7 @@ class DummyPredictor(Predictor):
             status="success",
             parsed=RegistrationParsed(
                 child_name="CONTOH (dummy)",
-                birth_place=None,
+                birth_place="CONTOH (dummy)",
                 birth_date=None,
                 special_needs_diagnosis=None,
                 living_with=None,

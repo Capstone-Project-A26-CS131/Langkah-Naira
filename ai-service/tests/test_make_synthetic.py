@@ -31,9 +31,11 @@ def test_jumlah_dan_teks_unik():
         assert len({r["raw_text"] for r in rows}) == 200
 
 
-def test_tiap_baris_punya_minimal_satu_field():
+def test_baris_punya_field_atau_memang_di_luar_konteks():
     for r in TRAIN + TEST:
-        assert any(r[f] is not None for f in FIELDS)
+        assert any(r[f] is not None for f in FIELDS) or (
+            r["spans"] == [] and r["clause_ids"][0].startswith("OOC.")
+        )
 
 
 def test_span_selalu_selaras_dengan_token():
@@ -107,3 +109,39 @@ def test_csv_tulis_lalu_baca_sama():
         path = Path(tmp) / "x.csv"
         write_csv(TRAIN[:40], path)
         assert load_dataset(path) == TRAIN[:40]
+
+
+def test_load_dataset_membaca_format_ds_tanpa_clause_ids_dengan_split():
+    csv_text = (
+        "raw_text,child_name,birth_place,birth_date,special_needs_diagnosis,living_with,parent_phone,spans,split\n"
+        '"anak saya Kenzo",Kenzo,,,,,,"[[10, 15, ""CHILD_NAME""]]",train\n'
+        '"halo admin",,,,,,,[],test\n'
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "ds.csv"
+        path.write_text(csv_text, encoding="utf-8")
+        rows = load_dataset(path)
+    assert [r["split"] for r in rows] == ["train", "test"]
+    assert rows[0]["child_name"] == "Kenzo" and rows[0]["birth_date"] is None
+    assert rows[0]["spans"][0].label == "CHILD_NAME"
+    assert rows[1]["spans"] == [] and rows[1]["clause_ids"] == []
+
+
+def test_ada_gaya_formulir_niat_tanpa_nama_dan_di_luar_konteks_di_train_dan_test():
+    for rows in (TRAIN, TEST):
+        assert any(any(c.startswith("FORM_") for c in r["clause_ids"]) for r in rows)  # formulir berlabel
+        assert any(any(c.startswith("INTENT.") for c in r["clause_ids"]) for r in rows)
+        ooc = [r for r in rows if r["spans"] == []]
+        assert ooc and all(all(r[f] is None for f in FIELDS) for r in ooc)
+
+
+def test_ada_nama_huruf_kecil_dua_kata_dan_tempat_singkatan_atau_dua_kata():
+    rows = TRAIN + TEST
+    assert any(r["child_name"] and r["child_name"] == r["child_name"].lower() and " " in r["child_name"] for r in rows)
+    assert any(r["birth_place"] and (" " in r["birth_place"] or len(r["birth_place"]) <= 4) for r in rows)
+
+
+def test_baris_di_luar_konteks_tidak_memuat_nilai_dan_jumlahnya_wajar():
+    big = generate_rows(400, "train", seed=3)
+    ooc = [r for r in big if r["spans"] == []]
+    assert 5 <= len(ooc) <= 60  # OOC_RATE 7% tetapi dedupe memangkas pengulangan teks

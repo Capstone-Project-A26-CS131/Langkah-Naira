@@ -1,6 +1,6 @@
 """
-Tes API ekstraksi. Memakai DummyPredictor, jadi yang diuji adalah
-ALUR API (validasi, status code, bentuk response), BUKAN kualitas ekstraksi.
+Tes API ekstraksi. Memakai predictor bawaan (CRF) dan predictor palsu lewat dependency override.
+Tes ini menguji ALUR API; kualitas ekstraksi diuji di test_crf_predictor.py.
 """
 
 import pytest
@@ -30,12 +30,13 @@ ENAM_FIELD = {
 }
 
 
-def test_health_melaporkan_dummy():
+def test_health_melaporkan_model_crf_yang_termuat():
     r = client.get("/health")
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "healthy"
-    assert body["is_real_model"] is False
+    assert body["predictor"] == "crf-final-v1"
+    assert body["is_real_model"] is True
 
 
 def test_extract_sukses_bentuk_sesuai_kontrak():
