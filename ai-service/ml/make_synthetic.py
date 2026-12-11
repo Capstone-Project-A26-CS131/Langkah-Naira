@@ -16,11 +16,13 @@ Pembagian train/test dibuat tidak bocor:
 
 KETERBATASAN (wajib dicantumkan di README saat dipakai):
   - Bahasa data dibatasi oleh variasi yang kita tulis; pesan WhatsApp nyata
-    jauh lebih beragam. Skor tinggi pada data ini TIDAK berarti sama di data nyata.
+    jauh lebih beragam. Susunan formulir dan frasa ditulis dari gaya umum pesan
+    pendaftaran, bukan disalin dari baris uji dataset DS. Skor tinggi pada data ini TIDAK berarti sama di data nyata.
   - Model berisiko menghafal pola generator, bukan memahami bahasa.
   - Nilai kolom diagnosis hanya mengambil teks apa adanya; format berlabel
     ("Keluhan: ...") belum diputuskan dan belum diterapkan.
-  - Belum ada contoh input di luar konteks (untuk status "rejected").
+  - Gaya formulir berlabel, kalimat niat tanpa nama, dan pesan di luar konteks sudah ada,
+    tetapi ragamnya jauh lebih sedikit daripada pesan WhatsApp nyata.
 
 Pemakaian (dari folder ai-service/):
     python -m ml.make_synthetic --n-train 300 --n-test 100 --seed 42
@@ -92,6 +94,27 @@ LIVING = [
     ("bibi", "Bibi"),
     ("orang tua angkat", "Orang tua angkat"),
 ]
+
+# --- Tambahan ragam (kolam tetap terpisah antara train dan test) ---
+PLACES["train"].extend([
+    "Jakarta Pusat", "Jakarta Barat", "Bandung Barat", "Kota Bogor", "Bandar Lampung",
+    "jkt", "bdg", "bks", "jaksel",
+])
+PLACES["test"].extend(["Kota Depok", "Kab. Tangerang", "Banda Aceh", "jaktim", "dpk", "sby"])
+DIAGNOSES["train"].extend([
+    "asd", "disleksia ringan", "autisme ringan", "gangguan konsentrasi",
+    "keterlambatan motorik halus", "sulit fokus belajar", "tantrum berlebihan",
+    "global developmental delay",
+])
+DIAGNOSES["test"].extend(["sensory processing disorder", "sulit berkonsentrasi", "anak sering tantrum"])
+LIVING.extend([
+    ("ibunya", "Ibu"), ("ayahnya", "Ayah"), ("papa mamanya", "Kedua orang tua"),
+    ("mama papa", "Kedua orang tua"), ("orang tua lengkap", "Kedua orang tua"),
+    ("eyang kakung", "Kakek"), ("eyang putri", "Nenek"), ("kakeknya", "Kakek"),
+    ("neneknya", "Nenek"), ("bulek", "Bibi"), ("tantenya", "Bibi"), ("omnya", "Paman"),
+    ("abangnya", "Saudara kandung"), ("kakaknya", "Saudara kandung"),
+    ("pengasuh", "Lainnya"), ("wali murid", "Lainnya"), ("saudara jauh", "Kerabat jauh"),
+])
 
 MONTHS_FULL = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
@@ -168,6 +191,63 @@ CLAUSES = {
     ),
 }
 
+# Gaya formulir berlabel (admin mengirim format formulir lewat WhatsApp, lalu orang tua mengisinya),
+# kalimat niat TANPA nama (kata setelah "mau daftar" tidak selalu nama), dan pesan di luar konteks.
+CLAUSES.update({
+    "FORM_HEADER": (
+        ["Data pendaftaran siswa baru:", "Form pendaftaran:", "Mohon dibantu daftar, data berikut:", "Pendaftaran:"],
+        ["Berikut data calon siswa:"],
+    ),
+    "FORM_CHILD_NAME": (
+        ["Nama anak: {CHILD_NAME}", "Nama: {CHILD_NAME}", "Nama lengkap anak: {CHILD_NAME}"],
+        ["Nama calon siswa: {CHILD_NAME}", "Atas nama: {CHILD_NAME}"],
+    ),
+    "FORM_BIRTH_BOTH": (
+        ["TTL: {BIRTH_PLACE}, {BIRTH_DATE}", "Tempat, tanggal lahir: {BIRTH_PLACE}, {BIRTH_DATE}",
+         "Tempat/Tgl Lahir: {BIRTH_PLACE}, {BIRTH_DATE}"],
+        ["Kota & tanggal lahir: {BIRTH_PLACE} - {BIRTH_DATE}"],
+    ),
+    "FORM_BIRTH_DATE": (
+        ["Tanggal lahir: {BIRTH_DATE}", "Tgl lahir: {BIRTH_DATE}"],
+        ["Lahir pada: {BIRTH_DATE}"],
+    ),
+    "FORM_BIRTH_PLACE": (
+        ["Tempat lahir: {BIRTH_PLACE}", "Kota lahir: {BIRTH_PLACE}"],
+        ["Asal kota: {BIRTH_PLACE}"],
+    ),
+    "FORM_DIAGNOSIS": (
+        ["Keluhan: {DIAGNOSIS}", "Diagnosis/keluhan: {DIAGNOSIS}", "Kondisi anak: {DIAGNOSIS}"],
+        ["Catatan khusus: {DIAGNOSIS}"],
+    ),
+    "FORM_LIVING_WITH": (
+        ["Tinggal bersama: {LIVING_WITH}", "Tinggal dengan: {LIVING_WITH}", "Diasuh oleh: {LIVING_WITH}"],
+        ["Sehari-hari bersama: {LIVING_WITH}"],
+    ),
+    "FORM_PHONE": (
+        ["No HP: {PHONE}", "No. WA: {PHONE}", "Nomor WhatsApp: {PHONE}", "No HP orang tua: {PHONE}",
+         "No HP Ortu: {PHONE}"],
+        ["Kontak yang bisa dihubungi: {PHONE}"],
+    ),
+    "INTENT": (
+        ["mau daftar terapi", "mau daftar trapi", "mau daftarin anak untuk asesmen",
+         "mau tanya pendaftaran siswa baru", "mohon info pendaftaran terapi"],
+        ["pengen daftarkan buah hati ikut terapi", "ingin konsultasi dan asesmen awal"],
+    ),
+    "OOC": (
+        ["Halo admin, biaya terapi per sesi berapa ya?",
+         "Selamat pagi, lembaga ini buka jam berapa saja?",
+         "Permisi kak, apakah tersedia terapi okupasi dan sensory integration di sini?",
+         "Kak, jadwal terapi wicara hari Sabtu masih ada slot?",
+         "Mau tanya, lokasinya dekat stasiun mana ya?",
+         "Terima kasih infonya, nanti saya kabari lagi ya",
+         "Tolong buatkan program sorting di Python",
+         "Bisa rekomendasi restoran dekat sini?"],
+        ["Apakah ada diskon untuk pendaftaran bulan ini?",
+         "Boleh minta alamat lengkapnya?",
+         "Terapis yang praktik hari Senin siapa saja ya?"],
+    ),
+})
+
 GREETINGS = [
     "Halo admin", "Selamat pagi admin LK Naira", "Assalamualaikum", "Permisi kak",
     "Halo min", "Selamat siang", "",
@@ -182,6 +262,10 @@ PRESENCE = {
     "CHILD_NAME": 0.9, "BIRTH_DATE": 0.8, "BIRTH_PLACE": 0.8,
     "DIAGNOSIS": 0.75, "LIVING_WITH": 0.7, "PHONE": 0.85,
 }
+
+FORM_RATE = 0.2    # peluang pesan berbentuk formulir berlabel
+INTENT_RATE = 0.3  # peluang ditambah kalimat niat tanpa nama (pesan bebas)
+OOC_RATE = 0.07    # peluang baris di luar konteks (semua field kosong)
 
 FIELDS = (
     "child_name", "birth_place", "birth_date",
@@ -263,7 +347,17 @@ def _typo(rng: random.Random, pieces: list[Piece]) -> list[Piece]:
     return out
 
 
+def _make_ooc_row(rng: random.Random, split: str) -> dict:
+    """Pesan tanpa data pendaftaran: semua field kosong dan tidak ada span."""
+    options = _variants("OOC", split)
+    idx = rng.randrange(len(options))
+    text = options[idx].lower() if rng.random() < 0.25 else options[idx]
+    return {"raw_text": text, **{f: None for f in FIELDS}, "spans": [], "clause_ids": [f"OOC.{idx}"]}
+
+
 def _make_row(rng: random.Random, split: str) -> dict:
+    if rng.random() < OOC_RATE:
+        return _make_ooc_row(rng, split)
     present = {k: rng.random() < p for k, p in PRESENCE.items()}
     if not any(present.values()):
         return {}
@@ -275,6 +369,8 @@ def _make_row(rng: random.Random, split: str) -> dict:
 
     if present["CHILD_NAME"]:
         values["CHILD_NAME"] = rng.choice(pool_names)
+        if rng.random() < 0.3:  # nama huruf kecil semua, mis. "farhan hidayat"
+            values["CHILD_NAME"] = values["CHILD_NAME"].lower()
         groups.append("CHILD_NAME")
 
     if present["BIRTH_DATE"]:
@@ -283,6 +379,8 @@ def _make_row(rng: random.Random, split: str) -> dict:
         values["BIRTH_DATE"], gold["birth_date"] = _render_date(rng, dt)
     if present["BIRTH_PLACE"]:
         values["BIRTH_PLACE"] = rng.choice(pool_places)
+        if rng.random() < 0.25:
+            values["BIRTH_PLACE"] = values["BIRTH_PLACE"].lower()
     if present["BIRTH_DATE"] and present["BIRTH_PLACE"] and rng.random() < 0.5:
         groups.append("BIRTH_BOTH")
     else:
@@ -313,7 +411,13 @@ def _make_row(rng: random.Random, split: str) -> dict:
         else:
             groups.append("PHONE")
 
-    rng.shuffle(groups)
+    form_mode = rng.random() < FORM_RATE
+    if form_mode:
+        groups = ["FORM_" + ("PHONE" if g == "PHONE_TWO" else g) for g in groups]
+    elif rng.random() < INTENT_RATE:
+        groups.append("INTENT")
+    if not form_mode or rng.random() < 0.3:  # formulir biasanya berurutan tetap
+        rng.shuffle(groups)
 
     clause_pieces: list[list[Piece]] = []
     clause_ids: list[str] = []
@@ -324,20 +428,33 @@ def _make_row(rng: random.Random, split: str) -> dict:
         clause_pieces.append(_fill(options[idx], values))
 
     pieces: list[Piece] = []
-    greeting = rng.choice(GREETINGS)
-    if greeting:
-        pieces.append((greeting + rng.choice([", ", ". ", "! ", " "]), None))
-    for i, clause in enumerate(clause_pieces):
-        if rng.random() < 0.7:
-            first_text, first_label = clause[0]
-            clause = [(first_text[:1].upper() + first_text[1:], first_label)] + clause[1:]
-        pieces.extend(clause)
-        if i < len(clause_pieces) - 1:
-            pieces.append((rng.choice([". ", ", ", ". ", " dan ", "\n", " "]), None))
-    pieces.append((rng.choice([".", "", "!"]), None))
-    closing = rng.choice(CLOSINGS)
-    if closing:
-        pieces.append((" " + closing, None))
+    if form_mode:
+        if rng.random() < 0.8:
+            headers = _variants("FORM_HEADER", split)
+            h = rng.randrange(len(headers))
+            clause_ids.append(f"FORM_HEADER.{h}")
+            pieces.append((headers[h] + "\n", None))
+        for i, clause in enumerate(clause_pieces):
+            pieces.extend(clause)
+            if i < len(clause_pieces) - 1:
+                pieces.append(("\n", None))
+        if rng.random() < 0.3:
+            pieces.append(("\nTerima kasih", None))
+    else:
+        greeting = rng.choice(GREETINGS)
+        if greeting:
+            pieces.append((greeting + rng.choice([", ", ". ", "! ", " "]), None))
+        for i, clause in enumerate(clause_pieces):
+            if rng.random() < 0.7:
+                first_text, first_label = clause[0]
+                clause = [(first_text[:1].upper() + first_text[1:], first_label)] + clause[1:]
+            pieces.extend(clause)
+            if i < len(clause_pieces) - 1:
+                pieces.append((rng.choice([". ", ", ", ". ", " dan ", "\n", " "]), None))
+        pieces.append((rng.choice([".", "", "!"]), None))
+        closing = rng.choice(CLOSINGS)
+        if closing:
+            pieces.append((" " + closing, None))
 
     if rng.random() < 0.15:
         pieces = _typo(rng, pieces)
@@ -401,13 +518,18 @@ def write_csv(rows: list[dict], path: Path) -> None:
 
 
 def load_dataset(path: Path) -> list[dict]:
-    """Baca CSV hasil write_csv: sel kosong -> None, spans -> daftar Span."""
+    """Baca CSV hasil write_csv atau dataset DS: sel kosong -> None, spans -> daftar Span.
+
+    Kolom clause_ids dan split bersifat opsional.
+    """
     rows: list[dict] = []
     with Path(path).open(encoding="utf-8", newline="") as fh:
         for record in csv.DictReader(fh):
             row = {k: (record[k] if record[k] != "" else None) for k in ("raw_text",) + FIELDS}
-            row["spans"] = [Span(*s) for s in json.loads(record["spans"])]
-            row["clause_ids"] = record["clause_ids"].split(";") if record["clause_ids"] else []
+            row["spans"] = [Span(*s) for s in json.loads(record["spans"] or "[]")]
+            row["clause_ids"] = record["clause_ids"].split(";") if record.get("clause_ids") else []
+            if record.get("split"):  # data dari tim DS membawa kolom split
+                row["split"] = record["split"]
             rows.append(row)
     return rows
 
