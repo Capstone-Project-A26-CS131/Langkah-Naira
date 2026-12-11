@@ -571,11 +571,11 @@ Menghapus pengajuan formulir siswa secara soft delete (`deleted_at = NOW()`).
 Seluruh endpoint pada modul ini membutuhkan JWT Token (`Authorization: Bearer <TOKEN>`).
 
 ### `GET /api/therapists`
-Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan ke depan (`slot_date >= hari ini WIB`, `status != 'closed'`).
+Mengambil daftar terapis/praktisi aktif beserta ringkasan kuota dan jadwal layanan terstruktur (`therapist_service_schedules`).
 **Otorisasi:** `admin`, `therapist`, `parent`
 
 **Query Parameters:**
-- `search` *(optional)*: Pencarian berdasarkan `name`, `specialty`, `room`, `nip`, atau `jabatan`.
+- `search` *(optional)*: Pencarian berdasarkan `name`, `specialty`, `room`, `nip`, `jabatan`, atau `service_type` pada jadwal layanan.
 
 **Response (200 OK):**
 ```json
@@ -586,18 +586,29 @@ Mengambil daftar terapis aktif beserta ringkasan kuota slot aktif hari ini dan k
     {
       "id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
       "user_id": null,
-      "nip": "TRP-2026-001",
-      "name": "dr. Rania Kusuma, S.Tr.Kes",
-      "jabatan": "Koordinator Terapi Wicara",
-      "education": "S1 Terapi Wicara",
-      "specialty": "Terapi Wicara",
+      "nip": "2024.0400.4007",
+      "name": "Pepen Ependi",
+      "jabatan": "Guru",
+      "additional_roles": [],
+      "service_schedules": [
+        {
+          "service_type": "Terapi ABA",
+          "day_of_week": 1,
+          "start_time": "08:00",
+          "end_time": "11:30",
+          "room": "Ruang Terapi ABA",
+          "session_duration_minutes": 45
+        }
+      ],
+      "education": "SMA",
+      "specialty": "Terapi ABA",
       "phone": "08XXXXXXXXXX",
-      "email": "therapist@example.com",
-      "room": "Ruang Melati 01",
-      "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
+      "email": "pepen@example.com",
+      "room": "Ruang Terapi ABA",
+      "scheduleDays": "Senin 08:00-11:30 (Terapi ABA); Selasa 08:00-11:30 (Terapi ABA)",
       "is_active": true,
       "usedSlots": 1,
-      "maxSlots": 2,
+      "maxSlots": 5,
       "created_at": "2026-12-03T05:00:00.000Z"
     }
   ]
@@ -623,7 +634,7 @@ Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
   "email": "therapist@example.com",
   "room": "Ruang Melati 01",
   "schedule_days": "Senin - Jumat (08:00 - 16:00)",
-  "default_max_slots": 8
+  "default_max_slots": 5
 }
 ```
 > Field wajib: `name`, `specialty`, `room`, `schedule_days`. `nip` bersifat unik (`409 DUPLICATE_NIP` jika duplikat).
@@ -645,7 +656,7 @@ Menambahkan data terapis baru beserta informasi kepegawaian dan kontak.
     "email": "therapist@example.com",
     "room": "Ruang Melati 01",
     "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
-    "maxSlots": 8,
+    "maxSlots": 5,
     "is_active": true,
     "created_at": "2026-12-03T05:00:00.000Z"
   }
@@ -665,7 +676,7 @@ Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
   "education": "S2 Terapi Wicara",
   "phone": "08XXXXXXXXXX",
   "room": "Ruang Melati 02",
-  "default_max_slots": 10,
+  "default_max_slots": 5,
   "is_active": true
 }
 ```
@@ -687,7 +698,7 @@ Memperbarui profil, data kepegawaian, status aktif, atau jadwal umum terapis.
     "email": "therapist@example.com",
     "room": "Ruang Melati 02",
     "scheduleDays": "Senin - Jumat (08:00 - 16:00)",
-    "maxSlots": 10,
+    "maxSlots": 5,
     "is_active": true,
     "updated_at": "2026-12-03T05:10:00.000Z"
   }
@@ -707,7 +718,7 @@ Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif
 
 **Aturan Bisnis:**
 - Jika terapis masih memiliki booking aktif (`status = 'confirmed'`), penghapusan ditolak (`400 THERAPIST_HAS_ACTIVE_BOOKINGS`).
-- Jika terapis hanya memiliki riwayat booking terdahulu (`completed` / `cancelled`), terapis akan dinonaktifkan (`is_active = false`) dan slot kosong (`booked_count = 0`) ditutup (`closed`).
+- Jika terapis hanya memiliki riwayat booking terdahulu (`completed` / `cancelled` / `no_show` / `switched`), terapis akan dinonaktifkan (`is_active = false`) dan slot kosong (`booked_count = 0`) ditutup (`closed`).
 - Jika belum memiliki riwayat booking, record terapis dihapus permanen.
 
 **Response (200 OK — Hard Delete):**
@@ -741,36 +752,50 @@ Menghapus atau menonaktifkan data terapis dengan proteksi terhadap booking aktif
 ---
 
 ### `POST /api/therapists/:id/ensure-week-slots`
-Menyiapkan slot booking secara idempoten dari `schedule_days` pada profil terapis. Frontend memanggil endpoint ini otomatis sebelum mengambil slot mingguan; Admin/Orang Tua tidak perlu membuat slot satu per satu.
-**Otorisasi:** `admin`, `therapist`, `parent`
+Menyiapkan slot booking secara idempoten berdasarkan `therapist_service_schedules` pada rentang tanggal mingguan (maksimal 7 hari). Frontend memanggil endpoint ini otomatis sebelum menampilkan jadwal mingguan.
+**Otorisasi:** `admin`, `parent`
 
-Jadwal profil harus berisi hari kerja dan satu rentang jam, misalnya `Senin–Jumat · 08.00–15.00 WIB`. Backend membentuk slot berdurasi 60 menit dengan kuota 1, melewati sisa jam yang kurang dari 60 menit, waktu lampau, dan rentang yang sudah tumpang tindih. Slot yang sudah ada (termasuk yang sudah terbooking/ditutup) tidak diubah.
+**Aturan Durasi Sesi Riil:**
+- **Terapi ABA** & **Sensory Integration (SI)** & **Pendamping / Prompter Terapi**: Sesi 1–3 berdurasi **45 menit** (`08:00–08:45`, `08:45–09:30`, `09:30–10:15`) dan Sesi 4 berdurasi **75 menit** (`10:15–11:30`).
+- **Terapi Wicara**: Sesi 1–4 berdurasi **40 menit** (`08:00–08:40`, `08:40–09:20`, `09:20–10:00`, `10:00–10:40`) dan Sesi 5 berdurasi **60 menit** (`10:40–11:40`).
+- **Layanan Lain (mis. Konsultan Psikologi & Asesmen)**: Menggunakan nilai `session_duration_minutes` pada jadwal layanan (default `60` menit).
+- Setiap slot otomatis memiliki `max_quota = 1`, `is_switchable = true`, dan `switch_policy` standar. Slot yang sudah ada maupun slot waktu lampau (WIB) dilewati secara aman (`ON CONFLICT DO NOTHING`).
 
 **Request Body:**
 ```json
 {
-  "start_date": "2026-12-07",
-  "end_date": "2026-12-11"
+  "start_date": "2026-12-14",
+  "end_date": "2026-12-18"
 }
 ```
-Rentang tanggal maksimal satu minggu.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Slot berdasarkan jadwal layanan berhasil disiapkan.",
+  "data": {
+    "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+    "generated_slots": 20
+  }
+}
+```
 
 **Error yang Mungkin Terjadi:**
-- `400 INVALID_DATE_RANGE` — Rentang tanggal tidak valid atau lebih dari satu minggu.
-- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan.
-- `409 THERAPIST_NOT_ACTIVE` — Terapis tidak aktif.
-- `409 THERAPIST_SCHEDULE_INVALID` — Jadwal profil tidak memuat hari dan satu rentang jam yang dapat dibaca.
+- `400 INVALID_DATE_RANGE` — Rentang tanggal tidak valid atau lebih dari 7 hari.
+- `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan atau tidak aktif.
 
 ---
 
 ### `GET /api/therapists/slots`
-Mengambil daftar slot jam praktik terapis beserta sisa kuota.
+Mengambil daftar slot jam praktik terapis beserta sisa kuota, durasi sesi, kebijakan *switch*, dan informasi siswa yang sedang terdaftar pada slot tersebut.
 **Otorisasi:** `admin`, `therapist`, `parent`
 
 **Query Parameters:**
 - `therapist_id` *(optional)*: UUID terapis
 - `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
 - `status` *(optional)*: `available` | `full` | `closed`
+- `service_type` *(optional)*: Filter nama jenis layanan terapi
 
 **Response (200 OK):**
 ```json
@@ -781,16 +806,24 @@ Mengambil daftar slot jam praktik terapis beserta sisa kuota.
     {
       "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
       "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
-      "specialty": "Terapi Wicara",
-      "room": "Ruang Melati 01",
+      "therapist_nip": "2024.0400.4007",
+      "therapist_name": "Pepen Ependi",
+      "specialty": "Terapi ABA",
+      "room": "Ruang Terapi ABA",
+      "service_type": "Terapi ABA",
       "slot_date": "2026-12-20T00:00:00.000Z",
-      "start_time": "09:00:00",
-      "end_time": "10:00:00",
-      "max_quota": 2,
+      "start_time": "08:00:00",
+      "end_time": "08:45:00",
+      "duration_minutes": 45,
+      "max_quota": 1,
       "booked_count": 1,
-      "remaining_quota": 1,
-      "status": "available"
+      "remaining_quota": 0,
+      "status": "full",
+      "is_switchable": true,
+      "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.",
+      "active_booking_id": "8e44b190-51d2-4d32-991a-9876543210ff",
+      "active_student_id": "STU-2026-001",
+      "active_student_name": "Naufal Rizky Ramadhan"
     }
   ]
 }
@@ -799,7 +832,7 @@ Mengambil daftar slot jam praktik terapis beserta sisa kuota.
 ---
 
 ### `POST /api/therapists/slots`
-Membuat slot jadwal dan kuota harian terapis.
+Membuat slot jadwal dan kuota harian terapis secara manual.
 **Otorisasi:** `admin`
 
 **Request Body:**
@@ -809,7 +842,9 @@ Membuat slot jadwal dan kuota harian terapis.
   "slot_date": "2026-12-20",
   "start_time": "09:00",
   "end_time": "10:00",
-  "max_quota": 2
+  "max_quota": 1,
+  "is_switchable": true,
+  "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain."
 }
 ```
 
@@ -824,9 +859,11 @@ Membuat slot jadwal dan kuota harian terapis.
     "slot_date": "2026-12-20T00:00:00.000Z",
     "start_time": "09:00:00",
     "end_time": "10:00:00",
-    "max_quota": 2,
+    "max_quota": 1,
     "booked_count": 0,
     "status": "available",
+    "is_switchable": true,
+    "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.",
     "created_at": "2026-12-03T05:15:00.000Z"
   }
 }
@@ -835,20 +872,23 @@ Membuat slot jadwal dan kuota harian terapis.
 **Error yang Mungkin Terjadi:**
 - `400 INVALID_TIME_RANGE` — Jam selesai tidak lebih akhir dari jam mulai.
 - `400 PAST_SLOT_NOT_ALLOWED` — Tanggal atau jam mulai slot berada di waktu lampau (WIB).
+- `400 THERAPIST_SLOT_OUTSIDE_SCHEDULE` — Jam slot berada di luar rentang `therapist_service_schedules` terapis.
 - `404 THERAPIST_NOT_FOUND` — Terapis tidak ditemukan atau tidak aktif.
 - `409 OVERLAPPING_SLOT` / `DUPLICATE_SLOT` — Jam slot beririsan atau duplikat dengan slot lain milik terapis pada tanggal yang sama.
 
 ---
 
 ### `PATCH /api/therapists/slots/:slotId`
-Memperbarui kuota maksimal atau menutup/membuka slot jadwal.
+Memperbarui kuota maksimal, status buka/tutup slot, atau pengaturan kebijakan *switch* jadwal.
 **Otorisasi:** `admin`
 
 **Request Body (minimal 1 field):**
 ```json
 {
-  "max_quota": 3,
-  "status": "available"
+  "max_quota": 2,
+  "status": "available",
+  "is_switchable": true,
+  "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain."
 }
 ```
 
@@ -860,9 +900,12 @@ Memperbarui kuota maksimal atau menutup/membuka slot jadwal.
   "data": {
     "id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
     "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-    "max_quota": 3,
+    "max_quota": 2,
     "booked_count": 1,
+    "remaining_quota": 1,
     "status": "available",
+    "is_switchable": true,
+    "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.",
     "updated_at": "2026-12-03T05:20:00.000Z"
   }
 }
@@ -908,7 +951,7 @@ Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk
 {
   "student_id": "STU-2026-001",
   "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
-  "service_type": "Terapi Wicara Individual",
+  "service_type": "Terapi Wicara",
   "notes": "Fokus artikulasi kata sederhana"
 }
 ```
@@ -917,6 +960,7 @@ Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk
 - Siswa harus ditemukan (`deleted_at IS NULL`) dan berstatus `approved` atau `active`.
 - Untuk role `parent`, `student.parent_id` harus sama dengan user yang login (`403 FORBIDDEN` jika bukan).
 - Terapis harus aktif (`is_active = TRUE`), slot belum melewati waktu pelaksanaan (WIB), tidak berstatus `closed`, dan kuota belum penuh.
+- Jika terapis memiliki `therapist_service_schedules`, jenis layanan dan jam slot harus cocok dengan jadwal layanan terapis serta tidak melampaui kuota mingguan (`default_max_slots`).
 - Siswa tidak boleh memiliki booking aktif lain pada jam yang beririsan (`STUDENT_SCHEDULE_CONFLICT`) maupun di slot yang sama (`DUPLICATE_BOOKING`).
 
 **Response (201 Created):**
@@ -929,17 +973,17 @@ Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk
     "student_id": "STU-2026-001",
     "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
     "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-    "service_type": "Terapi Wicara Individual",
+    "service_type": "Terapi Wicara",
     "notes": "Fokus artikulasi kata sederhana",
     "status": "confirmed",
     "booked_by": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "student_name": "Naufal Rizky Ramadhan",
-    "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
-    "room": "Ruang Melati 01",
+    "therapist_name": "Rani Sanganram, A.Md",
+    "room": "Ruang Terapi Wicara",
     "slot_date": "2026-12-20T00:00:00.000Z",
-    "start_time": "09:00:00",
-    "end_time": "10:00:00",
-    "remaining_quota": 1,
+    "start_time": "08:00:00",
+    "end_time": "08:40:00",
+    "remaining_quota": 0,
     "created_at": "2026-12-03T05:30:00.000Z"
   }
 }
@@ -948,20 +992,20 @@ Membuat pemesanan jadwal terapi dengan penguncian transaksi (`FOR UPDATE`) untuk
 **Error yang Mungkin Terjadi:**
 - `403 FORBIDDEN` — Parent mencoba memesan untuk siswa milik parent lain, atau role `therapist` mencoba membuat booking.
 - `404 STUDENT_NOT_FOUND` / `SLOT_NOT_FOUND`
-- `400 STUDENT_NOT_APPROVED` / `THERAPIST_INACTIVE` / `PAST_SLOT_BOOKING_NOT_ALLOWED` / `SLOT_CLOSED`
-- `409 SLOT_FULL` / `STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING`
+- `400 STUDENT_NOT_APPROVED` / `THERAPIST_INACTIVE` / `PAST_SLOT_BOOKING_NOT_ALLOWED` / `SLOT_CLOSED` / `THERAPIST_SERVICE_SCHEDULE_MISMATCH`
+- `409 SLOT_FULL` / `THERAPIST_WEEKLY_LIMIT_REACHED` / `STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING`
 
 ---
 
 ### `GET /api/bookings`
-Mengambil daftar pemesanan jadwal terapi.
+Mengambil daftar pemesanan jadwal terapi beserta riwayat pengalihan (*switch*) jika ada.
 **Otorisasi:** `admin`, `therapist`, `parent` *(parent hanya melihat daftar booking milik anaknya sendiri)*
 
 **Query Parameters:**
 - `date` *(optional)*: Tanggal slot (`YYYY-MM-DD`)
 - `therapist_id` *(optional)*: UUID terapis
 - `student_id` *(optional)*: ID siswa
-- `status` *(optional)*: `confirmed` | `completed` | `cancelled`
+- `status` *(optional)*: `confirmed` | `completed` | `cancelled` | `no_show` | `switched`
 
 **Response (200 OK):**
 ```json
@@ -973,15 +1017,20 @@ Mengambil daftar pemesanan jadwal terapi.
       "id": "8e44b190-51d2-4d32-991a-9876543210ff",
       "student_id": "STU-2026-001",
       "student_name": "Naufal Rizky Ramadhan",
+      "switched_from_student_id": null,
+      "switch_reason": null,
+      "switched_at": null,
       "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-      "therapist_name": "dr. Rania Kusuma, S.Tr.Kes",
+      "therapist_name": "Rani Sanganram, A.Md",
       "specialty": "Terapi Wicara",
-      "room": "Ruang Melati 01",
+      "room": "Ruang Terapi Wicara",
       "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
       "slot_date": "2026-12-20T00:00:00.000Z",
-      "start_time": "09:00:00",
-      "end_time": "10:00:00",
-      "service_type": "Terapi Wicara Individual",
+      "start_time": "08:00:00",
+      "end_time": "08:40:00",
+      "is_switchable": true,
+      "switch_policy": "Apabila siswa di jam tersebut tidak hadir maka langsung di-switch dengan siswa lain.",
+      "service_type": "Terapi Wicara",
       "notes": "Fokus artikulasi kata sederhana",
       "status": "confirmed",
       "created_at": "2026-12-03T05:30:00.000Z"
@@ -993,22 +1042,22 @@ Mengambil daftar pemesanan jadwal terapi.
 ---
 
 ### `PATCH /api/bookings/:id/status`
-Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> cancelled`).
+Mengubah status pemesanan jadwal (`confirmed -> completed`, `confirmed -> cancelled`, atau `confirmed -> no_show`).
 **Otorisasi:**
-- `admin`: dapat mengubah `confirmed -> completed` atau `confirmed -> cancelled`.
+- `admin`: dapat mengubah ke `completed`, `cancelled`, atau `no_show`.
 - `therapist`: dapat mengubah booking miliknya sendiri (jika `therapist.user_id` terhubung).
 - `parent`: hanya boleh mengubah booking untuk siswa miliknya sendiri dan **hanya** ke status `cancelled`.
 
 **Aturan State Machine & Kuota:**
-- Transisi yang diizinkan hanya `confirmed -> completed` dan `confirmed -> cancelled`.
-- Status `cancelled` dan `completed` bersifat final (tidak dapat diubah ulang atau dibatalkan kembali).
-- Kuota slot (`booked_count - 1`) dipulihkan secara atomik **hanya** pada transisi valid `confirmed -> cancelled`.
+- Transisi yang diizinkan dari `confirmed`: `completed`, `cancelled`, atau `no_show`.
+- Status `cancelled`, `completed`, `no_show`, dan `switched` bersifat final (tidak dapat diubah ulang).
+- Kuota slot (`booked_count - 1`) dipulihkan secara atomik pada transisi valid `confirmed -> cancelled` dan `confirmed -> no_show` sehingga slot terbuka kembali (`available`) untuk diisi siswa lain.
 
 **Request Body:**
 ```json
 {
-  "status": "cancelled",
-  "notes": "Anak berhalangan hadir karena demam"
+  "status": "no_show",
+  "notes": "Siswa tidak hadir tanpa konfirmasi pada jam sesi"
 }
 ```
 
@@ -1016,14 +1065,14 @@ Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> ca
 ```json
 {
   "success": true,
-  "message": "Status pemesanan jadwal berhasil diubah menjadi cancelled.",
+  "message": "Status pemesanan jadwal berhasil diubah menjadi no_show.",
   "data": {
     "id": "8e44b190-51d2-4d32-991a-9876543210ff",
     "student_id": "STU-2026-001",
     "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
     "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
-    "status": "cancelled",
-    "notes": "Anak berhalangan hadir karena demam",
+    "status": "no_show",
+    "notes": "Siswa tidak hadir tanpa konfirmasi pada jam sesi",
     "updated_at": "2026-12-03T05:40:00.000Z"
   }
 }
@@ -1035,6 +1084,66 @@ Mengubah status pemesanan jadwal (`confirmed -> completed` atau `confirmed -> ca
 - `400 BOOKING_ALREADY_CANCELLED` — Booking sudah berstatus `cancelled`.
 - `400 INVALID_STATUS_TRANSITION` — Transisi status tidak valid (misalnya `completed -> cancelled` atau `confirmed -> confirmed`).
 - `409 INVALID_STATUS_TRANSITION` — Perubahan status bersamaan terdeteksi (*optimistic/atomic status guard*).
+
+---
+
+### `POST /api/bookings/:id/switch`
+Mengalihkan (*switch*) slot pemesanan berstatus `confirmed` secara langsung kepada siswa pengganti dalam satu transaksi atomik apabila siswa terjadwal tidak hadir.
+**Otorisasi:** `admin`, `therapist` *(terapis pemilik jadwal tersebut)*
+
+**Aturan Bisnis:**
+- Booking awal harus berstatus `confirmed` dan slot memiliki `is_switchable = TRUE` serta tidak berstatus `closed`.
+- Siswa pengganti (`replacement_student_id`) harus berbeda dari siswa sebelumnya, berstatus `approved` atau `active`, dan tidak memiliki bentrok jadwal pada hari dan jam yang sama.
+- Booking awal otomatis diubah menjadi `switched` (riwayat tercatat), dan booking baru berstatus `confirmed` langsung dibuat pada `slot_id` yang sama dengan `switched_from_student_id` terisi ID siswa sebelumnya.
+
+**Request Body:**
+```json
+{
+  "replacement_student_id": "STU-2026-002",
+  "reason": "Siswa terjadwal tidak hadir sehingga slot langsung di-switch ke siswa pengganti.",
+  "notes": "Pengalihan sesi pagi"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Jadwal berhasil di-switch kepada siswa pengganti.",
+  "data": {
+    "previous_booking_id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "previous_student_id": "STU-2026-001",
+    "booking": {
+      "id": "9f55c201-62e3-5e43-aa2b-112233445566",
+      "student_id": "STU-2026-002",
+      "slot_id": "44b8f19c-2111-45a2-8e1a-abcdef123456",
+      "therapist_id": "9a1c3f21-8b4d-4d6f-9c11-1234567890ab",
+      "service_type": "Terapi Wicara",
+      "notes": "Pengalihan sesi pagi",
+      "status": "confirmed",
+      "switched_from_student_id": "STU-2026-001",
+      "switch_reason": "Siswa terjadwal tidak hadir sehingga slot langsung di-switch ke siswa pengganti.",
+      "switched_at": "2026-12-20T01:05:00.000Z",
+      "student_name": "Muhammad Azzam Azharie",
+      "therapist_name": "Rani Sanganram, A.Md",
+      "room": "Ruang Terapi Wicara",
+      "slot_date": "2026-12-20T00:00:00.000Z",
+      "start_time": "08:00:00",
+      "end_time": "08:40:00",
+      "remaining_quota": 0
+    }
+  }
+}
+```
+
+**Error yang Mungkin Terjadi:**
+- `403 FORBIDDEN` — Therapist mencoba melakukan switch pada jadwal terapis lain.
+- `404 BOOKING_NOT_FOUND` / `STUDENT_NOT_FOUND` — Booking awal atau siswa pengganti tidak ditemukan.
+- `400 BOOKING_NOT_SWITCHABLE` — Booking awal tidak berstatus `confirmed`.
+- `400 SAME_STUDENT_SWITCH` — Siswa pengganti sama dengan siswa awal.
+- `400 SLOT_NOT_SWITCHABLE` / `SLOT_CLOSED` — Slot tidak mengizinkan switch atau sudah ditutup.
+- `400 STUDENT_NOT_APPROVED` — Siswa pengganti belum disetujui/aktif.
+- `409 STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING` — Siswa pengganti sudah memiliki jadwal bentrok pada slot/jam tersebut.
 
 ---
 

@@ -19,14 +19,26 @@ const createBookingSchema = Joi.object({
 });
 
 const updateBookingStatusSchema = Joi.object({
-  status: Joi.string().valid('confirmed', 'completed', 'cancelled').required().messages({
-    'any.only': 'Status hanya boleh bernilai confirmed, completed, atau cancelled.',
+  status: Joi.string().valid('confirmed', 'completed', 'cancelled', 'no_show').required().messages({
+    'any.only': 'Status hanya boleh bernilai confirmed, completed, cancelled, atau no_show.',
     'any.required': 'Status baru wajib diisi.',
   }),
+  notes: Joi.string().trim().max(500).allow('', null).optional(),
+});
+
+const switchBookingSchema = Joi.object({
+  replacement_student_id: Joi.alternatives()
+    .try(Joi.string().trim().min(1), Joi.number().integer().positive())
+    .required()
+    .messages({
+      'any.required': 'ID siswa pengganti (replacement_student_id) wajib diisi.',
+    }),
+  reason: Joi.string().trim().max(500).allow('', null).optional(),
   notes: Joi.string().trim().max(500).allow('', null).optional(),
 });
 
 module.exports = {
   createBookingSchema,
   updateBookingStatusSchema,
+  switchBookingSchema,
 };
