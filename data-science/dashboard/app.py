@@ -21,20 +21,42 @@ is_embedded = st.query_params.get("embed", "false").lower() == "true"
 
 CUSTOM_CSS = f"""
 <style>
-    /* Paksa skema terang secara menyeluruh agar tidak bentrok dengan dark mode OS */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+    /* Token desain yang diselaraskan dengan theme.css & component.css */
     :root {{
         color-scheme: light !important;
+        --page-bg: #F0E8FF;
+        --page-blue: #0077B6;
+        --page-blue-dark: #005F92;
+        --surface-card: #FFFFFF;
+        --surface-border: #DCE8F5;
+        --action-green: #22B559;
+        --action-green-hover: #1C9E4C;
+        --action-yellow: #FFF2BC;
+        --action-yellow-border: #F2E3A9;
+        --action-yellow-text: #6A571B;
+        --plum-heading: #2A2345;
+        --plum-accent: #524480;
+        --plum-soft: #F3EEFA;
     }}
 
+    /* Kanvas utama bernuansa Soft Lavender (#F0E8FF) sesuai .dashboard-content */
     html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
-        background-color: #F8FAFC !important;
-        color: #1E293B !important;
+        background-color: var(--page-bg) !important;
+        color: #334155 !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }}
 
-    /* Sidebar & seluruh label input */
+    h1, h2, h3, h4, .ln-title {{
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+        letter-spacing: -0.02em;
+    }}
+
+    /* Sidebar bergaya .admin-sidebar (#0077B6) dari theme.css */
     section[data-testid="stSidebar"] {{
-        background-color: #FFFFFF !important;
-        border-right: 1px solid #E2E8F0 !important;
+        background-color: var(--page-blue) !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.16) !important;
     }}
     section[data-testid="stSidebar"] h1,
     section[data-testid="stSidebar"] h2,
@@ -43,46 +65,119 @@ CUSTOM_CSS = f"""
     section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] label,
     section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] {{
-        color: #1E293B !important;
+        color: #FFFFFF !important;
     }}
     section[data-testid="stSidebar"] div[data-testid="stCaptionContainer"],
     section[data-testid="stSidebar"] div[data-testid="stCaptionContainer"] p,
     section[data-testid="stSidebar"] small {{
-        color: #334155 !important;
+        color: rgba(255, 255, 255, 0.85) !important;
         opacity: 1 !important;
     }}
+    section[data-testid="stSidebar"] hr {{
+        border-color: rgba(255, 255, 255, 0.2) !important;
+        margin: 1rem 0 !important;
+    }}
 
-    /* Widget DateInput & MultiSelect di Sidebar agar tampil terang bersih */
+    /* Kartu identitas merek di bagian atas Sidebar (.admin-brand) */
+    .ln-sidebar-brand {{
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.35rem 0 0.75rem 0;
+        margin-bottom: 0.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    }}
+    .ln-logo-mark {{
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background-color: rgba(255, 255, 255, 0.22);
+        color: #FFFFFF;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }}
+    .ln-sidebar-brand strong {{
+        display: block;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        line-height: 1.2;
+    }}
+    .ln-sidebar-brand small {{
+        display: block;
+        margin-top: 2px;
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.78) !important;
+    }}
+
+    /* Kotak informasi sumber data aktif di Sidebar (.sidebar-tip) */
+    .ln-sidebar-tip {{
+        background-color: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        padding: 0.75rem 0.85rem;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        color: rgba(255, 255, 255, 0.92);
+        margin-bottom: 0.75rem;
+    }}
+    .ln-sidebar-tip strong {{
+        display: block;
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: rgba(255, 255, 255, 0.75);
+        margin-bottom: 2px;
+    }}
+
+    /* Widget DateInput & MultiSelect di Sidebar tampil bersih putih (#FFFFFF) */
     section[data-testid="stSidebar"] [data-testid="stDateInput"] > div > div,
     section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"],
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] > div > div,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
     section[data-testid="stSidebar"] div[data-baseweb="input"],
     section[data-testid="stSidebar"] div[data-baseweb="select"] > div {{
-        background-color: #F8FAFC !important;
-        background: #F8FAFC !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #FFFFFF !important;
+        background: #FFFFFF !important;
+        border: 1px solid var(--surface-border) !important;
+        border-radius: 10px !important;
         color: #1E293B !important;
     }}
 
-    /* 1. Warna teks rentang tanggal di dalam kotak disamakan dengan teks di luar kotak */
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] *,
+    /* Label judul "Rentang Tanggal" tetap putih seperti "Hari Operasional" */
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] label,
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stWidgetLabel"],
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stWidgetLabel"] * {{
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        opacity: 1 !important;
+    }}
+
+    /* Teks tanggal di dalam kotak input putih tetap gelap agar kontras */
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] *,
     section[data-testid="stSidebar"] [data-testid="stDateInput"] input {{
         color: #1E293B !important;
         -webkit-text-fill-color: #1E293B !important;
         opacity: 1 !important;
-    }}
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"],
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] > div {{
-        background-color: #F8FAFC !important;
-        background: #F8FAFC !important;
+        font-weight: 500 !important;
     }}
 
-    /* Bersihkan pembungkus & border pada ikon kalender serta ikon di sisi kanan multiselect */
+    /* Bersihkan pembungkus & border ikon kalender serta chevron multiselect */
     section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] > div:not(:first-child),
     section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] > div:not(:first-child) *,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child,
-    section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child * {{
+    section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child *,
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] button[data-testid="stDateInputCalendarButton"],
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stDateInputCalendarButton"],
+    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stDateInputCalendarButton"] * {{
         border: none !important;
         border-width: 0 !important;
         outline: none !important;
@@ -90,12 +185,11 @@ CUSTOM_CSS = f"""
         background: transparent !important;
         background-color: transparent !important;
     }}
-    
-   /* Ikon kalender Rentang Tanggal (ikon solid/filled tanpa stroke pada bounding box) */
+
     section[data-testid="stSidebar"] [data-testid="stDateInput"] svg {{
-        fill: #1E293B !important;
+        fill: var(--page-blue) !important;
         stroke: none !important;
-        color: #1E293B !important;
+        color: var(--page-blue) !important;
         opacity: 1 !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stDateInput"] svg path {{
@@ -106,32 +200,32 @@ CUSTOM_CSS = f"""
         stroke: none !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stDateInput"] svg path:not([fill="none"]) {{
-        fill: #1E293B !important;
+        fill: var(--page-blue) !important;
         stroke: none !important;
     }}
 
-    /* Ikon di sisi kanan MultiSelect */
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child svg {{
         fill: none !important;
-        stroke: #1E293B !important;
-        color: #1E293B !important;
+        stroke: #475569 !important;
+        color: #475569 !important;
         opacity: 1 !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child svg path,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child svg rect,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child svg circle,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:last-child svg line {{
-        stroke: #1E293B !important;
+        stroke: #475569 !important;
     }}
 
-    /* Chip MultiSelect di Sidebar dengan latar ungu #2D2258 dan teks putih kontras */
+    /* Chip MultiSelect di Sidebar dengan warna Ocean Blue (#0077B6) & teks putih kontras */
     section[data-testid="stSidebar"] .st-emotion-cache-1inq5oo,
     section[data-testid="stSidebar"] div[data-baseweb="select"] [data-baseweb="tag"],
     section[data-testid="stSidebar"] [data-baseweb="tag"] {{
-        background-color: #2D2258 !important;
-        background: #2D2258 !important;
+        background-color: var(--page-blue) !important;
+        background: var(--page-blue) !important;
         color: #FFFFFF !important;
-        border: 1px solid #2D2258 !important;
+        border: 1px solid var(--page-blue) !important;
+        border-radius: 6px !important;
     }}
     section[data-testid="stSidebar"] .st-emotion-cache-1inq5oo,
     section[data-testid="stSidebar"] .st-emotion-cache-1inq5oo *,
@@ -142,8 +236,6 @@ CUSTOM_CSS = f"""
         font-weight: 500 !important;
         opacity: 1 !important;
     }}
-
-    /* 3. Warna ikon 'x' di dalam chip (nama hari, terapi, ruangan, label) jadi putih */
     section[data-testid="stSidebar"] .st-emotion-cache-1inq5oo svg,
     section[data-testid="stSidebar"] .st-emotion-cache-1inq5oo svg *,
     section[data-testid="stSidebar"] [data-baseweb="tag"] svg,
@@ -159,49 +251,67 @@ CUSTOM_CSS = f"""
         background: transparent !important;
     }}
 
-    /* Tombol standar & tombol unduh CSV */
+    /* Popover dropdown & kalender selalu terang agar terbaca jelas */
+    div[data-baseweb="popover"],
+    div[data-baseweb="popover"] > div,
+    ul[role="listbox"] {{
+        background-color: #FFFFFF !important;
+        color: #1E293B !important;
+        border: 1px solid var(--surface-border) !important;
+        border-radius: 12px !important;
+    }}
+    ul[role="listbox"] li {{
+        color: #1E293B !important;
+    }}
+    ul[role="listbox"] li:hover {{
+        background-color: #F0F9FF !important;
+        color: var(--page-blue) !important;
+    }}
+
+    /* Tombol aksi utama (.primary-button / .theme-action: #22B559) */
     .stButton > button,
     .stDownloadButton > button {{
-        background-color: #2D2258 !important;
+        background-color: var(--action-green) !important;
         color: #FFFFFF !important;
         border: none !important;
-        border-radius: 6px !important;
-        font-weight: 600 !important;
-        padding: 0.45rem 1rem !important;
-        transition: background-color 0.2s ease;
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+        font-size: 0.85rem !important;
+        padding: 0.55rem 1.15rem !important;
+        box-shadow: 0 6px 16px rgba(34, 181, 89, 0.22) !important;
+        transition: background-color 0.2s ease, transform 0.15s ease;
     }}
     .stButton > button:hover,
     .stDownloadButton > button:hover {{
-        background-color: #3F317A !important;
+        background-color: var(--action-green-hover) !important;
         color: #FFFFFF !important;
     }}
     .stButton > button p,
     .stDownloadButton > button p {{
         color: #FFFFFF !important;
+        font-weight: 700 !important;
     }}
 
-    /* Styling File Uploader agar selaras dengan tombol ungu #2D2258 */
+    /* File Uploader di Sidebar selaras dengan tema biru & tombol hijau */
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {{
-        background-color: #F8FAFC !important;
-        border: 1.5px dashed #A78BFA !important;
-        border-radius: 8px !important;
+        background-color: rgba(255, 255, 255, 0.12) !important;
+        border: 1.5px dashed rgba(255, 255, 255, 0.55) !important;
+        border-radius: 12px !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]:hover {{
-        background-color: #EEF2FF !important;
-        border-color: #2D2258 !important;
+        background-color: rgba(255, 255, 255, 0.2) !important;
+        border-color: #FFFFFF !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {{
-        background-color: #2D2258 !important;
+        background-color: var(--action-green) !important;
         color: #FFFFFF !important;
         border: none !important;
-        border-radius: 6px !important;
-        font-weight: 600 !important;
+        border-radius: 8px !important;
+        font-weight: 700 !important;
         padding: 0.45rem 1rem !important;
-        transition: background-color 0.2s ease;
     }}
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button:hover {{
-        background-color: #3F317A !important;
-        color: #FFFFFF !important;
+        background-color: var(--action-green-hover) !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button *,
     section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button svg {{
@@ -209,121 +319,196 @@ CUSTOM_CSS = f"""
         fill: #FFFFFF !important;
         stroke: #FFFFFF !important;
     }}
-    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] small {{
-        color: #475569 !important;
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] small,
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] span {{
+        color: rgba(255, 255, 255, 0.9) !important;
     }}
 
-    /* Header halaman bergaya SaaS modern */
+    /* Header halaman bergaya .dashboard-card & .dashboard-heading */
     .ln-header {{
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-left: 4px solid #2D2258;
-        border-radius: 8px;
-        padding: 1.05rem 1.35rem;
-        margin-bottom: 1.15rem;
+        background-color: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 16px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1.2rem;
+        box-shadow: 0 12px 32px rgba(45, 34, 88, 0.06);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }}
+    .ln-overline {{
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--page-blue);
+        margin-bottom: 0.25rem;
     }}
     .ln-header h2 {{
         margin: 0;
-        font-size: 1.25rem;
-        font-weight: 700;
-        color: #0F172A !important;
-        letter-spacing: -0.01em;
+        font-size: 1.38rem;
+        font-weight: 800;
+        color: var(--plum-heading) !important;
+        letter-spacing: -0.02em;
     }}
     .ln-header p {{
         margin: 0.25rem 0 0 0;
         font-size: 0.85rem;
-        color: #475569 !important;
+        color: #64748B !important;
+    }}
+    .ln-header-badge {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background-color: #E9F9EF;
+        border: 1px solid #BCEAD0;
+        color: #1E974B;
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 0.38rem 0.85rem;
+        border-radius: 9999px;
     }}
 
-    /* Kartu ringkasan KPI tanpa teks terpotong */
+    /* Kartu KPI bergaya .admin-stat-grid > div (rounded-2xl, border #DCE8F5) */
     div[data-testid="stMetric"] {{
-        background-color: #FFFFFF !important;
-        border: 1px solid #E2E8F0 !important;
-        border-top: 3px solid #2D2258 !important;
-        border-radius: 8px !important;
-        padding: 12px 14px !important;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-top: 3px solid var(--page-blue) !important;
+        border-radius: 16px !important;
+        padding: 14px 16px !important;
+        box-shadow: 0 8px 25px rgba(92, 88, 120, 0.04) !important;
     }}
     div[data-testid="stMetric"] label,
     div[data-testid="stMetric"] label p {{
-        color: #475569 !important;
-        font-weight: 600 !important;
-        font-size: 0.76rem !important;
+        color: #64748B !important;
+        font-weight: 700 !important;
+        font-size: 0.73rem !important;
         text-transform: uppercase;
-        letter-spacing: 0.03em;
+        letter-spacing: 0.05em;
     }}
     div[data-testid="stMetric"] div[data-testid="stMetricValue"],
     div[data-testid="stMetric"] div[data-testid="stMetricValue"] > div {{
-        color: #0F172A !important;
-        font-weight: 700 !important;
-        font-size: 1.45rem !important;
+        color: var(--plum-heading) !important;
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        font-weight: 800 !important;
+        font-size: 1.48rem !important;
     }}
     div[data-testid="stMetricDelta"] {{
         font-size: 0.74rem !important;
+        font-weight: 600 !important;
     }}
 
-    /* Tab navigasi dengan kontras tinggi */
+    /* Tab navigasi bergaya pill-bar modern (.auth-tabs) */
     div[data-baseweb="tab-list"] {{
-        border-bottom: 1px solid #CBD5E1 !important;
-        gap: 0.5rem;
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-radius: 14px !important;
+        padding: 5px !important;
+        gap: 0.35rem;
+        box-shadow: 0 6px 20px rgba(45, 34, 88, 0.04);
+        margin-bottom: 0.5rem;
     }}
     button[data-baseweb="tab"] {{
         color: #475569 !important;
         font-weight: 600 !important;
-        font-size: 0.86rem !important;
+        font-size: 0.84rem !important;
         background-color: transparent !important;
+        border-radius: 10px !important;
+        padding: 0.5rem 0.95rem !important;
+        border: none !important;
+        transition: all 0.2s ease;
+    }}
+    button[data-baseweb="tab"]:hover {{
+        color: var(--page-blue) !important;
+        background-color: #F0F9FF !important;
     }}
     button[data-baseweb="tab"][aria-selected="true"] {{
-        color: #2D2258 !important;
-        border-bottom-color: #2D2258 !important;
+        background-color: var(--page-blue) !important;
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+        box-shadow: 0 4px 12px rgba(0, 119, 182, 0.22);
+    }}
+    div[data-baseweb="tab-highlight"] {{
+        display: none !important;
     }}
 
-    /* Kotak ringkasan insight (callout) terang dan terbaca */
+    /* Pembungkus kartu grafik Plotly (.dashboard-card) */
+    div[data-testid="stPlotlyChart"] {{
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-radius: 16px !important;
+        padding: 10px 12px !important;
+        box-shadow: 0 8px 30px rgba(92, 88, 120, 0.035) !important;
+    }}
+
+    /* Kotak peringatan/info bergaya theme.css */
     div[data-testid="stAlert"] {{
-        background-color: #EEF2FF !important;
-        border: 1px solid #C7D2FE !important;
-        border-left: 4px solid #2D2258 !important;
-        border-radius: 6px !important;
-        color: #1E1B4B !important;
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-left: 4px solid var(--page-blue) !important;
+        border-radius: 12px !important;
+        color: var(--plum-heading) !important;
+        box-shadow: 0 6px 20px rgba(45, 34, 88, 0.04) !important;
     }}
     div[data-testid="stAlert"] p,
     div[data-testid="stAlert"] div {{
-        color: #1E1B4B !important;
-        font-size: 0.88rem !important;
+        color: var(--plum-heading) !important;
+        font-size: 0.86rem !important;
     }}
     div[data-testid="stAlert"] svg {{
-        fill: #2D2258 !important;
+        fill: var(--page-blue) !important;
     }}
 
-    /* Tabel HTML statis yang bersih dan kontras */
+    /* Radio button audit jadwal */
+    div[data-testid="stRadio"] > label {{
+        color: var(--plum-heading) !important;
+        font-weight: 700 !important;
+        font-size: 0.84rem !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] label {{
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-radius: 9999px !important;
+        padding: 0.3rem 0.85rem !important;
+        color: #334155 !important;
+        font-weight: 600 !important;
+    }}
+
+    /* Tabel HTML statis bergaya .registration-history & .admin-table */
     .clean-table-wrap {{
         width: 100%;
         overflow-x: auto;
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        margin-top: 0.5rem;
-        margin-bottom: 0.85rem;
+        background-color: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 16px;
+        margin-top: 0.6rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 8px 30px rgba(92, 88, 120, 0.035);
     }}
     table.clean-table {{
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.84rem;
-        color: #1E293B;
+        font-size: 0.83rem;
+        color: #334155;
     }}
     table.clean-table th {{
-        background-color: #F1F5F9;
-        color: #0F172A;
+        background-color: #F8FAFC;
+        color: var(--plum-heading);
         font-weight: 700;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
         text-align: left;
-        padding: 10px 12px;
-        border-bottom: 1px solid #CBD5E1;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--surface-border);
         white-space: nowrap;
     }}
     table.clean-table td {{
-        padding: 9px 12px;
-        border-bottom: 1px solid #E2E8F0;
-        color: #1E293B;
+        padding: 11px 14px;
+        border-bottom: 1px solid #F1F5F9;
+        color: #334155;
     }}
     table.clean-table tr:last-child td {{
         border-bottom: none;
@@ -331,44 +516,111 @@ CUSTOM_CSS = f"""
     table.clean-table tr:hover td {{
         background-color: #F8FAFC;
     }}
+
+    /* Pill Badge Status sesuai component.css & theme.css */
     .badge-high {{
-        background-color: #FEE2E2;
-        color: #991B1B;
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-weight: 600;
-        font-size: 0.76rem;
+        display: inline-block;
+        background-color: #FEF2F2;
+        border: 1px solid #FEE2E2;
+        color: #DC2626;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.74rem;
         white-space: nowrap;
     }}
     .badge-med {{
-        background-color: #FEF3C7;
-        color: #92400E;
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-weight: 600;
-        font-size: 0.76rem;
+        display: inline-block;
+        background-color: var(--action-yellow);
+        border: 1px solid var(--action-yellow-border);
+        color: var(--action-yellow-text);
+        padding: 3px 10px;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.74rem;
         white-space: nowrap;
     }}
     .badge-ok {{
-        background-color: #CCFBF1;
-        color: #115E59;
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-weight: 600;
-        font-size: 0.76rem;
+        display: inline-block;
+        background-color: #E9F9EF;
+        border: 1px solid #BCEAD0;
+        color: #1E974B;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.74rem;
         white-space: nowrap;
     }}
 
-    /* Hilangkan border pembatas pada ikon/tombol kalender Rentang Tanggal */
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] button[data-testid="stDateInputCalendarButton"],
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stDateInputCalendarButton"],
-    section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-testid="stDateInputCalendarButton"] * {{
-        border: none !important;
-        border-width: 0 !important;
-        outline: none !important;
-        box-shadow: none !important;
-        background: transparent !important;
-        background-color: transparent !important;
+    /* Kartu Insight & Rekomendasi Tindakan (selaras .dashboard-card & theme.css) */
+    .ln-insight-grid {{
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        margin-top: 0.85rem;
+        margin-bottom: 1.15rem;
+    }}
+    @media (max-width: 900px) {{
+        .ln-insight-grid {{
+            grid-template-columns: minmax(0, 1fr);
+        }}
+    }}
+    .ln-insight-card,
+    .ln-action-card {{
+        background-color: var(--surface-card);
+        border: 1px solid var(--surface-border);
+        border-radius: 16px;
+        padding: 16px 20px;
+        box-shadow: 0 8px 30px rgba(92, 88, 120, 0.035);
+    }}
+    .ln-insight-card {{
+        border-top: 3px solid var(--page-blue);
+    }}
+    .ln-action-card {{
+        border-top: 3px solid var(--action-green);
+    }}
+    .ln-action-card.urgent {{
+        border-top: 3px solid #DC2626;
+    }}
+    .ln-card-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        margin-bottom: 0.65rem;
+    }}
+    .ln-pill-blue {{
+        background-color: #E0F2FE;
+        color: var(--page-blue);
+    }}
+    .ln-pill-green {{
+        background-color: #E9F9EF;
+        color: #1E974B;
+    }}
+    .ln-pill-red {{
+        background-color: #FEF2F2;
+        color: #DC2626;
+    }}
+    .ln-insight-list {{
+        margin: 0;
+        padding-left: 1.15rem;
+        color: #334155;
+        font-size: 0.85rem;
+        line-height: 1.62;
+    }}
+    .ln-insight-list li {{
+        margin-bottom: 0.38rem;
+    }}
+    .ln-insight-list li:last-child {{
+        margin-bottom: 0;
+    }}
+    .ln-insight-list strong {{
+        color: var(--plum-heading);
     }}
 
     /* Menyembunyikan elemen bawaan Streamlit saat di-embed di React (?embed=true) */
@@ -378,12 +630,13 @@ CUSTOM_CSS = f"""
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-# Palet warna korporat yang konsisten
-BRAND_PRIMARY = "#2D2258"
-COLOR_HADIR = "#0D9488"
+# Palet warna terpadu yang diselaraskan dengan theme.css & component.css
+BRAND_BLUE = "#0077B6"
+BRAND_PLUM = "#524480"
+COLOR_HADIR = "#22B559"
 COLOR_IZIN = "#D97706"
 COLOR_ALPHA = "#DC2626"
-PALETTE_CLEAN = ["#2D2258", "#5B4B8A", "#0D9488", "#2563EB", "#D97706", "#475569"]
+PALETTE_CLEAN = ["#0077B6", "#22B559", "#524480", "#7C6FA3", "#D97706", "#66A3BF"]
 PLOT_CONFIG = {"displayModeBar": False}
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -576,7 +829,7 @@ def load_dashboard_data():
         for key, fname in file_map.items():
             fpath = PROCESSED_DIR / fname
             tables[key] = pd.read_csv(fpath) if fpath.exists() else pd.DataFrame()
-        source_label = "Data Terolah (data/processed/fact_sesi_terapi_clean.csv)"
+        source_label = "Data Terolah (fact_sesi_terapi_clean.csv)"
 
     df_fact = tables.get("fact_sesi_terapi_clean", pd.DataFrame())
     if df_fact.empty:
@@ -598,8 +851,20 @@ if df_raw.empty:
     st.stop()
 
 
-# 3. SIDEBAR FILTER INTERAKTIF (TERMASUK FILTER LABEL & RUANGAN TERBARU)
+# 3. SIDEBAR FILTER INTERAKTIF (SELARAS DENGAN .admin-sidebar #0077B6)
 with st.sidebar:
+    st.markdown(
+        """
+        <div class="ln-sidebar-brand">
+            <div class="ln-logo-mark">LN</div>
+            <div>
+                <strong>LK Naira Kencana</strong>
+                <small>Analitik &amp; Operasional</small>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.markdown("#### Pembaruan Sumber Data")
     uploaded_file = st.file_uploader(
@@ -660,7 +925,7 @@ with st.sidebar:
 
     st.divider()
     st.markdown("#### Filter Data")
-    st.caption("Pilih rentang waktu, ruangan, layanan, dan label data untuk menyesuaikan tampilan analitik.")
+    st.caption("Pilih Rentang Waktu, Ruangan, Layanan, dan Label Data untuk Menyesuaikan Tampilan Analitik.")
 
     min_date = df_raw["tanggal"].min().date()
     max_date = df_raw["tanggal"].max().date()
@@ -701,7 +966,15 @@ with st.sidebar:
     )
 
     st.divider()
-    st.caption(f"Sumber Data Aktif:\n{data_source_label}")
+    st.markdown(
+        f"""
+        <div class="ln-sidebar-tip">
+            <strong>Sumber Data Aktif</strong>
+            {data_source_label}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     if st.button("Perbarui Data", use_container_width=True):
         st.cache_data.clear()
         st.rerun()
@@ -725,15 +998,19 @@ df = df_raw[
 st.markdown(
     """
     <div class="ln-header">
-        <h2>Analitik Operasional & Kehadiran Siswa</h2>
-        <p>LK Naira Kencana - Monitoring Layanan Terapi, Okupansi Ruangan & Audit Jadwal</p>
+        <div>
+            <div class="ln-overline">DASHBOARD ANALITIK • LK NAIRA KENCANA</div>
+            <h2>Analitik Operasional &amp; Kehadiran Siswa</h2>
+            <p>Monitoring Layanan Terapi, Okupansi Ruangan &amp; Audit Jadwal Terintegrasi</p>
+        </div>
+        <div class="ln-header-badge">● Sistem Terhubung</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 if df.empty:
-    st.warning("Tidak ada data sesi yang sesuai dengan filter terpilih. Silakan sesuaikan filter pada panel kiri.")
+    st.warning("Tidak ada Data Sesi yang Sesuai dengan Filter Terpilih. Silakan sesuaikan Filter pada Panel Kiri.")
     st.stop()
 
 total_sesi = len(df)
@@ -817,26 +1094,35 @@ def _style_plotly(fig: go.Figure, height: int = 380) -> go.Figure:
         template="plotly_white",
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
-        font=dict(color="#1E293B", size=12),
-        title_font=dict(size=14, color="#0F172A"),
+        font=dict(family="Inter, sans-serif", color="#334155", size=12),
+        title=dict(
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=14, color="#2A2345"),
+            x=0.01,
+            xanchor="left",
+            y=0.965,
+            yref="container",
+            yanchor="top",
+        ),
         legend=dict(
-            font=dict(color="#1E293B", size=11),
-            title=dict(font=dict(color="#0F172A", size=12)),
+            font=dict(color="#334155", size=10.5),
+            title=dict(font=dict(color="#2A2345", size=11)),
         ),
         height=height,
-        margin=dict(l=20, r=20, t=52, b=20),
+        margin=dict(l=24, r=28, t=58, b=48),
     )
     fig.update_xaxes(
+        automargin=True,
         showgrid=False,
-        linecolor="#CBD5E1",
-        title_font=dict(color="#1E293B", size=12),
-        tickfont=dict(color="#334155", size=11),
+        linecolor="#DCE8F5",
+        title_font=dict(color="#2A2345", size=12),
+        tickfont=dict(color="#475569", size=11),
     )
     fig.update_yaxes(
+        automargin=True,
         gridcolor="#F1F5F9",
-        linecolor="#CBD5E1",
-        title_font=dict(color="#1E293B", size=12),
-        tickfont=dict(color="#334155", size=11),
+        linecolor="#DCE8F5",
+        title_font=dict(color="#2A2345", size=12),
+        tickfont=dict(color="#475569", size=11),
     )
     return fig
 
@@ -849,9 +1135,9 @@ def _render_clean_table(df_table: pd.DataFrame, status_col: str | None = None) -
         for col in df_table.columns:
             val = row[col]
             if status_col and col == status_col:
-                if val in ("Perlu Tindak Lanjut", "Bentrok / Switch"):
+                if val in ("Perlu Tindak Lanjut", "Bentrok / Switch") or str(val).startswith("Bentrok"):
                     cell_html = f'<span class="badge-high">{val}</span>'
-                elif val == "Pantau Berkala":
+                elif val in ("Pantau Berkala", "Switch Sesi"):
                     cell_html = f'<span class="badge-med">{val}</span>'
                 else:
                     cell_html = f'<span class="badge-ok">{val}</span>'
@@ -866,6 +1152,34 @@ def _render_clean_table(df_table: pd.DataFrame, status_col: str | None = None) -
             <thead><tr>{headers}</tr></thead>
             <tbody>{''.join(rows_html)}</tbody>
         </table>
+    </div>
+    """
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def _render_insight_action(
+    insights: list[str],
+    actions: list[str],
+    urgent: bool = False,
+) -> None:
+    """Merender kartu dua kolom berisi Insight Data Real-Time dan Rekomendasi Tindakan."""
+    insight_items = "".join(f"<li>{item}</li>" for item in insights)
+    action_items = "".join(f"<li>{item}</li>" for item in actions)
+
+    action_card_cls = "ln-action-card urgent" if urgent else "ln-action-card"
+    action_pill_cls = "ln-card-pill ln-pill-red" if urgent else "ln-card-pill ln-pill-green"
+    action_pill_txt = "PRIORITAS TINDAKAN SEGERA" if urgent else "TINDAKAN YANG DISARANKAN"
+
+    html = f"""
+    <div class="ln-insight-grid">
+        <div class="ln-insight-card">
+            <div class="ln-card-pill ln-pill-blue">INSIGHT DATA AKTIF</div>
+            <ul class="ln-insight-list">{insight_items}</ul>
+        </div>
+        <div class="{action_card_cls}">
+            <div class="{action_pill_cls}">{action_pill_txt}</div>
+            <ul class="ln-insight-list">{action_items}</ul>
+        </div>
     </div>
     """
     st.markdown(html, unsafe_allow_html=True)
@@ -905,8 +1219,8 @@ with tab1:
                 y=weekly["pct_hadir"],
                 mode="lines+markers",
                 name="Hadir (%)",
-                line=dict(color=BRAND_PRIMARY, width=2.5),
-                marker=dict(size=6, color=BRAND_PRIMARY),
+                line=dict(color=BRAND_BLUE, width=2.8),
+                marker=dict(size=7, color=BRAND_BLUE),
             )
         )
         fig_trend.add_trace(
@@ -915,16 +1229,16 @@ with tab1:
                 y=weekly["pct_alpha"],
                 mode="lines+markers",
                 name="Tanpa Keterangan (%)",
-                line=dict(color=COLOR_ALPHA, width=2, dash="dot"),
-                marker=dict(size=5, color=COLOR_ALPHA),
+                line=dict(color=COLOR_ALPHA, width=2.2, dash="dot"),
+                marker=dict(size=6, color=COLOR_ALPHA),
             )
         )
         fig_trend.add_hline(
             y=85,
             line_dash="dash",
-            line_color="#94A3B8",
+            line_color=COLOR_HADIR,
             annotation_text="Target Kehadiran (85%)",
-            annotation_font=dict(color="#475569", size=11),
+            annotation_font=dict(color="#1E974B", size=11),
             annotation_position="bottom right",
         )
         fig_trend.update_layout(
@@ -942,7 +1256,7 @@ with tab1:
                 y=1.02,
                 xanchor="right",
                 x=1,
-                font=dict(color="#1E293B", size=11),
+                font=dict(color="#334155", size=11),
             )
         )
         st.plotly_chart(fig_trend, use_container_width=True, config=PLOT_CONFIG)
@@ -951,8 +1265,8 @@ with tab1:
         status_dist = df["status_kehadiran"].value_counts().reset_index()
         status_dist.columns = ["Status", "Jumlah Sesi"]
         color_map_status = {
-            "Hadir": BRAND_PRIMARY,
-            "Izin (Di-Switch)": "#A78BFA",
+            "Hadir": COLOR_HADIR,
+            "Izin (Di-Switch)": BRAND_BLUE,
             "Tanpa Keterangan": COLOR_ALPHA,
         }
         fig_donut = px.pie(
@@ -973,7 +1287,41 @@ with tab1:
         fig_donut.update_layout(showlegend=False)
         st.plotly_chart(fig_donut, use_container_width=True, config=PLOT_CONFIG)
 
-    
+    izin_count = int((df["status_kehadiran"] == "Izin (Di-Switch)").sum())
+    izin_rate = (izin_count / total_sesi * 100) if total_sesi else 0.0
+
+    insights_t1 = [
+        f"Tingkat Kehadiran Aktual Tercatat <strong>{attendance_rate:.1f}%</strong> ({hadir_count:,} dari {total_sesi:,} sesi), "
+        f"berada <strong>{abs(diff_target_hadir):.1f}% {'di atas' if diff_target_hadir >= 0 else 'di bawah'}</strong> Target Minimal {TARGET_KEHADIRAN:.0f}%.",
+        f"Tercatat <strong>{alpha_count:,} sesi Tanpa Keterangan ({noshow_rate:.1f}%)</strong> dan <strong>{izin_count:,} Sesi Izin/Switch ({izin_rate:.1f}%)</strong> pada Filter Aktif.",
+    ]
+    if len(weekly) >= 2:
+        last_w = weekly.iloc[-1]
+        prev_w = weekly.iloc[-2]
+        delta_w = last_w["pct_hadir"] - prev_w["pct_hadir"]
+        arah_w = "Meningkat" if delta_w > 0 else ("Menurun" if delta_w < 0 else "Stabil")
+        insights_t1.append(
+            f"Pada Pekan Terakhir ({last_w['pekan'].strftime('%d %b %Y')}), Kehadiran <strong>{arah_w} {abs(delta_w):.1f}%</strong> "
+            f"menjadi <strong>{last_w['pct_hadir']:.1f}%</strong> dibandingkan Pekan Sebelumnya ({prev_w['pct_hadir']:.1f}%)."
+        )
+
+    actions_t1 = []
+    if attendance_rate < TARGET_KEHADIRAN or alpha_count > 0:
+        actions_t1.append(
+            f"Kirim Pengingat Jadwal Otomatis Via WhatsApp pada H-1 Sesi untuk menekan <strong>{alpha_count:,} Sesi Tanpa Keterangan</strong> "
+            f"dan mengarahkan Orang Tua melakukan Konfirmasi Izin Lebih Awal."
+        )
+    if izin_count > 0:
+        actions_t1.append(
+            f"Pastikan seluruh <strong>{izin_count:,} Sesi Izin (Di-Switch)</strong> dijadwalkan Ulang pada Slot Kosong di Pekan yang sama agar Target Terapi Siswa tetap Terpenuhi."
+        )
+    if not actions_t1:
+        actions_t1.append(
+            "Pertahankan Alur Konfirmasi H-1 saat ini karena Tingkat Kehadiran telah Melampaui Target 85% tanpa Ketidakhadiran Tanpa Kabar."
+        )
+
+    _render_insight_action(insights_t1, actions_t1, urgent=(attendance_rate < 75.0))
+
 with tab2:
     c_heat, c_room = st.columns([1.45, 1])
 
@@ -993,7 +1341,7 @@ with tab2:
             pivot_heat,
             text_auto=True,
             aspect="auto",
-            color_continuous_scale=["#F1F5F9", "#9F91CC", "#2D2258"],
+            color_continuous_scale=["#F0E8FF", "#66A3BF", "#0077B6"],
             labels=dict(x="Hari Operasional", y="Slot Jam", color="Jumlah Sesi"),
             title="Kepadatan Sesi Berdasarkan Hari dan Slot Jam",
         )
@@ -1012,7 +1360,7 @@ with tab2:
         )
         max_room_val = room_df["total_sesi"].max()
         room_colors = [
-            BRAND_PRIMARY if val == max_room_val else "#C4B5FD"
+            BRAND_BLUE if val == max_room_val else "#93C5FD"
             for val in room_df["total_sesi"]
         ]
 
@@ -1027,7 +1375,7 @@ with tab2:
         fig_room.update_traces(
             marker_color=room_colors,
             textposition="outside",
-            textfont=dict(color="#0F172A", size=11),
+            textfont=dict(color="#2A2345", size=11),
         )
         fig_room = _style_plotly(fig_room, 390)
         fig_room.update_layout(
@@ -1035,6 +1383,44 @@ with tab2:
             yaxis=dict(range=[0, max_room_val * 1.18]),
         )
         st.plotly_chart(fig_room, use_container_width=True, config=PLOT_CONFIG)
+
+    if not pivot_heat.empty:
+        stacked_heat = pivot_heat.stack()
+        (peak_hour, peak_day), peak_val = stacked_heat.idxmax(), int(stacked_heat.max())
+        non_zero_heat = stacked_heat[stacked_heat > 0]
+        if not non_zero_heat.empty:
+            (low_hour, low_day), low_val = non_zero_heat.idxmin(), int(non_zero_heat.min())
+        else:
+            (low_hour, low_day), low_val = stacked_heat.idxmin(), int(stacked_heat.min())
+    else:
+        peak_day, peak_hour, peak_val = "-", "-", 0
+        low_day, low_hour, low_val = "-", "-", 0
+
+    top_room = room_df.iloc[0]
+    low_room = room_df.iloc[-1]
+
+    insights_t2 = [
+        f"Kepadatan Jadwal Tertinggi terjadi pada Hari <strong>{peak_day} Pukul {peak_hour}</strong> dengan <strong>{peak_val} Sesi</strong>, "
+        f"sedangkan Slot paling Lengang berada di Hari <strong>{low_day} Pukul {low_hour}</strong> ({low_val} Sesi).",
+        f"<strong>{top_room['nama_ruangan']}</strong> memiliki Okupansi Tertinggi (<strong>{int(top_room['total_sesi'])} Sesi</strong>, "
+        f"{int(top_room['sesi_bentrok'])} Sesi Bentrok/Switch), sementara <strong>{low_room['nama_ruangan']}</strong> paling Rendah ({int(low_room['total_sesi'])} Sesi).",
+    ]
+
+    actions_t2 = [
+        f"Arahkan Pendaftaran Siswa Baru atau Sesi Pengganti (<em>switch</em>) dari Jam Padat <strong>{peak_day} {peak_hour}</strong> "
+        f"ke Slot Lengang <strong>{low_day} {low_hour}</strong> untuk Meratakan Beban Fasilitas.",
+    ]
+    if int(top_room["sesi_bentrok"]) > 0 and len(room_df) > 1:
+        actions_t2.append(
+            f"Evaluasi Pemindahan sebagian Jadwal dari <strong>{top_room['nama_ruangan']}</strong> ke <strong>{low_room['nama_ruangan']}</strong> "
+            f"(dengan Memperhatikan Kesesuaian Alat Terapi) guna Mengurangi Risiko Bentrok Ruangan."
+        )
+    else:
+        actions_t2.append(
+            "Pertahankan Distribusi Ruangan Saat Ini dan Kunci Slot Puncak agar Tidak Terjadi Penumpukan Antrean di Area Tunggu."
+        )
+
+    _render_insight_action(insights_t2, actions_t2, urgent=(int(top_room["sesi_bentrok"]) > 0))
 
 with tab3:
     srv_summary = (
@@ -1052,7 +1438,7 @@ with tab3:
     with c_srv1:
         max_srv_sesi = srv_summary["total_sesi"].max()
         srv_sesi_colors = [
-            BRAND_PRIMARY if val == max_srv_sesi else "#C4B5FD"
+            BRAND_BLUE if val == max_srv_sesi else "#93C5FD"
             for val in srv_summary["total_sesi"]
         ]
         fig_srv_bar = px.bar(
@@ -1066,7 +1452,7 @@ with tab3:
         fig_srv_bar.update_traces(
             marker_color=srv_sesi_colors,
             textposition="outside",
-            textfont=dict(color="#0F172A", size=11),
+            textfont=dict(color="#2A2345", size=11),
         )
         fig_srv_bar = _style_plotly(fig_srv_bar, 360)
         fig_srv_bar.update_layout(
@@ -1078,7 +1464,7 @@ with tab3:
     with c_srv2:
         max_srv_rate = srv_summary["tingkat_hadir"].max()
         srv_rate_colors = [
-            BRAND_PRIMARY if val == max_srv_rate else "#C4B5FD"
+            COLOR_HADIR if val == max_srv_rate else "#86EFAC"
             for val in srv_summary["tingkat_hadir"]
         ]
         fig_srv_rate = px.bar(
@@ -1092,7 +1478,7 @@ with tab3:
         fig_srv_rate.update_traces(
             marker_color=srv_rate_colors,
             textposition="outside",
-            textfont=dict(color="#0F172A", size=11),
+            textfont=dict(color="#2A2345", size=11),
         )
         fig_srv_rate = _style_plotly(fig_srv_rate, 360)
         fig_srv_rate.update_layout(
@@ -1111,6 +1497,38 @@ with tab3:
     )
     _render_clean_table(srv_display)
 
+    top_srv_vol = srv_summary.iloc[0]
+    top_vol_share = (top_srv_vol["total_sesi"] / total_sesi * 100) if total_sesi else 0.0
+    srv_by_rate = srv_summary.sort_values("tingkat_hadir", ascending=False)
+    best_srv_rate = srv_by_rate.iloc[0]
+    low_srv_rate = srv_by_rate.iloc[-1]
+
+    insights_t3 = [
+        f"Layanan <strong>{top_srv_vol['jenis_layanan']}</strong> Mendominasi Operasional dengan <strong>{int(top_srv_vol['total_sesi']):,} Sesi "
+        f"({top_vol_share:.1f}%)</strong> untuk <strong>{int(top_srv_vol['siswa_unik'])} Siswa</strong>.",
+        f"Tingkat Kehadiran Tertinggi dicapai oleh <strong>{best_srv_rate['jenis_layanan']} ({best_srv_rate['tingkat_hadir']:.1f}%)</strong>"
+        + (
+            f", sedangkan yang Terendah pada <strong>{low_srv_rate['jenis_layanan']} ({low_srv_rate['tingkat_hadir']:.1f}%)</strong>."
+            if len(srv_summary) > 1
+            else "."
+        ),
+    ]
+
+    actions_t3 = [
+        f"Prioritaskan Ketersediaan Ruangan dan Kesiapan Modul pada Layanan <strong>{top_srv_vol['jenis_layanan']}</strong> sebagai Layanan dengan Permintaan Tertinggi.",
+    ]
+    if low_srv_rate["tingkat_hadir"] < TARGET_KEHADIRAN:
+        actions_t3.append(
+            f"Tinjau Ulang Kesesuaian Jam Sesi dan Lakukan Komunikasi Berkala dengan Orang Tua pada Layanan <strong>{low_srv_rate['jenis_layanan']}</strong> "
+            f"agar Tingkat Kehadirannya meningkat dari <strong>{low_srv_rate['tingkat_hadir']:.1f}%</strong> menuju Target 85%."
+        )
+    else:
+        actions_t3.append(
+            "Seluruh jenis Layanan pada Filter Aktif telah Memenuhi Standar Kehadiran Minimal 85%; Jadikan Pola Penjadwalannya sebagai Acuan Periode Berikutnya."
+        )
+
+    _render_insight_action(insights_t3, actions_t3, urgent=(low_srv_rate["tingkat_hadir"] < 75.0))
+
 with tab4:
     jml_pekan = max(df["pekan"].nunique(), 1)
     therapist_df = (
@@ -1125,13 +1543,13 @@ with tab4:
     therapist_df["rata_sesi_per_pekan"] = (therapist_df["total_sesi"] / jml_pekan).round(1)
     therapist_df = therapist_df.sort_values("total_sesi", ascending=True)
 
-    # Satu warna utama per bidang layanan; sorotan tertinggi diatur lewat opacity
+    # Satu warna utama per bidang layanan selaras theme.css; sorotan tertinggi diatur lewat opacity
     SERVICE_BASE_COLORS = {
-        "Terapi ABA": "#2D2258",
-        "Terapi Wicara": "#1D4ED8",
-        "Sensory Integration (SI)": "#0D9488",
+        "Terapi ABA": "#0077B6",
+        "Terapi Wicara": "#524480",
+        "Sensory Integration (SI)": "#22B559",
     }
-    FALLBACK_COLORS = ["#2D2258", "#1D4ED8", "#0D9488", "#D97706", "#DC2626"]
+    FALLBACK_COLORS = ["#0077B6", "#524480", "#22B559", "#D97706", "#DC2626"]
 
     max_per_srv = therapist_df.groupby("jenis_layanan")["total_sesi"].transform("max")
     therapist_df["is_peak"] = therapist_df["total_sesi"] == max_per_srv
@@ -1143,7 +1561,7 @@ with tab4:
     }
 
     bar_colors = [srv_color_map[srv] for srv in therapist_df["jenis_layanan"]]
-    bar_opacities = [1.0 if peak else 0.35 for peak in therapist_df["is_peak"]]
+    bar_opacities = [1.0 if peak else 0.38 for peak in therapist_df["is_peak"]]
 
     fig_therapist = go.Figure()
     fig_therapist.add_trace(
@@ -1153,7 +1571,7 @@ with tab4:
             orientation="h",
             text=therapist_df["total_sesi"],
             textposition="outside",
-            textfont=dict(color="#0F172A", size=11),
+            textfont=dict(color="#2A2345", size=11),
             marker=dict(color=bar_colors, opacity=bar_opacities),
             customdata=therapist_df[["jenis_layanan", "rata_sesi_per_pekan", "siswa_ditangani"]].values,
             hovertemplate=(
@@ -1166,7 +1584,6 @@ with tab4:
         )
     )
 
-    # Legenda bidang layanan dengan warna solid asli (opacity 1.0)
     for srv in unique_srvs:
         fig_therapist.add_trace(
             go.Bar(
@@ -1179,18 +1596,30 @@ with tab4:
             )
         )
 
-    fig_therapist = _style_plotly(fig_therapist, 380)
+    fig_therapist = _style_plotly(fig_therapist, 415)
     fig_therapist.update_layout(
-        title="Distribusi Total Sesi Terjadwal per Terapis",
+        title=dict(
+            text="Distribusi Total Sesi Terjadwal per Terapis",
+            x=0.01,
+            xanchor="left",
+            y=0.965,
+            yref="container",
+            yanchor="top",
+        ),
         xaxis_title="Total Sesi",
         yaxis_title="Nama Terapis",
         barmode="overlay",
         xaxis=dict(range=[0, therapist_df["total_sesi"].max() * 1.15]),
         legend=dict(
-            title=dict(text="Bidang Layanan", font=dict(color="#0F172A", size=12)),
-            font=dict(color="#1E293B", size=11),
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0,
+            title=dict(text="Bidang Layanan: ", font=dict(color="#2A2345", size=11)),
+            font=dict(color="#334155", size=10.5),
         ),
-        margin=dict(l=20, r=35, t=52, b=20),
+        margin=dict(l=24, r=28, t=92, b=52),
     )
     st.plotly_chart(fig_therapist, use_container_width=True, config=PLOT_CONFIG)
 
@@ -1251,12 +1680,12 @@ with tab4:
             bentrok_view = pd.DataFrame(data_tabel)
             _render_clean_table(bentrok_view, status_col="Status Audit")
 
-
     st.markdown("#### Rekomendasi Pindah Ruangan")
     st.markdown(
-        '<div style="background-color:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid #2D2258; '
-        'border-radius:8px; padding:14px 18px; margin:6px 0 14px 0; color:#334155; font-size:0.86rem; line-height:1.6;">'
-        '<div style="font-weight:600; color:#0F172A; margin-bottom:6px;">Ketentuan Penggunaan Rekomendasi</div>'
+        '<div style="background-color:#FFFFFF; border:1px solid #DCE8F5; border-left:4px solid #0077B6; '
+        'border-radius:16px; padding:16px 20px; margin:6px 0 14px 0; color:#334155; font-size:0.86rem; '
+        'line-height:1.6; box-shadow: 0 8px 24px rgba(45, 34, 88, 0.05);">'
+        '<div style="font-weight:700; color:#2A2345; margin-bottom:6px;">Ketentuan Penggunaan Rekomendasi</div>'
         '<ul style="margin:0; padding-left:18px;">'
         '<li style="margin-bottom:4px;"><b>Kapasitas Ruangan:</b> Menyediakan Saran Ruangan Pengganti untuk Sesi yang Melebihi Kapasitas Ruangan saat Ini.</li>'
         '<li style="margin-bottom:4px;"><b>Batasan Bentrok Terapis:</b> Bentrok Jadwal Terapis tidak dapat diselesaikan hanya dengan Pindah Ruangan (perlu penyesuaian jam atau terapis).</li>'
@@ -1300,6 +1729,53 @@ with tab4:
                 hide_index=True,
             )
 
+    top_therapist = therapist_df.iloc[-1]
+    low_therapist = therapist_df.iloc[0]
+    gap_therapist = int(top_therapist["total_sesi"] - low_therapist["total_sesi"])
+
+    df_bentrok_all = df_audit[df_audit["is_bentrok_flag"]].copy()
+    if not df_bentrok_all.empty:
+        all_labels = df_bentrok_all.apply(_label_audit, axis=1)
+        n_bentrok_asli = int(all_labels.str.startswith("Bentrok").sum())
+        n_bentrok_terapis = int(all_labels.str.contains("Terapis").sum())
+        n_bentrok_ruangan = int(all_labels.str.contains("Ruangan").sum())
+        n_switch_sesi = int((all_labels == "Switch Sesi").sum())
+    else:
+        n_bentrok_asli = n_bentrok_terapis = n_bentrok_ruangan = n_switch_sesi = 0
+
+    insights_t4 = [
+        f"Beban Tertinggi dipegang oleh <strong>{top_therapist['nama_terapis']}</strong> ({top_therapist['jenis_layanan']}) sebanyak "
+        f"<strong>{int(top_therapist['total_sesi'])} sesi ({top_therapist['rata_sesi_per_pekan']} sesi/pekan)</strong>"
+        + (
+            f", Terpaut <strong>{gap_therapist} Sesi</strong> dari Beban Terendah (<strong>{low_therapist['nama_terapis']}</strong>, {int(low_therapist['total_sesi'])} Sesi)."
+            if len(therapist_df) > 1
+            else "."
+        ),
+        f"Hasil Audit Mendeteksi <strong>{n_bentrok_asli} Sesi Bentrok Jadwal</strong> ({n_bentrok_ruangan} Bentrok Ruangan, "
+        f"{n_bentrok_terapis} Bentrok Terapis) serta <strong>{n_switch_sesi} Sesi Switch Ruangan</strong>.",
+    ]
+
+    actions_t4 = []
+    if n_bentrok_terapis > 0:
+        actions_t4.append(
+            f"Segera Lakukan Penyesuaian Jam atau Pengalihan Terapis Pengganti pada <strong>{n_bentrok_terapis} Sesi Bentrok Terapis</strong> "
+            f"(Tidak dapat diselesaikan hanya dengan Pindah Ruangan)."
+        )
+    if n_bentrok_ruangan > 0:
+        actions_t4.append(
+            f"Terapkan Saran Ruangan Pengganti pada Tabel Rekomendasi Pindah Ruangan di atas untuk Menyelesaikan <strong>{n_bentrok_ruangan} Sesi Bentrok Kapasitas Ruangan</strong>."
+        )
+    if gap_therapist >= 5 and len(therapist_df) > 1:
+        actions_t4.append(
+            f"Distribusikan Alokasi Siswa Baru dari <strong>{top_therapist['nama_terapis']}</strong> ke Terapis dengan Beban Lebih Ringan "
+            f"dalam Spesialisasi yang Sama untuk Mencegah Kelelahan Kerja (<em>burnout</em>)."
+        )
+    if not actions_t4:
+        actions_t4.append(
+            "Tidak ditemukan Bentrok Jadwal Aktif dan Distribusi Beban Terapis Terpantau Seimbang; Lanjutkan Validasi Otomatis sebelum Rilis Jadwal Pekanan."
+        )
+
+    _render_insight_action(insights_t4, actions_t4, urgent=(n_bentrok_asli > 0))
 
 with tab5:
     risk_df = (
@@ -1325,12 +1801,11 @@ with tab5:
     risk_df = risk_df.sort_values(["alpha", "rasio_hadir_pct"], ascending=[False, True])
 
     STATUS_COLORS_TAB5 = {
-        "Perlu Tindak Lanjut": "#DC2626",
-        "Pantau Berkala": "#D97706",
-        "Stabil": "#0D9488",
+        "Perlu Tindak Lanjut": COLOR_ALPHA,
+        "Pantau Berkala": COLOR_IZIN,
+        "Stabil": COLOR_HADIR,
     }
 
-    # Paling memenuhi (kehadiran tertinggi, alpha terendah) berada di baris akhir -> tampil paling atas
     chart_risk_df = risk_df.sort_values(
         ["rasio_hadir_pct", "alpha"], ascending=[True, False]
     ).copy()
@@ -1339,9 +1814,9 @@ with tab5:
     chart_risk_df["is_peak"] = chart_risk_df["rasio_hadir_pct"] == max_pct_per_status
 
     bar_colors_t5 = [
-        STATUS_COLORS_TAB5.get(st, "#2D2258") for st in chart_risk_df["status_monitoring"]
+        STATUS_COLORS_TAB5.get(st, BRAND_BLUE) for st in chart_risk_df["status_monitoring"]
     ]
-    bar_opacities_t5 = [1.0 if peak else 0.35 for peak in chart_risk_df["is_peak"]]
+    bar_opacities_t5 = [1.0 if peak else 0.38 for peak in chart_risk_df["is_peak"]]
 
     fig_risk = go.Figure()
     fig_risk.add_trace(
@@ -1354,7 +1829,7 @@ with tab5:
             + chart_risk_df["alpha"].astype(str)
             + " alpha)",
             textposition="outside",
-            textfont=dict(color="#0F172A", size=11),
+            textfont=dict(color="#2A2345", size=11),
             marker=dict(color=bar_colors_t5, opacity=bar_opacities_t5),
             customdata=list(
                 zip(
@@ -1379,11 +1854,11 @@ with tab5:
     fig_risk.add_vline(
         x=85.0,
         line_dash="dash",
-        line_color="#2D2258",
-        line_width=1.5,
+        line_color=BRAND_BLUE,
+        line_width=1.6,
         annotation_text="Batas 85%",
-        annotation_position="top right",
-        annotation_font=dict(color="#2D2258", size=11),
+        annotation_position="bottom right",
+        annotation_font=dict(color=BRAND_BLUE, size=11),
     )
 
     for st_label, st_color in STATUS_COLORS_TAB5.items():
@@ -1398,18 +1873,30 @@ with tab5:
             )
         )
 
-    fig_risk = _style_plotly(fig_risk, max(320, len(chart_risk_df) * 34 + 85))
+    fig_risk = _style_plotly(fig_risk, max(380, len(chart_risk_df) * 34 + 130))
     fig_risk.update_layout(
-        title="Tingkat Kehadiran & Status Risiko per Siswa (Sorotan Tertinggi per Status)",
+        title=dict(
+            text="Tingkat Kehadiran & Status Risiko per Siswa (Sorotan Tertinggi per Status)",
+            x=0.01,
+            xanchor="left",
+            y=0.975,
+            yref="container",
+            yanchor="top",
+        ),
         xaxis_title="Tingkat Kehadiran (%)",
         yaxis_title="Nama Siswa",
         barmode="overlay",
         xaxis=dict(range=[0, 122]),
         legend=dict(
-            title=dict(text="Status Pemantauan", font=dict(color="#0F172A", size=12)),
-            font=dict(color="#1E293B", size=11),
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0,
+            title=dict(text="Status Pemantauan: ", font=dict(color="#2A2345", size=11)),
+            font=dict(color="#334155", size=10.5),
         ),
-        margin=dict(l=20, r=35, t=52, b=20),
+        margin=dict(l=24, r=28, t=94, b=54),
     )
     st.plotly_chart(fig_risk, use_container_width=True, config=PLOT_CONFIG)
 
@@ -1495,3 +1982,32 @@ with tab5:
         file_name="laporan_operasional_langkah_naira.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+
+    n_tindak_lanjut = int((risk_df["status_monitoring"] == "Perlu Tindak Lanjut").sum())
+    n_pantau = int((risk_df["status_monitoring"] == "Pantau Berkala").sum())
+    n_stabil = int((risk_df["status_monitoring"] == "Stabil").sum())
+
+    top_risk = risk_df.iloc[0]
+    insights_t5 = [
+        f"Dari <strong>{total_siswa} Siswa Aktif</strong>, terdapat <strong>{n_tindak_lanjut} Siswa</strong> Berstatus <em>Perlu Tindak Lanjut</em>, "
+        f"<strong>{n_pantau} Siswa</strong> <em>Pantau Berkala</em>, dan <strong>{n_stabil} Siswa</strong> <em>Stabil</em>.",
+        f"Prioritas utama pemantauan saat ini adalah <strong>{top_risk['nama_siswa']} ({top_risk['id_siswa']})</strong> dengan Tingkat Kehadiran "
+        f"<strong>{top_risk['rasio_hadir_pct']:.1f}%</strong> ({int(top_risk['alpha'])} Sesi Tanpa Keterangan).",
+        f"Digitalisasi Pencatatan Data Siswa Menghasilkan Efisiensi Waktu Input Sebesar <strong>{efisiensi_pct:.1f}% Lebih Cepat</strong> dibandingkan Metode Manual.",
+    ]
+
+    actions_t5 = []
+    if n_tindak_lanjut > 0:
+        actions_t5.append(
+            f"Hubungi Orang Tua/Wali dari <strong>{n_tindak_lanjut} Siswa Kategori Perlu Tindak Lanjut</strong> (dimulai dari <strong>{top_risk['nama_siswa']}</strong>) "
+            f"untuk Mengevaluasi Kendala Kehadiran dan Menyesuaikan Opsi Jam Terapi."
+        )
+    if n_pantau > 0:
+        actions_t5.append(
+            f"Kirimkan Pengingat Jadwal Rutin kepada <strong>{n_pantau} Siswa Kategori Pantau Berkala</strong> agar Rasio Kehadiran Tidak Turun di Bawah Batas 75%."
+        )
+    actions_t5.append(
+        "Unduh File <strong>Laporan Lengkap (Excel)</strong> di Atas sebagai Bahan Evaluasi Mingguan Koordinator Layanan dan Terapis."
+    )
+
+    _render_insight_action(insights_t5, actions_t5, urgent=(n_tindak_lanjut > 0))
