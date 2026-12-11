@@ -134,7 +134,7 @@ const getAllTherapists = async (req, res, next) => {
        AND s.slot_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
       ${whereClause}
       GROUP BY t.id
-      ORDER BY t.nip ASC NULLS LAST, t.name ASC;
+      ORDER BY t.name ASC;
     `;
 
     const result = await pool.query(query, params);
