@@ -134,7 +134,7 @@ const getAllTherapists = async (req, res, next) => {
        AND s.slot_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
       ${whereClause}
       GROUP BY t.id
-      ORDER BY t.nip ASC NULLS LAST, t.name ASC;
+      ORDER BY t.name ASC;
     `;
 
     const result = await pool.query(query, params);
@@ -523,7 +523,7 @@ const ensureWeekSlots = async (req, res, next) => {
               therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status,
               is_switchable, switch_policy
             )
-            VALUES ($1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE, $5)
+            VALUES ($1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE)
             ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING
             RETURNING id`,
             [id, slotDate, slotStart, slotEnd, DEFAULT_SWITCH_POLICY]
