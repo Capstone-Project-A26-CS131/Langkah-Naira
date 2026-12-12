@@ -183,12 +183,22 @@ const createStaffWithAccountByAdmin = async (req, res, next) => {
       education,
     } = req.body;
     const passwordHash = await bcrypt.hash(password, await bcrypt.genSalt(10));
-    const employeeDefaults = EMPLOYEE_PROFILE_DEFAULTS[jabatan];
 
     client = await pool.connect();
     await client.query('BEGIN');
     transactionStarted = true;
 
+    // 1. Cek apakah terapis dengan NIP tersebut sudah ada di database
+    let existingTherapist = null;
+    const cleanNip = nip ? String(nip).trim() : '';
+    if (cleanNip) {
+      const tRes = await client.query('SELECT id, user_id, nip, name FROM therapists WHERE nip = $1', [cleanNip]);
+      if (tRes.rows.length > 0) {
+        existingTherapist = tRes.rows[0];
+      }
+    }
+
+    // 2. Buat akun login baru di tabel users
     const userResult = await client.query(
       `INSERT INTO users (name, email, password, role, phone)
        VALUES ($1, $2, $3, $4, $5)
@@ -202,41 +212,68 @@ const createStaffWithAccountByAdmin = async (req, res, next) => {
       return errorResponse(res, 'Email sudah terdaftar di sistem.', 'EMAIL_ALREADY_EXISTS', 409);
     }
 
-    const employeeResult = await client.query(
-      `INSERT INTO therapists (
-        user_id, nip, name, jabatan, education, specialty, phone, email,
-        room, schedule_days, default_max_slots, is_active
-      )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
-       ON CONFLICT (nip) WHERE nip IS NOT NULL DO NOTHING
-       RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email,
-                 room, schedule_days AS "scheduleDays", default_max_slots AS "maxSlots",
-                 is_active, created_at`,
-      [
-        userResult.rows[0].id,
-        nip || null,
-        name,
-        jabatan,
-        education || null,
-        employeeDefaults.specialty,
-        phone || null,
-        email,
-        employeeDefaults.room,
-        employeeDefaults.schedule_days,
-        employeeDefaults.default_max_slots,
-      ],
-    );
-    if (employeeResult.rowCount === 0) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return errorResponse(res, 'NIP karyawan sudah terdaftar.', 'DUPLICATE_NIP', 409);
+    const newUserId = userResult.rows[0].id;
+    let employeeResult;
+
+    if (existingTherapist) {
+      // 3A. Jika terapis sudah ada (misal hasil import data science), tautkan user_id ke terapis tersebut
+      const updateTRes = await client.query(
+        `UPDATE therapists
+         SET user_id = $1, name = COALESCE($2, name), jabatan = COALESCE($3, jabatan),
+             phone = COALESCE($4, phone), email = COALESCE($5, email), updated_at = NOW()
+         WHERE id = $6
+         RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email,
+                   room, schedule_days AS "scheduleDays", default_max_slots AS "maxSlots",
+                   is_active, created_at`,
+        [newUserId, name || null, jabatan || null, phone || null, email || null, existingTherapist.id]
+      );
+      employeeResult = updateTRes;
+    } else {
+      // 3B. Jika belum ada, buat record baru di therapists
+      const employeeDefaults = EMPLOYEE_PROFILE_DEFAULTS[jabatan] || {
+        specialty: 'Layanan Terapi',
+        room: 'Ruang Terapi',
+        schedule_days: 'Belum ditentukan',
+        default_max_slots: 10,
+      };
+
+      const insertTRes = await client.query(
+        `INSERT INTO therapists (
+          user_id, nip, name, jabatan, education, specialty, phone, email,
+          room, schedule_days, default_max_slots, is_active
+        )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
+         ON CONFLICT (nip) WHERE nip IS NOT NULL DO NOTHING
+         RETURNING id, user_id, nip, name, jabatan, education, specialty, phone, email,
+                   room, schedule_days AS "scheduleDays", default_max_slots AS "maxSlots",
+                   is_active, created_at`,
+        [
+          newUserId,
+          cleanNip || null,
+          name,
+          jabatan,
+          education || null,
+          employeeDefaults.specialty,
+          phone || null,
+          email,
+          employeeDefaults.room,
+          employeeDefaults.schedule_days,
+          employeeDefaults.default_max_slots,
+        ],
+      );
+      if (insertTRes.rowCount === 0) {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+        return errorResponse(res, 'NIP karyawan sudah terdaftar.', 'DUPLICATE_NIP', 409);
+      }
+      employeeResult = insertTRes;
     }
 
     await client.query('COMMIT');
     transactionStarted = false;
     return successResponse(
       res,
-      'Akun dan profil karyawan berhasil dibuat.',
+      'Akun dan profil karyawan berhasil dibuat dan ditautkan.',
       { user: userResult.rows[0], employee: employeeResult.rows[0] },
       201,
     );
