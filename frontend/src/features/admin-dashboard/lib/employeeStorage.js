@@ -493,7 +493,7 @@ export function useEmployees() {
 
   return {
     employees,
-    teachingEmployees: employees.filter((e) => e.canTeach !== false),
+    teachingEmployees: employees.filter((e) => e.canTeach !== false).sort((a, b) => a.name.localeCompare(b.name)),
     updateEmployee: updateEmployeeRecord,
     deleteEmployee: deleteEmployeeRecord,
     refreshEmployees,
