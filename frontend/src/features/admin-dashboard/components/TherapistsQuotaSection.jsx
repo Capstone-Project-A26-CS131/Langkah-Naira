@@ -106,7 +106,9 @@ export default function TherapistsQuotaSection({
     }
   };
 
-  const teachingStaff = therapists.filter((t) => t.canTeach !== false && !t.isManagement);
+  const teachingStaff = therapists.filter(
+    (t) => t.canTeach !== false && !t.isManagement,
+  );
   const managementStaff = therapists.filter(
     (t) => t.isManagement ?? t.canTeach === false,
   );
@@ -119,8 +121,11 @@ export default function TherapistsQuotaSection({
           .includes(query.toLowerCase());
       const matchesRole =
         roleFilter === "all" ||
-        (roleFilter === "teaching" && t.canTeach !== false && !t.isManagement) ||
-        (roleFilter === "management" && (t.isManagement ?? t.canTeach === false));
+        (roleFilter === "teaching" &&
+          t.canTeach !== false &&
+          !t.isManagement) ||
+        (roleFilter === "management" &&
+          (t.isManagement ?? t.canTeach === false));
       return matchesQuery && matchesRole;
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -258,64 +263,72 @@ export default function TherapistsQuotaSection({
                 key={therapist.id}
                 className="bg-white rounded-2xl p-5 border border-[#EEF0F7] shadow-[0_6px_20px_rgba(45,34,88,0.04)] flex flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-2xl font-bold text-xs flex items-center justify-center shrink-0 ${therapist.accentCls}`}>
-                      {therapist.initials}
+                  <div className="flex flex-col gap-3 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-2xl font-bold text-xs flex items-center justify-center shrink-0 ${therapist.accentCls}`}>
+                        {therapist.initials}
+                      </div>
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <h2 className="font-display text-sm font-bold text-[#2D2258] truncate">
+                          {therapist.name}
+                        </h2>
+                        <div className="flex flex-col gap-1.5">
+                          <div className="text-xs font-semibold text-[#5B4B9A]">
+                            {therapist.displayJabatan || therapist.jabatan}
+                            {canTeach &&
+                            (therapist.specialtyLabel || therapist.specialty)
+                              ? ` · ${therapist.specialtyLabel || therapist.specialty}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h2 className="font-display text-sm font-bold text-[#2D2258] truncate">
-                        {therapist.name}
-                      </h2>
-                      <span className="text-xs font-semibold text-[#5B4B9A]">
-                        {therapist.displayJabatan || therapist.jabatan}
-                        {canTeach &&
-                        (therapist.specialtyLabel || therapist.specialty)
-                          ? ` · ${therapist.specialtyLabel || therapist.specialty}`
-                          : ""}
-                      </span>
-                    </div>
-                  </div>
 
-                  {canTeach ? (
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                      {["Ferdy Muzzamil, M.Psi., Psikolog", "Mardiawati"].includes(therapist.name) ? (
-                        <span className="rounded-full bg-[#EBF8FF] border border-[#BAE6FD] px-2.5 py-1 text-[10px] font-bold text-[#0077B6]">
-                          Pendamping
+                    {canTeach ? (
+                      <div className="flex flex-wrap items-center justify-start gap-1.5 shrink-0">
+                        {[
+                          "Ferdy Muzzamil, M.Psi., Psikolog",
+                          "Mardiawati",
+                        ].includes(therapist.name) ? (
+                          <span className="rounded-full bg-[#EBF8FF] border border-[#BAE6FD] px-2.5 py-1 text-[10px] font-bold text-[#0077B6]">
+                            Pendamping
+                          </span>
+                        ) : therapist.isManagement ? (
+                          <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
+                            Manajemen
+                          </span>
+                        ) : null}
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                            isFull
+                              ? "bg-[#FDF2F2] text-[#B33939]"
+                              : "bg-[#E9F9EF] text-[#1E974B]"
+                          }`}>
+                          {isFull
+                            ? "Kapasitas Penuh"
+                            : `Tersisa ${remaining} Sesi`}
                         </span>
-                      ) : therapist.isManagement ? (
-                        <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
-                          Manajemen
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-start gap-1.5 shrink-0">
+                        {therapist.isManagement && (
+                          <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
+                            Manajemen
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+                            therapist.isPractitioner ||
+                            therapist.isSchoolTeacher
+                              ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
+                              : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
+                          }`}>
+                          {therapist.status}
                         </span>
-                      ) : null}
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                          isFull
-                            ? "bg-[#FDF2F2] text-[#B33939]"
-                            : "bg-[#E9F9EF] text-[#1E974B]"
-                        }`}>
-                        {isFull
-                          ? "Kapasitas Penuh"
-                          : `Tersisa ${remaining} Sesi`}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                      {therapist.isManagement && (
-                        <span className="rounded-full bg-[#F3EEFA] border border-[#DDD3F0] px-2.5 py-1 text-[10px] font-bold text-[#524480]">
-                          Manajemen
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
-                          therapist.isPractitioner || therapist.isSchoolTeacher
-                            ? "bg-[#E0F2FE] border-[#BAE6FD] text-[#0077B6]"
-                            : "bg-[#F4F5FA] border-[#E5E7F1] text-[#6E698A]"
-                        }`}>
-                        {therapist.status}
-                      </span>
-                    </div>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {canTeach ? (
