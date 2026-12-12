@@ -6,5 +6,6 @@ google-genai>=1.0.0
 python-dotenv>=1.0.1
 httpx>=0.28.0
 
-# Model CRF untuk ekstraksi (training dan inference)
-sklearn-crfsuite>=0.5.0 
+# Model CRF untuk ekstraksi: inference saja (ringan). Training memakai sklearn-crfsuite,
+# lihat requirements-dev.txt.
+python-crfsuite>=0.9.9 
