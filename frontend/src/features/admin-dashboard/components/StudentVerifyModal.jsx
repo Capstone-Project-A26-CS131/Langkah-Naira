@@ -9,6 +9,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import FollowupWhatsAppCard from "./FollowupWhatsAppCard";
 import { Button } from "@/components/ui/button";
 import { StudentDetailSkeleton } from "@/components/ui/skeleton";
 import { getFriendlyApiError } from "../../../lib/apiError";
@@ -298,6 +299,9 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
                 {student.rejection_note}
               </div>
             )}
+
+            {/* Integrasi Kartu Draf Pesan Follow-up WhatsApp */}
+            <FollowupWhatsAppCard student={student} />
 
             {error && (
               <p
