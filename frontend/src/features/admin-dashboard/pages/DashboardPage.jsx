@@ -266,18 +266,20 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
   const resolvedEmployees = useMemo(
     () =>
-      employees.map((emp) => {
-      if (!emp.canTeach) return emp;
-      const addedCount = activeBookings.filter(
-        (booking) => booking.therapist_id === emp.id,
-      ).length;
-      const usedSlots = Math.min(emp.maxSlots, addedCount);
-      return {
-        ...emp,
-        usedSlots,
-        status: usedSlots >= emp.maxSlots ? "Penuh" : "Tersedia",
-      };
-      }),
+      employees
+        .map((emp) => {
+          if (!emp.canTeach) return emp;
+          const addedCount = activeBookings.filter(
+            (booking) => booking.therapist_id === emp.id,
+          ).length;
+          const usedSlots = Math.min(emp.maxSlots, addedCount);
+          return {
+            ...emp,
+            usedSlots,
+            status: usedSlots >= emp.maxSlots ? "Penuh" : "Tersedia",
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [employees, activeBookings],
   );
 

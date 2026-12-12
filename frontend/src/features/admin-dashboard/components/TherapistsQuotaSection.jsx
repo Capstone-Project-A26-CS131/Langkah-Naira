@@ -121,11 +121,16 @@ export default function TherapistsQuotaSection({
           .includes(query.toLowerCase());
       const matchesRole =
         roleFilter === "all" ||
+<<<<<<< HEAD
         (roleFilter === "teaching" &&
           t.canTeach !== false &&
           !t.isManagement) ||
         (roleFilter === "management" &&
           (t.isManagement ?? t.canTeach === false));
+=======
+        (roleFilter === "teaching" && t.canTeach !== false && !t.isManagement) ||
+        (roleFilter === "management" && (t.isManagement ?? t.canTeach === false));
+>>>>>>> 5ea855e6b667b36ed89d0281cb0495c9483b8936
       return matchesQuery && matchesRole;
     })
     .sort((a, b) => a.name.localeCompare(b.name));
