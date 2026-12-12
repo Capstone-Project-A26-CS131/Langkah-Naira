@@ -177,7 +177,9 @@ export default function ParentPortalPage({
 
       setForm({
         ...initialForm,
-        ...detail,
+        ...Object.fromEntries(
+          Object.entries(detail).map(([k, v]) => [k, v ?? initialForm[k]])
+        ),
         birth_date: normalizedBirthDate,
         photo_url: detail.photo_url || "",
         nickname: detail.nickname || "",

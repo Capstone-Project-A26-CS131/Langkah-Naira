@@ -68,6 +68,11 @@ export default function ChildStatusCard({
           <p className="mt-1.5 text-[11px] font-semibold text-[#3B6998]">
             Preferensi Jadwal: {child.preferred_schedule || "Belum dipilih"}
           </p>
+          {child.status === "rejected" && child.rejection_note && (
+            <div className="mt-2 rounded-xl border border-[#FAD7D7] bg-[#FDF2F2] p-2.5 text-[11px] text-[#B33939]">
+              <strong>Catatan Perbaikan dari Admin:</strong> {child.rejection_note}
+            </div>
+          )}
           {isApproved && bookedSchedules.length > 0 && (
             <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#E9F9EF] border border-[#BCEAD0] px-2 py-0.5 text-[11px] font-semibold text-[#1E974B]">
               <span>
