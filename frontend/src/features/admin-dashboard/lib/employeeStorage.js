@@ -42,15 +42,7 @@ function getInitials(fullName = "") {
 function mapTherapist(row, index = 0) {
   const jabatan = String(row.jabatan || "Guru").trim();
   const normalizedRole = jabatan.toLowerCase();
-  const additionalRoles = Array.isArray(row.additional_roles)
-    ? [
-        ...new Set(
-          row.additional_roles
-            .map((role) => String(role).trim())
-            .filter(Boolean),
-        ),
-      ]
-    : [];
+  const additionalRoles = [];
   const serviceSchedules = Array.isArray(row.service_schedules)
     ? row.service_schedules.map((schedule) => ({
         serviceType: schedule.service_type,
@@ -74,33 +66,23 @@ function mapTherapist(row, index = 0) {
       ? [...new Set(serviceSchedules.map((schedule) => schedule.serviceType))]
       : [row.specialty].filter(Boolean);
   const specialtyLabel = specialties.join(" · ");
-  const displayJabatan = [jabatan, ...additionalRoles].join(" · ");
+  const displayJabatan = jabatan;
   const canTeach =
     ["guru", "prompter", "konsultan", "wakasek"].includes(normalizedRole) ||
-    (serviceSchedules.length > 0 &&
-      additionalRoles.some((role) =>
-        ["wakasek", "prompter", "konsultan"].includes(role.toLowerCase()),
-      ));
+    serviceSchedules.length > 0;
   const isPractitioner =
     ["guru", "prompter", "konsultan", "wakasek"].includes(normalizedRole) ||
     canTeach;
-  const isManagement =
-    ["wakasek", "kepsek", "ketua yayasan", "prompter", "konsultan"].includes(
-      normalizedRole,
-    ) ||
-    additionalRoles.some((role) =>
-      [
-        "manajemen",
-        "wakasek",
-        "kepsek",
-        "ketua yayasan",
-        "prompter",
-        "konsultan",
-      ].includes(role.toLowerCase()),
-    );
+  const isManagement = [
+    "wakasek",
+    "kepsek",
+    "ketua yayasan",
+    "prompter",
+    "konsultan",
+  ].includes(normalizedRole);
   const isSchoolTeacher =
     !serviceSchedules.length &&
-    additionalRoles.some((role) => role.toLowerCase() === "guru");
+    normalizedRole === "guru";
   const maxSlots = Number(row.maxSlots ?? row.default_max_slots) || 10;
   const usedSlots = Number(row.usedSlots) || 0;
   const classes = ACCENT_CLASSES[index % ACCENT_CLASSES.length];
