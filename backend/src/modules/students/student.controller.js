@@ -165,8 +165,20 @@ const getAllStudents = async (req, res, next) => {
     }
 
     if (search) {
-      baseQuery += ` AND s.full_name ILIKE $${paramIndex}`;
-      countQuery += ` AND s.full_name ILIKE $${paramIndex}`;
+      baseQuery += ` AND (
+        s.full_name ILIKE $${paramIndex}
+        OR s.special_needs_diagnosis ILIKE $${paramIndex}
+        OR TO_CHAR(s.created_at, 'YYYY-MM-DD') ILIKE $${paramIndex}
+        OR TO_CHAR(s.created_at, 'DD/MM/YYYY') ILIKE $${paramIndex}
+        OR s.id ILIKE $${paramIndex}
+      )`;
+      countQuery += ` AND (
+        s.full_name ILIKE $${paramIndex}
+        OR s.special_needs_diagnosis ILIKE $${paramIndex}
+        OR TO_CHAR(s.created_at, 'YYYY-MM-DD') ILIKE $${paramIndex}
+        OR TO_CHAR(s.created_at, 'DD/MM/YYYY') ILIKE $${paramIndex}
+        OR s.id ILIKE $${paramIndex}
+      )`;
       params.push(`%${search}%`);
       paramIndex++;
     }
