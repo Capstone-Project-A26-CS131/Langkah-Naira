@@ -253,7 +253,7 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
       setCreateError("Format nomor telepon tidak valid.");
       return;
     }
-    if (!isValidPassword(form.password)) {
+    if (form.accountType === "parent" && !isValidPassword(form.password)) {
       setCreateError(
         "Password wajib 6–50 karakter serta mengandung huruf besar, huruf kecil, dan angka.",
       );
@@ -269,20 +269,15 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
 
     setCreating(true);
     try {
-      const account = {
-        name: trimmedName,
-        email: form.email.trim(),
-        password: form.password,
-        phone: form.phone.trim() || null,
-      };
       let successMessage;
 
       if (form.accountType === "employee") {
         const response = await axios.post(
           `${API_URL}/api/auth/staff`,
           {
-            ...account,
-            role: "employee",
+            name: trimmedName,
+            email: form.email.trim() || null,
+            phone: form.phone.trim() || null,
             nip: form.nip.trim() || null,
             jabatan: form.jabatan,
             education: form.education.trim() || null,
@@ -291,8 +286,14 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
         );
         const employeeName = response.data?.data?.employee?.name || trimmedName;
         await onRefreshEmployees?.();
-        successMessage = `Akun dan profil karyawan ${employeeName} berhasil dibuat.`;
+        successMessage = `Data karyawan ${employeeName} berhasil disimpan.`;
       } else {
+        const account = {
+          name: trimmedName,
+          email: form.email.trim(),
+          password: form.password,
+          phone: form.phone.trim() || null,
+        };
         const response = await axios.post(
           `${API_URL}/api/auth/parents`,
           { ...account, student_ids: form.studentIds },
@@ -300,8 +301,8 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
         );
         const linkedCount = response.data?.data?.students?.length || 0;
         successMessage = linkedCount
-          ? `Akun parent ${trimmedName} berhasil dibuat dan ditautkan ke ${linkedCount} siswa.`
-          : `Akun parent ${trimmedName} berhasil dibuat. Parent dapat mendaftarkan siswa setelah login.`;
+          ? `Akun orang tua ${trimmedName} berhasil dibuat dan ditautkan ke ${linkedCount} siswa.`
+          : `Akun orang tua ${trimmedName} berhasil dibuat. Orang Tua dapat mendaftarkan siswa setelah login.`;
       }
 
       setForm(INITIAL_ACCOUNT_FORM);
@@ -332,11 +333,10 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
     <section className="space-y-5">
       <header className="rounded-2xl border border-[#EEF0F7] bg-white p-5 shadow-[0_6px_20px_rgba(45,34,88,0.04)] sm:p-6">
         <h1 className="font-display text-xl font-bold text-[#2D2258] sm:text-2xl">
-          Manajemen Akun
+          Manajemen Data Karyawan & Akun
         </h1>
         <p className="mt-1 text-xs text-[#7B7696] sm:text-sm">
-          Buat akun login sesuai jenis pengguna. Akun karyawan dibuat bersama
-          profil dan jabatannya.
+          Tambahkan data karyawan atau buat akun orang tua.
         </p>
       </header>
 
@@ -357,11 +357,11 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
             className="rounded-2xl border border-[#DCE8F5] bg-white p-5 text-left shadow-[0_6px_20px_rgba(45,34,88,0.04)] transition-colors hover:border-[#524480] hover:bg-[#F8FBFF] sm:p-6">
             <Briefcase size={20} className="text-[#524480]" />
             <span className="mt-3 block font-display text-base font-bold text-[#2D2258]">
-              Buat Akun Karyawan
+              Tambah Data Karyawan
             </span>
             <span className="mt-1 block text-xs leading-relaxed text-[#6E6888]">
-              Buat akun login sekaligus profil karyawan, termasuk jabatan dan
-              informasi pendukung.
+              Tambahkan profil karyawan dan terapis beserta jabatan, NIP, dan
+              jadwal layanannya.
             </span>
           </button>
           <button
@@ -370,11 +370,11 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
             className="rounded-2xl border border-[#DCE8F5] bg-white p-5 text-left shadow-[0_6px_20px_rgba(45,34,88,0.04)] transition-colors hover:border-[#524480] hover:bg-[#F8FBFF] sm:p-6">
             <UserPlus size={20} className="text-[#524480]" />
             <span className="mt-3 block font-display text-base font-bold text-[#2D2258]">
-              Buat Akun Parent
+              Buat Akun Orang Tua
             </span>
             <span className="mt-1 block text-xs leading-relaxed text-[#6E6888]">
               Buat akun orang tua dan, bila diperlukan, tautkan ke siswa yang
-              belum memiliki akun Parent.
+              belum memiliki akun Orang Tua.
             </span>
           </button>
         </div>
@@ -389,13 +389,13 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
           </button>
           <h2 className="mt-2 font-display text-lg font-bold text-[#2D2258]">
             {form.accountType === "employee"
-              ? "Pendaftaran Karyawan & Akun Login"
-              : "Pembuatan Akun Parent"}
+              ? "Pendaftaran Data Karyawan"
+              : "Pembuatan Akun Orang Tua"}
           </h2>
           <p className="mt-1 text-xs text-[#6E6888]">
             {form.accountType === "employee"
-              ? "Akun login dan profil karyawan akan disimpan bersama."
-              : "Tautan siswa bersifat opsional; Parent dapat mendaftarkan siswa setelah login."}
+              ? "Profil dan jabatan karyawan akan disimpan ke sistem penugasan."
+              : "Tautan siswa bersifat opsional; Orang Tua dapat mendaftarkan siswa setelah login."}
           </p>
 
           <form
@@ -444,8 +444,8 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                   Tautkan ke siswa (opsional)
                 </legend>
                 <p className="text-[11px] text-[#7B7696]">
-                  Pilih siswa yang belum memiliki akun Parent. Jika tidak
-                  dipilih, Parent dapat mendaftarkan siswa setelah login.
+                  Pilih siswa yang belum memiliki akun Orang Tua. Jika tidak
+                  dipilih, Orang Tua dapat mendaftarkan siswa setelah login.
                 </p>
                 {studentsLoading ? (
                   <p className="text-[#7B7696]" role="status">
@@ -502,9 +502,11 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
               />
             </label>
             <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-              <span>Email Login *</span>
+              <span>
+                Email {form.accountType === "parent" ? "*" : "(opsional)"}
+              </span>
               <input
-                required
+                required={form.accountType === "parent"}
                 type="email"
                 maxLength={150}
                 value={form.email}
@@ -524,30 +526,32 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                 className={inputClassName}
               />
             </label>
-            <label className="grid gap-1.5 text-xs font-bold text-[#2D2258]">
-              <span>Password Awal *</span>
-              <div className="flex items-center rounded-xl border border-[#DCE8F5] bg-white px-3 focus-within:border-[#524480]">
-                <input
-                  required
-                  type={showPassword ? "text" : "password"}
-                  minLength={6}
-                  maxLength={50}
-                  value={form.password}
-                  onChange={updateForm("password")}
-                  placeholder="Min. 6 karakter (huruf besar, kecil & angka)"
-                  className="w-full bg-transparent py-2.5 text-xs font-semibold text-[#2D2258] outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={
-                    showPassword ? "Sembunyikan password" : "Lihat password"
-                  }
-                  className="p-1 text-slate-400 hover:text-[#524480]">
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </label>
+            {form.accountType === "parent" && (
+              <label className="grid gap-1.5 text-xs font-bold text-[#2D2258] lg:col-span-2">
+                <span>Password Awal *</span>
+                <div className="flex items-center rounded-xl border border-[#DCE8F5] bg-white px-3 focus-within:border-[#524480]">
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={6}
+                    maxLength={50}
+                    value={form.password}
+                    onChange={updateForm("password")}
+                    placeholder="Min. 6 karakter (huruf besar, kecil & angka)"
+                    className="w-full bg-transparent py-2.5 text-xs font-semibold text-[#2D2258] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={
+                      showPassword ? "Sembunyikan password" : "Lihat password"
+                    }
+                    className="p-1 text-slate-400 hover:text-[#524480]">
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </label>
+            )}
 
             {createError && (
               <p
@@ -574,8 +578,8 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                 {creating
                   ? "Menyimpan..."
                   : form.accountType === "employee"
-                    ? "Buat Karyawan & Akun"
-                    : "Buat Akun Parent"}
+                    ? "Simpan Data Karyawan"
+                    : "Buat Akun Orang Tua"}
               </Button>
             </div>
           </form>
@@ -691,7 +695,7 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                   Reset Password Akun
                 </span>
                 <span className="mt-1 block text-xs font-normal text-[#6E6888]">
-                  Mengatur ulang password akun Karyawan atau Parent.
+                  Mengatur ulang password akun Karyawan atau Orang Tua.
                 </span>
               </span>
             </span>
@@ -716,12 +720,12 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                   <option value="">
                     {managedUsersLoading
                       ? "Memuat akun..."
-                      : "Pilih akun Karyawan atau Parent"}
+                      : "Pilih akun Karyawan atau Orang Tua"}
                   </option>
                   {managedUsers.map((user) => (
                     <option key={user.id} value={user.id}>
                       {user.name} — {user.email} (
-                      {user.role === "parent" ? "Parent" : "Karyawan"}
+                      {user.role === "parent" ? "Orang Tua" : "Karyawan"}
                       {user.is_active === false ? ", nonaktif" : ""})
                     </option>
                   ))}
@@ -744,7 +748,7 @@ export default function AccountManagementSection({ onRefreshEmployees }) {
                 !managedUsersError &&
                 managedUsers.length === 0 && (
                   <p className="text-xs text-[#7B7696]">
-                    Belum ada akun Karyawan atau Parent untuk direset.
+                    Belum ada akun Karyawan atau Orang Tua untuk direset.
                   </p>
                 )}
               <div className="grid gap-3 sm:grid-cols-2">
