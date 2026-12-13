@@ -43,10 +43,10 @@ export default function AdminTopbar({
       >
         <input
           type="text"
-          placeholder="Cari siswa atau karyawan..."
+          placeholder="Cari nama anak, tanggal (YYYY-MM-DD), atau diagnosis (Autism, ADHD, CP, Speech Delay)..."
           value={query}
           onChange={(e) => onSearchChange?.(e.target.value)}
-          aria-label="Cari siswa, karyawan, atau booking"
+          aria-label="Cari nama anak, tanggal pendaftaran, atau diagnosis"
           className="w-full bg-transparent text-xs text-[#2D2258] placeholder-[#948FB0] focus:outline-none"
         />
         {query && (
