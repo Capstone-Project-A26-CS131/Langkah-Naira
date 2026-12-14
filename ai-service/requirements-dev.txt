@@ -1,2 +1,5 @@
 -r requirements.txt
 pytest>=8.0.0
+
+# Training model CRF (ml/train_crf.py); tidak dibutuhkan saat deploy.
+sklearn-crfsuite>=0.5.0
