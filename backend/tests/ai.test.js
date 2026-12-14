@@ -229,4 +229,166 @@ describe('AI Registration Extraction API (/api/ai)', () => {
       expect(res.body.error).toBe('GATEWAY_TIMEOUT');
     });
   });
+
+  describe('POST /api/ai/suggest-followup', () => {
+    const followupEndpoint = '/api/ai/suggest-followup';
+    const validFollowupPayload = { missing_fields: ['birth_date', 'living_with'] };
+
+    test('[+] Admin berhasil mendapatkan pesan pelengkap dari AI (200, source: ai)', async () => {
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          message: 'Halo Bapak/Ibu, boleh dibantu informasi tanggal lahir anak dan dengan siapa anak tinggal untuk melengkapi pendaftaran di LK Naira Kencana? Terima kasih.',
+          source: 'ai',
+        }),
+      });
+
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.status).toBe('success');
+      expect(res.body.data.source).toBe('ai');
+      expect(res.body.data.message).toContain('tanggal lahir anak');
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/suggest-followup'),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(validFollowupPayload),
+        })
+      );
+    });
+
+    test('[+] Admin berhasil mendapatkan pesan pelengkap dari template (200, source: template)', async () => {
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          message: 'Halo Bapak/Ibu, boleh dibantu informasi tanggal lahir anak dan dengan siapa anak tinggal untuk melengkapi pendaftaran di LK Naira Kencana? Terima kasih.',
+          source: 'template',
+        }),
+      });
+
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.source).toBe('template');
+    });
+
+    test('[-] Gagal jika missing_fields kosong, >6 item, atau field invalid (400 VALIDATION_ERROR)', async () => {
+      const emptyRes = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ missing_fields: [], extra_field: 'tidak-valid' });
+
+      expect(emptyRes.statusCode).toBe(400);
+      expect(emptyRes.body.error).toBe('VALIDATION_ERROR');
+
+      const tooManyRes = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ missing_fields: ['birth_date', 'living_with', 'child_name', 'birth_place', 'special_needs_diagnosis', 'parent_phone', 'extra'] });
+
+      expect(tooManyRes.statusCode).toBe(400);
+      expect(tooManyRes.body.error).toBe('VALIDATION_ERROR');
+
+      const invalidFieldRes = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ missing_fields: ['email'] });
+
+      expect(invalidFieldRes.statusCode).toBe(400);
+      expect(invalidFieldRes.body.error).toBe('VALIDATION_ERROR');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('[-] Gagal tanpa token autentikasi (401)', async () => {
+      const res = await request(app)
+        .post(followupEndpoint)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('[-] Parent dilarang mengakses endpoint followup (403 FORBIDDEN)', async () => {
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${parentToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('[-] Therapist dilarang mengakses endpoint followup (403 FORBIDDEN)', async () => {
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${therapistToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('[-] Meneruskan error 422 VALIDATION_ERROR dari AI Service', async () => {
+      global.fetch.mockResolvedValueOnce({
+        ok: false,
+        status: 422,
+        json: async () => ({
+          error: 'VALIDATION_ERROR',
+          message: 'missing_fields tidak valid',
+        }),
+      });
+
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(422);
+      expect(res.body.error).toBe('VALIDATION_ERROR');
+    });
+
+    test('[-] Menangani koneksi gagal ke AI Service menjadi 503 SERVICE_UNAVAILABLE', async () => {
+      global.fetch.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(503);
+      expect(res.body.error).toBe('SERVICE_UNAVAILABLE');
+    });
+
+    test('[-] Menangani timeout AI Service menjadi 504 GATEWAY_TIMEOUT', async () => {
+      const abortError = new Error('The operation was aborted');
+      abortError.name = 'AbortError';
+      global.fetch.mockRejectedValueOnce(abortError);
+
+      const res = await request(app)
+        .post(followupEndpoint)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validFollowupPayload);
+
+      expect(res.statusCode).toBe(504);
+      expect(res.body.error).toBe('GATEWAY_TIMEOUT');
+    });
+  });
 });
