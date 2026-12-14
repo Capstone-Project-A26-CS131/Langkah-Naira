@@ -1294,6 +1294,55 @@ Endpoint wrapper ini meneruskan teks pendaftaran dari Backend Express ke AI Micr
 
 ---
 
+### `POST /api/ai/suggest-followup`
+
+Membuat pesan WhatsApp sopan untuk meminta orang tua melengkapi data pendaftaran yang masih kosong.  
+**Otorisasi:** `admin`  
+**Catatan:** Fitur tambahan, tidak mengubah kontrak `extract-registration`. Admin menyalin dan mengirim pesan manual.
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body:**
+```json
+{
+  "missing_fields": ["birth_date", "living_with"]
+}
+```
+
+- `missing_fields`: Array nama field yang kosong (1–6 item), harus salah satu dari enam nama field kontrak ekstraksi:
+  `child_name`, `birth_place`, `birth_date`, `special_needs_diagnosis`, `living_with`, `parent_phone`.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Pesan pelengkap berhasil dibuat.",
+  "data": {
+    "status": "success",
+    "message": "Halo Bapak/Ibu, boleh dibantu informasi tanggal lahir anak dan dengan siapa anak tinggal untuk melengkapi pendaftaran di LK Naira Kencana? Terima kasih.",
+    "source": "template"
+  }
+}
+```
+
+- `data.status`: Selalu `"success"` (endpoint tidak gagal karena AI).
+- `data.message`: Pesan WhatsApp siap kirim (maks 2 kalimat, 300 karakter).
+- `data.source`: `"ai"` (dibuat Gemini) atau `"template"` (kalimat tetap cadangan). Frontend menampilkannya sama saja.
+
+**Error yang Mungkin Terjadi:**
+- `400 VALIDATION_ERROR` — `missing_fields` kosong, lebih dari 6 item, atau berisi nama field di luar enam field kontrak.
+- `401 UNAUTHORIZED` / `403 FORBIDDEN` — Token tidak valid atau role bukan `admin`.
+- `503 SERVICE_UNAVAILABLE` — Layanan AI tidak tersedia atau tidak dapat dihubungi.
+- `504 GATEWAY_TIMEOUT` — Layanan AI melebihi batas waktu tunggu (8 detik).
+
+**Panduan Frontend:**
+- Tombol "Minta data yang kurang" hanya muncul bila ada field kosong setelah ekstraksi.
+- Kirim daftar nama field kosong ke endpoint ini, tampilkan `data.message` di kotak teks editable + tombol "Salin".
+- Kalau 503/504: tampilkan "Gagal membuat pesan, silakan tulis manual".
+
+---
+
 ## 7. Microservice AI (FastAPI)
 
 ### `POST /api/v1/extract-registration`

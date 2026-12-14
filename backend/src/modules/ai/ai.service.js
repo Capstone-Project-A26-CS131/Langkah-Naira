@@ -174,7 +174,122 @@ const extractRegistrationFromAi = async (rawText) => {
   }
 };
 
+const suggestFollowupFromAi = async (missingFields) => {
+  const baseUrl = getAiServiceBaseUrl();
+  const timeoutMs = getAiTimeoutMs();
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+
+  if (process.env.AI_SERVICE_API_KEY && process.env.AI_SERVICE_API_KEY.trim() !== '') {
+    headers['X-Internal-API-Key'] = process.env.AI_SERVICE_API_KEY.trim();
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/suggest-followup`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ missing_fields: missingFields }),
+      signal: controller.signal,
+    });
+
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    const upstreamMessage = extractUpstreamMessage(payload);
+
+    if (response.status === 422) {
+      const errorCode = payload?.error || 'VALIDATION_ERROR';
+      const message =
+        upstreamMessage ||
+        'Daftar field yang kosong tidak valid. Pastikan 1-6 item dan nama field sesuai kontrak.';
+      const details = Array.isArray(payload?.details)
+        ? payload.details
+        : Array.isArray(payload?.detail)
+          ? payload.detail
+          : null;
+      throw new AiServiceError(message, errorCode, 422, details);
+    }
+
+    if (response.status === 503) {
+      logAiError('Upstream returned 503', { upstreamMessage });
+      throw new AiServiceError(
+        upstreamMessage ||
+          'Layanan AI sedang tidak tersedia. Silakan tulis pesan manual.',
+        'SERVICE_UNAVAILABLE',
+        503
+      );
+    }
+
+    if (!response.ok) {
+      logAiError('Upstream non-OK response', { status: response.status, upstreamMessage });
+      throw new AiServiceError(
+        'Layanan AI sedang mengalami gangguan. Silakan tulis pesan manual.',
+        'SERVICE_UNAVAILABLE',
+        503
+      );
+    }
+
+    const result = payload ?? payload?.data;
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+      logAiError('Invalid followup payload shape', { status: response.status });
+      throw new AiServiceError(
+        'Format respons layanan AI tidak valid. Silakan tulis pesan manual.',
+        'SERVICE_UNAVAILABLE',
+        503
+      );
+    }
+
+    const normalized = {
+      status: result.status === 'success' ? 'success' : 'success',
+      message: typeof result.message === 'string' ? result.message.trim() : '',
+      source: result.source === 'ai' ? 'ai' : 'template',
+    };
+
+    if (!normalized.message) {
+      logAiError('Empty followup message', { status: response.status });
+      throw new AiServiceError(
+        'Pesan pelengkap kosong. Silakan tulis pesan manual.',
+        'SERVICE_UNAVAILABLE',
+        503
+      );
+    }
+
+    return normalized;
+  } catch (err) {
+    if (err instanceof AiServiceError) {
+      throw err;
+    }
+    if (err?.name === 'AbortError' || err?.name === 'TimeoutError' || controller.signal.aborted) {
+      logAiError('Request timeout', { timeoutMs });
+      throw new AiServiceError(
+        'Waktu pemrosesan layanan AI habis (timeout). Silakan tulis pesan manual.',
+        'GATEWAY_TIMEOUT',
+        504
+      );
+    }
+    logAiError('Connection failure', { message: err?.message || String(err) });
+    throw new AiServiceError(
+      'Layanan AI tidak dapat dihubungi saat ini. Silakan tulis pesan manual.',
+      'SERVICE_UNAVAILABLE',
+      503
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 module.exports = {
   AiServiceError,
   extractRegistrationFromAi,
+  suggestFollowupFromAi,
 };
