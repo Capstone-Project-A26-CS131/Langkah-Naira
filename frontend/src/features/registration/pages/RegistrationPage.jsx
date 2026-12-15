@@ -1083,7 +1083,6 @@ export default function RegistrationPage({
                         <option value="">Pilih waktu</option>
                         <option>Pagi</option>
                         <option>Siang</option>
-                        <option>Sore</option>
                       </select>
                       <ChevronDown className="select-chevron" size={15} />
                     </div>
