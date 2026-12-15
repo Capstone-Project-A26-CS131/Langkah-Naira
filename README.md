@@ -15,9 +15,9 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 
 1. **Pendaftaran Siswa Baru Online & Autofill AI:** Mempermudah orang tua mengisi formulir serta mengonversi catatan teks bebas WhatsApp menjadi JSON terstruktur menggunakan AI parsing (`extract-registration`).
 2. **Database Profil Siswa ABK Terpusat:** Menyimpan dan membantu admin mengelola profil siswa serta verifikasi pendaftaran.
-3. **Pemesanan Jadwal Terapi (Anti Double-Booking):** Validasi slot otomatis, pengaturan kuota terapis, pencegahan booking ganda, serta manajemen switch policy sesi.
-4. **Fitur Generatif AI Follow-up (Baru):** Modul pendukung bagi admin untuk menghasilkan draf pesan WhatsApp secara otomatis guna meminta kelengkapan data pendaftaran siswa (*suggest-followup* dengan integrasi Gemini API & *local fallback*).
-5. **Analitik & Dashboard Streamlit:** Ringkasan operasional dan analitik data untuk membantu admin memantau pemanfaatan kuota terapis dan performa layanan.
+3. **Pemesanan Jadwal Terapi (Anti Double-Booking):** Validasi slot otomatis, pengelompokan terapis per kategori spesialisasi dataset Data Science, jadwal operasional **Senin–Rabu** sesuai master jadwal DS, persistensi pilihan terapis & siswa, *skeleton loading* slot, pencegahan booking ganda, serta manajemen *switch policy* sesi.
+4. **Fitur Generatif AI Follow-up:** Modul pendukung bagi admin untuk menghasilkan draf pesan WhatsApp secara otomatis guna meminta kelengkapan data pendaftaran siswa (*suggest-followup* dengan integrasi Gemini API & *local fallback*).
+5. **Analitik Real-Time & Dashboard Streamlit:** Ringkasan operasional real-time (`/api/analytics/overview` dengan auto-refresh saat booking berubah, rentang jadwal lokal WIB ke depan, dan sinkronisasi kartu BQ1–BQ5) serta *embed* live [Dashboard Streamlit](https://langkah-naira-dashboard.streamlit.app/).
 
 ---
 
@@ -29,7 +29,7 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 | Backend (BE)       | [Backend API](https://langkah-naira-backend.vercel.app)                 | Publik; root API merespons.                                                                                                  |
 | API Docs (Swagger) | [Backend Swagger UI](https://langkah-naira-backend.vercel.app/api/docs) | Publik; dokumentasi interaktif REST API.                                                                                     |
 | Database BE        | [Neon PostgreSQL](https://neon.tech/)                                   | Diakses melalui BE. [Health check BE](https://langkah-naira-backend.vercel.app/api/health) melaporkan database `connected`. |
-| AI Service         | Microservice (FastAPI)                                                 | Berjalan di port 8000 / terintegrasi dengan backend wrapper.                                                                 |
+| AI Service         | [AI Microservice (FastAPI)](https://langkah-naira-ai.vercel.app/)      | Publik; terintegrasi dengan backend wrapper (`/api/ai`).                                                                     |
 | Data Science (DS)  | [Dashboard Streamlit](https://langkah-naira-dashboard.streamlit.app/)   | Publik; interaktif live di Streamlit Cloud.                                                                                  |
 
 ---
@@ -78,8 +78,8 @@ Anda dapat mengakses dokumentasi teknis lengkap dari masing-masing role tim mela
 
 ### 3. 💻 Full-Stack Application Documentation
 
-- **Fokus Frontend (`frontend/`)**: Portal Orang Tua (pendaftaran, riwayat, status verifikasi, edit formulir *null-safe*) serta Portal Admin (manajemen karyawan terurut abjad A-Z, kuota sesi, verifikasi siswa, dan draf follow-up WhatsApp).
-- **Fokus Backend (`backend/`)**: REST API utama Node.js/Express, autentikasi JWT, validasi Joi, serta sinkronisasi roster karyawan DS (`npm run db:import-ds-employees`).
+- **Fokus Frontend (`frontend/`)**: Portal Orang Tua (pendaftaran, riwayat, status verifikasi, edit formulir *null-safe*), Portal Karyawan, serta Portal Admin (manajemen karyawan & metadata layanan dinamis dari database, jadwal terapi Senin–Rabu terkelompok per spesialisasi dengan *skeleton loading*, verifikasi siswa, draf follow-up WhatsApp, analitik real-time, dan *embed* live Streamlit).
+- **Fokus Backend (`backend/`)**: REST API modular Node.js/Express, autentikasi JWT, validasi Joi, analitik `/api/analytics/overview`, generate slot mingguan dinamis (`ensure-week-slots`), serta sinkronisasi roster karyawan & jadwal layanan langsung dari CSV Data Science (`npm run db:import-ds-employees`).
 
 ---
 
@@ -94,7 +94,7 @@ Integrasi antarmuka antara Frontend, Backend, dan AI Service sepenuhnya mengacu 
   - `/api/students`: Manajemen data siswa, pendaftaran formulir, *soft delete*, & verifikasi status.
   - `/api/therapists`: Manajemen profil karyawan, jadwal layanan, & kuota slot.
   - `/api/bookings`: Pemesanan sesi terapi, validasi slot anti *double-booking*, dan riwayat booking.
-  - `/api/ai`: Wrapper endpoint integrasi AI ekstraksi pendaftaran (`/extract-registration`).
+  - `/api/ai`: Wrapper endpoint integrasi AI ekstraksi pendaftaran (`/extract-registration`) dan saran pesan follow-up (`/suggest-followup`).
   - `/api/analytics`: Ringkasan analitik operasional dan metrik dashboard admin.
 
 ---

@@ -283,7 +283,6 @@ export default function SchedulePage({
         },
         getAuthConfig(),
       );
-      setEnsureSlotsLoading(false);
       const responses = await Promise.all(
         weekDays.map((date) =>
           axios.get(`${apiUrl}/api/therapists/slots`, {
@@ -331,8 +330,9 @@ export default function SchedulePage({
       });
     } catch (requestError) {
       setServerSlots([]);
-      setEnsureSlotsLoading(false);
       setSlotsError(getFriendlyApiError(requestError, "Gagal memuat slot jadwal."));
+    } finally {
+      setEnsureSlotsLoading(false);
     }
   };
 
@@ -642,12 +642,6 @@ export default function SchedulePage({
                 </span>
               </div>
             </div>
-            {ensureSlotsLoading && (
-              <p className="mb-3 text-xs text-[#6E698A] flex items-center gap-1.5" role="status">
-                <Loader2 size={13} className="animate-spin" />
-                Menyiapkan slot mingguan…
-              </p>
-            )}
             {slotsError && (
               <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
                 {slotsError}
@@ -658,8 +652,20 @@ export default function SchedulePage({
                 {bookingsError}
               </p>
             )}
-            <div className="slot-grid">
-              {weekDays.map((date) => {
+            <div className="slot-grid" aria-busy={ensureSlotsLoading || loadingTherapists}>
+              {ensureSlotsLoading || loadingTherapists ? (
+                Array.from({ length: 9 }).map((_, index) => (
+                  <div
+                    key={`slot-skeleton-${index}`}
+                    className="slot flex flex-col justify-between gap-2.5 bg-white"
+                  >
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                ))
+              ) : (
+                weekDays.map((date) => {
                 const daySlots = serverSlots
                   .filter(
                     (slot) =>
@@ -749,7 +755,7 @@ export default function SchedulePage({
                     </Button>
                   );
                 });
-              })}
+              }))}
             </div>
             <div className="slot-warning"><LockKeyhole size={13} /> Terkunci setelah dipesan. Teruskan editing dijadwalkan. Slot abu-abu tidak dapat dipilih.</div>
           </section>
