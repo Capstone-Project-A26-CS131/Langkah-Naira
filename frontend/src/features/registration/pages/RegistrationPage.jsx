@@ -231,6 +231,18 @@ export default function RegistrationPage({
     if (form.birth_date && form.birth_date > todayIso) {
       return "Tanggal lahir tidak boleh di masa depan.";
     }
+    if (!hasText(form.birth_place)) {
+      return "Tempat lahir wajib diisi.";
+    }
+    if (!hasText(form.living_with)) {
+      return "Tinggal bersama wajib dipilih.";
+    }
+    if (!hasText(form.special_needs_diagnosis)) {
+      return "Diagnosa kebutuhan khusus wajib diisi.";
+    }
+    if (!hasText(form.emergency_contact_1_phone)) {
+      return "Nomor kontak darurat 1 wajib diisi.";
+    }
     if (form.religion === "Lainnya" && !hasText(form.religion_other)) {
       return "Keterangan agama lainnya wajib diisi.";
     }
@@ -633,8 +645,9 @@ export default function RegistrationPage({
                       onChange={update("birth_date")}
                     />
                   </Field>
-                  <Field label="Tempat lahir">
+                  <Field label="Tempat lahir" required>
                     <input
+                      required
                       value={form.birth_place}
                       onChange={update("birth_place")}
                       placeholder="Kota tempat lahir"
@@ -726,9 +739,10 @@ export default function RegistrationPage({
                       </div>
                     </div>
                   </Field>
-                  <Field label="Tinggal bersama">
+                  <Field label="Tinggal bersama" required as="div">
                     <div className="select-wrap">
                       <select
+                        required
                         value={form.living_with}
                         onChange={update("living_with")}>
                         <option value="">Pilih</option>
@@ -860,9 +874,10 @@ export default function RegistrationPage({
                   />
                 </summary>
                 <div className="form-grid">
-                  <Field label="Diagnosa / kebutuhan khusus">
+                  <Field label="Diagnosa / kebutuhan khusus" required>
                     <div className="select-wrap">
                       <select
+                        required
                         value={form.special_needs_diagnosis}
                         onChange={update("special_needs_diagnosis")}>
                         <option value="">Pilih kebutuhan anak</option>
@@ -1030,8 +1045,9 @@ export default function RegistrationPage({
                   />
                 </summary>
                 <div className="form-grid">
-                  <Field label="Nomor kontak darurat">
+                  <Field label="Nomor kontak darurat" required>
                     <input
+                      required
                       type="tel"
                       value={form.emergency_contact_1_phone}
                       onChange={update("emergency_contact_1_phone")}
