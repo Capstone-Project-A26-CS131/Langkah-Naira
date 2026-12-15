@@ -54,7 +54,7 @@ function getActiveMonday(weekOffset = 0) {
 
 export function getWeekDays(weekOffset = 0) {
   const monday = getActiveMonday(weekOffset);
-  return Array.from({ length: 5 }, (_, idx) => {
+  return Array.from({ length: 3 }, (_, idx) => {
     const date = new Date(
       monday.getFullYear(),
       monday.getMonth(),

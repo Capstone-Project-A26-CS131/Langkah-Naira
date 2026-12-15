@@ -488,7 +488,7 @@ const ensureWeekSlots = async (req, res, next) => {
     let targetSchedules = [...schedules.rows];
     if (targetSchedules.length === 0) {
       const defaultService = therapist.rows[0].specialty || 'Terapi';
-      targetSchedules = [1, 2, 3, 4, 5].map((day_of_week) => ({
+      targetSchedules = [1, 2, 3].map((day_of_week) => ({
         service_type: defaultService,
         day_of_week,
         start_time: '08:00',

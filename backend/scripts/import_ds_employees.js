@@ -4,73 +4,24 @@ const path = require('path');
 const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
 const PROCESSED_DIR = path.join(REPOSITORY_ROOT, 'data-science', 'data', 'processed');
 
+// Aturan khusus peran tambahan dan kapasitas harian yang tidak ada di kolom CSV
 const ADDITIONAL_ROLES_BY_DS_ID = new Map([
   ['TRP-003', ['Guru']],
   ['TRP-004', ['Manajemen']],
   ['TRP-007', ['Manajemen']],
 ]);
 
-// Pemetaan jadwal layanan riil berdasarkan CSV_Dataset_Master_Data_Jadwal_Terapi.csv
-const SERVICE_SCHEDULES_BY_DS_ID = new Map([
-  ['TRP-003', [
-    { service_type: 'Terapi ABA', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi Wicara', day_of_week: 2, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-  ['TRP-004', [
-    { service_type: 'Pendamping / Prompter Terapi', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Pendamping / Prompter Terapi', day_of_week: 2, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Pendamping / Prompter Terapi', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Pendamping / Prompter Terapi', day_of_week: 4, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Pendamping / Prompter Terapi', day_of_week: 5, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-  ['TRP-005', [
-    { service_type: 'Terapi ABA', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 2, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 4, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 5, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-  ['TRP-006', [
-    { service_type: 'Terapi Wicara', day_of_week: 1, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 2, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 3, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 4, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 5, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-  ]],
-  ['TRP-007', [
-    { service_type: 'Konsultan Psikologi & Asesmen', day_of_week: 1, start_time: '08:00', end_time: '11:00', session_duration_minutes: 60 },
-    { service_type: 'Konsultan Psikologi & Asesmen', day_of_week: 3, start_time: '08:00', end_time: '11:00', session_duration_minutes: 60 },
-    { service_type: 'Konsultan Psikologi & Asesmen', day_of_week: 5, start_time: '08:00', end_time: '11:00', session_duration_minutes: 60 },
-  ]],
-  ['TRP-008', [
-    { service_type: 'Sensory Integration (SI)', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 2, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 4, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 5, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-  ['TRP-009', [
-    { service_type: 'Terapi ABA', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 2, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 4, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Terapi ABA', day_of_week: 5, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-  ['TRP-010', [
-    { service_type: 'Terapi Wicara', day_of_week: 1, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 2, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 3, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 4, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-    { service_type: 'Terapi Wicara', day_of_week: 5, start_time: '08:00', end_time: '11:40', session_duration_minutes: 40 },
-  ]],
-  ['TRP-011', [
-    { service_type: 'Sensory Integration (SI)', day_of_week: 1, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 2, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 3, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-    { service_type: 'Sensory Integration (SI)', day_of_week: 4, start_time: '08:00', end_time: '11:30', session_duration_minutes: 45 },
-  ]],
-]);
+const DUAL_ROLE_SERVICES_ORDER = [
+  'Terapi ABA',
+  'Terapi Wicara',
+  'Sensory Integration (SI)',
+];
+
+const DEFAULT_FALLBACK_SCHEDULE = {
+  start_time: '08:00',
+  end_time: '11:30',
+  session_duration_minutes: 60,
+};
 
 // Override kapasitas harian resmi sesuai ketentuan roster praktisi (termasuk TRP-003 Pak Fikri = 5 sesi/hari)
 const DAILY_CAPACITY_OVERRIDES = new Map([
@@ -78,7 +29,53 @@ const DAILY_CAPACITY_OVERRIDES = new Map([
 ]);
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAY_INDEX_BY_NAME = new Map(
+  DAY_NAMES.map((name, index) => [name.toLowerCase(), index]),
+);
 const UNKNOWN_SCHEDULE = 'Belum ditentukan';
+
+function parseDayOfWeekFromHariPekan(hariPekan) {
+  const token = cleanString(hariPekan).split(/\s+/)[0]?.toLowerCase() || '';
+  return DAY_INDEX_BY_NAME.has(token) ? DAY_INDEX_BY_NAME.get(token) : null;
+}
+
+function buildMasterScheduleRules(masterSchedules = []) {
+  const operatingDaysSet = new Set();
+  const serviceSummaryByType = new Map();
+
+  for (const row of masterSchedules) {
+    const serviceType = cleanString(row.jenis_terapi);
+    const dayOfWeek = parseDayOfWeekFromHariPekan(row.hari_pekan);
+    const startTime = cleanString(row.jam_mulai);
+    const endTime = cleanString(row.jam_selesai);
+    const duration = Number(row.durasi_menit);
+
+    if (dayOfWeek !== null) operatingDaysSet.add(dayOfWeek);
+    if (!serviceType || !startTime || !endTime) continue;
+
+    const existing = serviceSummaryByType.get(serviceType);
+    if (!existing) {
+      serviceSummaryByType.set(serviceType, {
+        start_time: startTime,
+        end_time: endTime,
+        session_duration_minutes: Number.isFinite(duration) && duration > 0 ? duration : 45,
+      });
+      continue;
+    }
+
+    if (startTime < existing.start_time) existing.start_time = startTime;
+    if (endTime > existing.end_time) existing.end_time = endTime;
+    if (Number.isFinite(duration) && duration > 0 && duration < existing.session_duration_minutes) {
+      existing.session_duration_minutes = duration;
+    }
+  }
+
+  const operatingDays = operatingDaysSet.size > 0
+    ? [...operatingDaysSet].sort((a, b) => a - b)
+    : [1, 2, 3];
+
+  return { operatingDays, serviceSummaryByType };
+}
 
 function parseCsv(content) {
   const rows = [];
@@ -156,7 +153,13 @@ function parseBoolean(value, fieldName) {
   throw new Error(`Nilai ${fieldName} tidak valid pada dataset DS.`);
 }
 
-function buildEmployeeRows({ employees, sourceEmployees, rooms }) {
+function buildEmployeeRows({
+  employees,
+  sourceEmployees,
+  rooms,
+  masterSchedules = [],
+}) {
+  const { operatingDays, serviceSummaryByType } = buildMasterScheduleRules(masterSchedules);
   const sourceByNip = new Map();
   for (const employee of sourceEmployees) {
     const nip = cleanString(employee.nip);
@@ -194,7 +197,39 @@ function buildEmployeeRows({ employees, sourceEmployees, rooms }) {
       ? DAILY_CAPACITY_OVERRIDES.get(dsEmployeeId)
       : rawDailyCapacity;
 
-    const serviceSchedules = (SERVICE_SCHEDULES_BY_DS_ID.get(dsEmployeeId) || []).map((schedule) => ({
+    const additionalRoles = ADDITIONAL_ROLES_BY_DS_ID.get(dsEmployeeId) || [];
+    let rawSchedules = [];
+
+    if (additionalRoles.includes('Guru')) {
+      const availableServices = DUAL_ROLE_SERVICES_ORDER.filter((type) =>
+        serviceSummaryByType.has(type),
+      );
+      const servicesToAssign = availableServices.length > 0
+        ? availableServices
+        : DUAL_ROLE_SERVICES_ORDER;
+      rawSchedules = operatingDays.slice(0, servicesToAssign.length).map((dayOfWeek, index) => {
+        const serviceType = servicesToAssign[index];
+        const summary = serviceSummaryByType.get(serviceType) || DEFAULT_FALLBACK_SCHEDULE;
+        return {
+          service_type: serviceType,
+          day_of_week: dayOfWeek,
+          start_time: summary.start_time,
+          end_time: summary.end_time,
+          session_duration_minutes: summary.session_duration_minutes,
+        };
+      });
+    } else if (isPractitioner) {
+      const summary = serviceSummaryByType.get(specialty) || DEFAULT_FALLBACK_SCHEDULE;
+      rawSchedules = operatingDays.map((dayOfWeek) => ({
+        service_type: specialty,
+        day_of_week: dayOfWeek,
+        start_time: summary.start_time,
+        end_time: summary.end_time,
+        session_duration_minutes: summary.session_duration_minutes,
+      }));
+    }
+
+    const serviceSchedules = rawSchedules.map((schedule) => ({
       ...schedule,
       room: roomByService.get(schedule.service_type) || 'Ruang Terapi & Kelas Pendamping',
       session_duration_minutes: schedule.session_duration_minutes || 45,
@@ -247,7 +282,10 @@ function loadEmployeeRows() {
     path.join(PROCESSED_DIR, 'CSV_Dataset_Karyawan_Update.csv'),
   );
   const rooms = readCsvRecords(path.join(PROCESSED_DIR, 'dim_ruangan_clean.csv'));
-  return buildEmployeeRows({ employees, sourceEmployees, rooms });
+  const masterSchedules = readCsvRecords(
+    path.join(PROCESSED_DIR, 'CSV_Dataset_Master_Data_Jadwal_Terapi.csv'),
+  );
+  return buildEmployeeRows({ employees, sourceEmployees, rooms, masterSchedules });
 }
 
 async function importEmployeeRows(rows) {

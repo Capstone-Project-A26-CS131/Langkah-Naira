@@ -54,7 +54,14 @@ export default function SchedulePage({
     error: therapistError,
   } = useEmployees();
   const defaultTeacherName = teachingEmployees[0]?.name || "";
-  const [therapistId, setTherapistId] = useState("");
+  const STORAGE_KEY_SELECTED_THERAPIST = "langkah_naira_selected_therapist_v1";
+  const [therapistId, setTherapistId] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_SELECTED_THERAPIST) || "";
+    } catch {
+      return "";
+    }
+  });
   const [serverSlots, setServerSlots] = useState([]);
   const [ensureSlotsLoading, setEnsureSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState("");
@@ -85,6 +92,16 @@ export default function SchedulePage({
       setTherapistId(activeTherapist.id);
     }
   }, [activeTherapist, therapistId]);
+
+  useEffect(() => {
+    if (therapistId) {
+      try {
+        localStorage.setItem(STORAGE_KEY_SELECTED_THERAPIST, therapistId);
+      } catch {
+        // ignore
+      }
+    }
+  }, [therapistId]);
 
   useEffect(() => {
     if (form?.student_id) {
@@ -575,12 +592,12 @@ export default function SchedulePage({
                 </Button>
               ))}
             </div>
-            <p className="filter-note"><Clock3 size={13} /> Sabtu–Minggu tidak tersedia. Slot yang waktunya sudah lewat otomatis terkunci.</p>
+            <p className="filter-note"><Clock3 size={13} /> Kamis–Minggu tidak tersedia. Slot yang waktunya sudah lewat otomatis terkunci.</p>
           </aside>
           <section className="availability-card">
             <div className="availability-heading">
               <div>
-                <h2>Jadwal mingguan · {weekDays[0]?.shortLabel} – {weekDays[4]?.shortLabel}</h2>
+                <h2>Jadwal mingguan · {weekDays[0]?.shortLabel} – {weekDays[weekDays.length - 1]?.shortLabel}</h2>
                 <p>Slot sesi 60 menit · {activeService}</p>
               </div>
               <div className="availability-legend">
