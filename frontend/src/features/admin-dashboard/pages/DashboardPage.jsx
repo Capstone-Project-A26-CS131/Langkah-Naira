@@ -100,7 +100,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     cancelBooking,
     completeBooking,
     error: bookingsError,
-  } = useBookings();
+  } = useBookings({ enabled: activeTab === "bookingHistory" || activeTab === "schedule" });
   const {
     employees,
     teachingEmployees,

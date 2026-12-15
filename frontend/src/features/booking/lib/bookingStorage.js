@@ -157,7 +157,7 @@ function mapApiBooking(row) {
   };
 }
 
-export function useBookings() {
+export function useBookings({ enabled = true } = {}) {
   const usingApi = Boolean(getAuthToken());
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState("");
@@ -190,8 +190,9 @@ export function useBookings() {
     }
   }, []);
 
-  // Initial load + event listeners
+  // Initial load + event listeners (always run when usingApi, regardless of enabled)
   useEffect(() => {
+    if (!usingApi) return;
     refreshBookings();
     window.addEventListener(BOOKINGS_UPDATED_EVENT, refreshBookings);
     window.addEventListener("storage", refreshBookings);
@@ -201,16 +202,16 @@ export function useBookings() {
     };
   }, [refreshBookings, usingApi]);
 
-  // Polling interval (auto-refresh)
+  // Polling interval (auto-refresh) — only when enabled
   useEffect(() => {
-    if (!usingApi) return;
+    if (!usingApi || !enabled) return;
 
     const intervalId = setInterval(() => {
       refreshBookings();
     }, REFRESH_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
-  }, [usingApi, refreshBookings]);
+  }, [usingApi, enabled, refreshBookings]);
 
   const createBookingRecord = async (booking) => {
     if (!getAuthToken()) {
