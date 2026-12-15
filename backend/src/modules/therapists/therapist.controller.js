@@ -488,13 +488,39 @@ const ensureWeekSlots = async (req, res, next) => {
     let targetSchedules = [...schedules.rows];
     if (targetSchedules.length === 0) {
       const defaultService = therapist.rows[0].specialty || 'Terapi';
-      targetSchedules = [1, 2, 3].map((day_of_week) => ({
-        service_type: defaultService,
-        day_of_week,
-        start_time: '08:00',
-        end_time: '15:00',
-        session_duration_minutes: 60,
-      }));
+      const peerSchedules = await pool.query(
+        `SELECT DISTINCT day_of_week, start_time::text, end_time::text, session_duration_minutes
+         FROM therapist_service_schedules
+         WHERE service_type = $1
+         ORDER BY day_of_week, start_time`,
+        [defaultService]
+      );
+
+      if (peerSchedules.rows.length > 0) {
+        targetSchedules = peerSchedules.rows.map((row) => ({
+          service_type: defaultService,
+          day_of_week: Number(row.day_of_week),
+          start_time: String(row.start_time).slice(0, 5),
+          end_time: String(row.end_time).slice(0, 5),
+          session_duration_minutes: Number(row.session_duration_minutes) || 60,
+        }));
+      } else {
+        const activeDaysResult = await pool.query(
+          `SELECT DISTINCT day_of_week
+           FROM therapist_service_schedules
+           ORDER BY day_of_week`
+        );
+        const operatingDays = activeDaysResult.rows.length > 0
+          ? activeDaysResult.rows.map((row) => Number(row.day_of_week))
+          : [1, 2, 3];
+        targetSchedules = operatingDays.map((day_of_week) => ({
+          service_type: defaultService,
+          day_of_week,
+          start_time: '08:00',
+          end_time: '11:30',
+          session_duration_minutes: 60,
+        }));
+      }
     }
 
     let generatedSlots = 0;

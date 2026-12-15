@@ -30,6 +30,31 @@ export const MANAGEMENT_JABATAN = new Set([
 ]);
 export const SERVICE_OPTIONS = Object.keys(SERVICE_META);
 
+export function buildServiceCatalog(employees = []) {
+  const catalog = {};
+  for (const emp of employees) {
+    const schedules = Array.isArray(emp.serviceSchedules) ? emp.serviceSchedules : [];
+    for (const schedule of schedules) {
+      const name = String(schedule.serviceType || "").trim();
+      if (!name || catalog[name]) continue;
+      catalog[name] = {
+        room: schedule.room || emp.room || "Ruang Terapi & Kelas Pendamping",
+        scheduleDays: emp.scheduleDays || "Senin – Rabu",
+        maxSlots: Number(emp.maxSlots) || 15,
+      };
+    }
+    const primary = String(emp.specialty || "").trim();
+    if (primary && !catalog[primary] && emp.canTeach !== false) {
+      catalog[primary] = {
+        room: emp.room || "Ruang Terapi & Kelas Pendamping",
+        scheduleDays: emp.scheduleDays || "Senin – Rabu",
+        maxSlots: Number(emp.maxSlots) || 15,
+      };
+    }
+  }
+  return Object.keys(catalog).length > 0 ? catalog : SERVICE_META;
+}
+
 function getInitials(fullName = "") {
   const baseName = String(fullName).split(",")[0].trim();
   const words = baseName.split(/\s+/).filter(Boolean);
@@ -234,10 +259,15 @@ export function validateEmployeeEdit(
   let usedSlots = 0;
 
   if (canTeach) {
-    specialty = SERVICE_OPTIONS.includes(draft.specialty)
-      ? draft.specialty
-      : existing.specialty || SERVICE_OPTIONS[0];
-    const meta = SERVICE_META[specialty];
+    const serviceCatalog = buildServiceCatalog(currentList);
+    const availableServices = Object.keys(serviceCatalog);
+    const trimmedSpecialty = String(draft.specialty || "").trim();
+    specialty = trimmedSpecialty || existing.specialty || availableServices[0] || "";
+    const meta = serviceCatalog[specialty] || {
+      room: "Ruang Terapi & Kelas Pendamping",
+      scheduleDays: "Senin – Rabu",
+      maxSlots: 15,
+    };
     room = String(draft.room || meta.room).trim() || meta.room;
     scheduleDays =
       String(draft.scheduleDays || meta.scheduleDays).trim() ||

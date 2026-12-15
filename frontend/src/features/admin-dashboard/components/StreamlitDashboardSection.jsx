@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import {
   AlertCircle,
   BarChart3,
@@ -8,6 +9,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { API_URL, getAuthConfig, getAuthToken } from "../../../lib/backendApi";
+import { toLocalIsoDate } from "../../booking/lib/bookingStorage";
 
 import bq1Chart from "../../../assets/ds-charts/bq1_kehadiran_switch.png";
 import bq2Chart from "../../../assets/ds-charts/bq2_utilisasi_terapis.png";
@@ -72,11 +75,18 @@ function buildEmbedUrl(rawUrl) {
 export default function StreamlitDashboardSection() {
   const defaultEnvUrl =
     import.meta.env.VITE_DS_DASHBOARD_URL ||
-    (import.meta.env.DEV ? "http://localhost:8501" : "");
+    "https://langkah-naira-dashboard.streamlit.app/";
 
   const [savedUrl, setSavedUrl] = useState(() => {
     try {
-      return localStorage.getItem(DS_URL_STORAGE_KEY) || defaultEnvUrl;
+      const stored = localStorage.getItem(DS_URL_STORAGE_KEY);
+      if (
+        stored &&
+        !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(stored)
+      ) {
+        return stored;
+      }
+      return defaultEnvUrl;
     } catch {
       return defaultEnvUrl;
     }
@@ -85,6 +95,66 @@ export default function StreamlitDashboardSection() {
   const [showEmbed, setShowEmbed] = useState(() => Boolean(savedUrl));
   const [frameKey, setFrameKey] = useState(0);
   const [urlNotice, setUrlNotice] = useState("");
+  const [liveAnalytics, setLiveAnalytics] = useState(null);
+
+  const fetchLiveSummary = useCallback(async () => {
+    if (!getAuthToken()) return;
+    try {
+      const startDate = toLocalIsoDate(new Date(Date.now() - 90 * 86400000));
+      const endDate = toLocalIsoDate(new Date(Date.now() + 60 * 86400000));
+      const res = await axios.get(`${API_URL}/api/analytics/overview`, {
+        ...getAuthConfig(),
+        params: { start_date: startDate, end_date: endDate },
+      });
+      setLiveAnalytics(res.data?.data || null);
+    } catch {
+      // keep static fallback descriptions when offline/unavailable
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLiveSummary();
+    window.addEventListener("ln:bookings-updated", fetchLiveSummary);
+    return () => {
+      window.removeEventListener("ln:bookings-updated", fetchLiveSummary);
+    };
+  }, [fetchLiveSummary]);
+
+  const dynamicCharts = useMemo(() => {
+    const summary = liveAnalytics?.summary;
+    const series = liveAnalytics?.series;
+    if (!summary) return DS_CHARTS;
+
+    const totalBookings = Number(summary.total_bookings) || 0;
+    const confirmed = Number(summary.confirmed_bookings) || 0;
+    const completed = Number(summary.completed_bookings) || 0;
+    const cancelled = Number(summary.cancelled_bookings) || 0;
+    const totalSlots = Number(summary.total_slots) || 0;
+    const availableSlots = Number(summary.available_slots) || 0;
+    const usedSlots = Math.max(0, totalSlots - availableSlots);
+    const occupancyPct = totalSlots > 0 ? Math.round((usedSlots / totalSlots) * 100) : 0;
+    const activeRatePct = totalBookings > 0
+      ? Math.round(((confirmed + completed) / totalBookings) * 100)
+      : 0;
+    const peakStart = [...(series?.bookings_by_start_time || [])].sort(
+      (a, b) => (Number(b.count) || 0) - (Number(a.count) || 0),
+    )[0];
+
+    const liveDescById = {
+      bq1: `Real-time: ${totalBookings} sesi tercatat (${confirmed} terkonfirmasi, ${completed} selesai, ${cancelled} dibatalkan) · tingkat keberlangsungan ${activeRatePct}%.`,
+      bq2: `Real-time: ${Number(summary.therapists_with_bookings) || 0} terapis aktif menangani sesi pada periode berjalan.`,
+      bq3: `Real-time: ${usedSlots} dari ${totalSlots} slot terisi (${occupancyPct}% okupansi) di ${Number(summary.rooms_with_bookings) || 0} ruangan aktif.`,
+      bq4: peakStart
+        ? `Real-time: Jam tersibuk saat ini pada pukul ${peakStart.start_time} WIB (${peakStart.count} sesi).`
+        : DS_CHARTS[3].desc,
+      bq5: `Real-time: ${totalBookings} transaksi booking diproses langsung melalui alur pendaftaran & jadwal digital.`,
+    };
+
+    return DS_CHARTS.map((chart) => ({
+      ...chart,
+      desc: liveDescById[chart.id] || chart.desc,
+    }));
+  }, [liveAnalytics]);
 
   const embedUrl = useMemo(() => buildEmbedUrl(savedUrl), [savedUrl]);
   const isHttpsPageWithHttpTarget =
@@ -273,7 +343,7 @@ export default function StreamlitDashboardSection() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {DS_CHARTS.map((chart) => (
+          {dynamicCharts.map((chart) => (
             <article
               key={chart.id}
               className="rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] overflow-hidden flex flex-col"

@@ -306,7 +306,7 @@
     @apply my-4 flex items-center justify-between text-xs;
   }
   .mini-days {
-    @apply grid grid-cols-5 gap-1.5;
+    @apply grid grid-cols-3 gap-2;
   }
   .filter-note {
     @apply mt-6 items-start leading-5;

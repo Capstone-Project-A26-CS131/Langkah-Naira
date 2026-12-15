@@ -76,6 +76,29 @@ export default function SchedulePage({
     teachingEmployees.find((item) => item.id === therapistId) ||
     teachingEmployees[0];
   const resolvedTherapistName = activeTherapist?.name || defaultTeacherName;
+  const groupedTherapists = useMemo(() => {
+    const CATEGORY_ORDER = [
+      "Terapi ABA",
+      "Terapi Wicara",
+      "Sensory Integration (SI)",
+      "Pendamping / Prompter Terapi",
+      "Konsultan Psikologi & Asesmen",
+    ];
+    const groups = new Map();
+    for (const therapist of teachingEmployees) {
+      const category = therapist.specialty || "Lainnya";
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(therapist);
+    }
+    return [...groups.entries()].sort(([a], [b]) => {
+      const idxA = CATEGORY_ORDER.indexOf(a);
+      const idxB = CATEGORY_ORDER.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b, "id");
+    });
+  }, [teachingEmployees]);
   const [selected, setSelected] = useState(() =>
     ({ ...(getWeekDays(0)[0] || {}), time: "", slotId: "" }),
   );
@@ -509,10 +532,17 @@ export default function SchedulePage({
                 setTherapistId(event.target.value);
               }}
             >
-              {teachingEmployees.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.specialtyLabel || t.specialty})
-                </option>
+              {groupedTherapists.map(([category, members]) => (
+                <optgroup key={category} label={category}>
+                  {members.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                      {t.specialtyLabel && t.specialtyLabel !== category
+                        ? ` (${t.specialtyLabel})`
+                        : ""}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             {therapistError && (
@@ -553,7 +583,7 @@ export default function SchedulePage({
                 ›
               </Button>
             </div>
-            <small className="filter-caption">{formatWeekRangeLabel(weekDays)}</small>
+            <small className="filter-caption text-center">{formatWeekRangeLabel(weekDays)}</small>
             <div className="mini-days">
               {weekDays.map((date) => (
                 <Button

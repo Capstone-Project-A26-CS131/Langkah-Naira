@@ -15,13 +15,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL, getAuthConfig } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
+import { toLocalIsoDate } from "../../booking/lib/bookingStorage";
 
 export default function BackendAnalyticsSection() {
-  const todayStr = new Date().toISOString().split("T")[0];
-  const ninetyDaysAgoStr = new Date(Date.now() - 90 * 86400000).toISOString().split("T")[0];
+  const ninetyDaysAgoStr = toLocalIsoDate(new Date(Date.now() - 90 * 86400000));
+  const sixtyDaysAheadStr = toLocalIsoDate(new Date(Date.now() + 60 * 86400000));
 
   const [startDate, setStartDate] = useState(ninetyDaysAgoStr);
-  const [endDate, setEndDate] = useState(todayStr);
+  const [endDate, setEndDate] = useState(sixtyDaysAheadStr);
   const [statusFilter, setStatusFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("");
 
@@ -54,6 +55,14 @@ export default function BackendAnalyticsSection() {
 
   useEffect(() => {
     fetchAnalytics();
+  }, [fetchAnalytics]);
+
+  useEffect(() => {
+    const handleBookingsUpdated = () => fetchAnalytics();
+    window.addEventListener("ln:bookings-updated", handleBookingsUpdated);
+    return () => {
+      window.removeEventListener("ln:bookings-updated", handleBookingsUpdated);
+    };
   }, [fetchAnalytics]);
 
   const summary = analyticsData?.summary || {};

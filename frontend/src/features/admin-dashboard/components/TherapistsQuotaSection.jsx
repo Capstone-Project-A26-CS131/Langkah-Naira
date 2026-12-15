@@ -13,10 +13,9 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SERVICE_META } from "../data/dashboardData";
 import {
+  buildServiceCatalog,
   JABATAN_OPTIONS,
-  SERVICE_OPTIONS,
   TEACHING_JABATAN,
 } from "../lib/employeeStorage";
 
@@ -52,7 +51,18 @@ export default function TherapistsQuotaSection({
     return () => document.removeEventListener("keydown", handleEsc);
   }, [editTarget, deleteTarget]);
 
+  const serviceCatalog = React.useMemo(
+    () => buildServiceCatalog(therapists),
+    [therapists],
+  );
+  const serviceOptions = React.useMemo(
+    () => Object.keys(serviceCatalog),
+    [serviceCatalog],
+  );
+
   const openEditModal = (emp) => {
+    const defaultSpec = emp.specialty || serviceOptions[0] || "";
+    const defaultMeta = serviceCatalog[defaultSpec] || {};
     setEditError("");
     setEditTarget(emp);
     setEditForm({
@@ -62,11 +72,10 @@ export default function TherapistsQuotaSection({
       email: emp.email || "",
       phone: emp.phone || "",
       education: emp.education || "",
-      specialty: emp.specialty || SERVICE_OPTIONS[0],
-      room: emp.room || SERVICE_META[SERVICE_OPTIONS[0]].room,
-      scheduleDays:
-        emp.scheduleDays || SERVICE_META[SERVICE_OPTIONS[0]].scheduleDays,
-      maxSlots: emp.maxSlots || 16,
+      specialty: defaultSpec,
+      room: emp.room || defaultMeta.room || "",
+      scheduleDays: emp.scheduleDays || defaultMeta.scheduleDays || "",
+      maxSlots: emp.maxSlots || defaultMeta.maxSlots || 15,
     });
   };
 
@@ -638,7 +647,7 @@ export default function TherapistsQuotaSection({
                       value={editForm.specialty}
                       onChange={(e) => {
                         const nextSpec = e.target.value;
-                        const meta = SERVICE_META[nextSpec];
+                        const meta = serviceCatalog[nextSpec];
                         setEditForm((prev) => ({
                           ...prev,
                           specialty: nextSpec,
@@ -647,7 +656,7 @@ export default function TherapistsQuotaSection({
                         }));
                       }}
                       className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]">
-                      {SERVICE_OPTIONS.map((spec) => (
+                      {serviceOptions.map((spec) => (
                         <option key={spec} value={spec}>
                           {spec}
                         </option>
