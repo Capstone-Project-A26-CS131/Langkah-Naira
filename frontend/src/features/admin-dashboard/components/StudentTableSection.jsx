@@ -206,7 +206,7 @@ export default function StudentTableSection({
                         {s.diagnosis}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 font-medium text-[#2D2258]">
+                    <td className="py-3.5 px-3 font-medium text-[#2D2258] whitespace-nowrap">
                       {s.therapist}
                     </td>
                     <td className="py-3.5 px-3">

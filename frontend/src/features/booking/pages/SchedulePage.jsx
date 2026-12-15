@@ -78,6 +78,7 @@ export default function SchedulePage({
   const [historyScope, setHistoryScope] = useState(
     showAllBookingsDefault ? "all" : "student",
   );
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   useEffect(() => {
     if (activeTherapist?.id && activeTherapist.id !== therapistId) {
@@ -333,7 +334,7 @@ export default function SchedulePage({
     });
   };
 
-  const handleConfirmSchedule = async () => {
+  const handleConfirmSchedule = () => {
     setBookingError("");
     if (!isSelectedAvailable) {
       setBookingError("Slot jadwal yang dipilih sudah lewat atau terbooking. Silakan pilih slot lain yang tersedia.");
@@ -344,6 +345,13 @@ export default function SchedulePage({
       setBookingError("Pilih siswa yang sudah disetujui sebelum membuat booking.");
       return;
     }
+
+    setShowConfirmModal(true);
+  };
+
+  const executeBooking = async () => {
+    setShowConfirmModal(false);
+    setBookingError("");
 
     try {
       const record = await addBooking({
@@ -727,6 +735,65 @@ export default function SchedulePage({
             >
               {isSelectedAvailable ? "Konfirmasi Jadwal" : "Pilih Slot Tersedia"}
             </Button>
+
+            {/* Confirmation Modal */}
+            {showConfirmModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4" role="presentation" onClick={() => setShowConfirmModal(false)}>
+                <section className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="confirm-booking-title" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmModal(false)}
+                    className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center"
+                    aria-label="Tutup"
+                  >
+                    <X size={16} />
+                  </button>
+
+                  <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+                    Konfirmasi Booking
+                  </span>
+                  <h2 id="confirm-booking-title" className="mt-2 font-display text-lg font-bold text-[#2D2258]">
+                    Konfirmasi jadwal terapi?
+                  </h2>
+                  <p className="mt-1 text-xs text-[#6E6888]">
+                    Periksa ringkasan di bawah sebelum mengunci slot jadwal.
+                  </p>
+
+                  <div className="mt-4 rounded-xl bg-[#FAF8FE] border border-[#ECE7F6] p-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      {activePhotoSrc ? (
+                        <img src={activePhotoSrc} alt={activeStudentName} className="w-12 h-14 rounded-lg object-cover border border-[#DCE8F5] shrink-0" />
+                      ) : (
+                        <div className="w-12 h-14 rounded-lg bg-[#524480] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                          {(activeStudentName || "AN").slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-[#2A2345] truncate">{activeStudentName}</p>
+                        <p className="text-[11px] text-[#78718E] truncate">{activeStudent.id ? `ID: ${activeStudent.id}` : ""}</p>
+                      </div>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#ECE7F6] pt-3 text-[11px]">
+                      <div><dt className="text-[#78718E]">Terapis</dt><dd className="font-semibold text-[#2A2345] truncate">{resolvedTherapistName}</dd></div>
+                      <div><dt className="text-[#78718E]">Layanan</dt><dd className="font-semibold text-[#2A2345] truncate">{activeService}</dd></div>
+                      <div><dt className="text-[#78718E]">Tanggal</dt><dd className="font-semibold text-[#2A2345] truncate">{selected.day}, {selected.fullDateLabel || `${selected.date} ${selected.monthLabel || ""}`}</dd></div>
+                      <div><dt className="text-[#78718E]">Waktu</dt><dd className="font-semibold text-[#2A2345] truncate">{selected.time}</dd></div>
+                      <div className="col-span-2"><dt className="text-[#78718E]">Ruang</dt><dd className="font-semibold text-[#2A2345] whitespace-normal break-words">{activeRoom}</dd></div>
+                    </dl>
+                  </div>
+
+                  <div className="mt-5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+                    <Button type="button" variant="outline" onClick={() => setShowConfirmModal(false)} className="rounded-full text-xs font-bold">
+                      Batal
+                    </Button>
+                    <Button type="button" onClick={executeBooking} className="rounded-full bg-[#22B559] hover:bg-[#1C9E4C] text-white text-xs font-bold shadow-sm gap-1.5">
+                      <Check size={14} />
+                      <span>Ya, Konfirmasi Booking</span>
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            )}
             <p className="summary-note">
               {isSelectedAvailable
                 ? `Periksa kembali sebelum melanjutkan. Jadwal pilihan Anda ${selected.time}.`

@@ -7,6 +7,7 @@ import {
   Clock3,
   UserRound,
   XCircle,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getEffectiveBookingStatus } from "../lib/bookingStorage";
@@ -23,6 +24,7 @@ export default function BookingHistoryList({
 }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionError, setActionError] = useState("");
+  const [pendingAction, setPendingAction] = useState(null); // { type: 'cancel'|'complete', booking, bookingId }
 
   const activeCount = bookings.filter(
     (b) => getEffectiveBookingStatus(b) === "booked",
@@ -38,14 +40,30 @@ export default function BookingHistoryList({
       })
     : bookings;
 
-  const handleAction = async (fn, bookingId) => {
-    if (!fn) return;
+  const handleAction = (type, booking, bookingId) => {
     setActionError("");
+    setPendingAction({ type, booking, bookingId });
+  };
+
+  const executePendingAction = async () => {
+    if (!pendingAction) return;
+    const { type, booking, bookingId } = pendingAction;
     try {
-      await fn(bookingId);
+      if (type === 'cancel' && onCancelBooking) {
+        await onCancelBooking(bookingId);
+      } else if (type === 'complete' && onCompleteBooking) {
+        await onCompleteBooking(bookingId);
+      }
     } catch (error) {
       setActionError(error?.message || "Aksi pada jadwal tidak dapat diproses.");
+    } finally {
+      setPendingAction(null);
     }
+  };
+
+  const cancelPendingAction = () => {
+    setPendingAction(null);
+    setActionError("");
   };
 
   return (
@@ -190,7 +208,7 @@ export default function BookingHistoryList({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => handleAction(onCompleteBooking, booking.id)}
+                        onClick={() => handleAction('complete', booking, booking.id)}
                         className="h-7 rounded-full border-[#BAE6FD] px-3 text-[11px] font-bold text-[#0369A1] hover:bg-[#E0F2FE]"
                       >
                         Tandai Selesai
@@ -201,7 +219,7 @@ export default function BookingHistoryList({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => handleAction(onCancelBooking, booking.id)}
+                        onClick={() => handleAction('cancel', booking, booking.id)}
                         className="h-7 rounded-full border-[#FAD7D7] px-3 text-[11px] font-bold text-[#B33939] hover:bg-[#FDF2F2]"
                       >
                         Batalkan Jadwal
@@ -218,6 +236,78 @@ export default function BookingHistoryList({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {pendingAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4" role="presentation" onClick={cancelPendingAction}>
+          <section className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="confirm-action-title" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={cancelPendingAction}
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center"
+              aria-label="Tutup"
+            >
+              <XCircle size={16} />
+            </button>
+
+            <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+              {pendingAction.type === 'cancel' ? 'Batalkan Jadwal' : 'Tandai Selesai'}
+            </span>
+            <h2 id="confirm-action-title" className="mt-2 font-display text-lg font-bold text-[#2D2258]">
+              {pendingAction.type === 'cancel' ? 'Batalkan jadwal ini?' : 'Tandai sesi sebagai selesai?'}
+            </h2>
+            <p className="mt-1 text-xs text-[#6E6888]">
+              {pendingAction.type === 'cancel'
+                ? 'Jadwal akan dibatalkan dan slot akan tersedia kembali untuk siswa lain.'
+                : 'Sesi akan ditandai selesai. Tindakan ini tidak dapat dibatalkan.'}
+            </p>
+
+            <div className="mt-4 rounded-xl bg-[#FAF8FE] border border-[#ECE7F6] p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-12 rounded-lg bg-[#524480] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  {(pendingAction.booking.student_name || "AN").slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#2A2345] truncate">{pendingAction.booking.student_name}</p>
+                  <p className="text-[11px] text-[#78718E] truncate">{pendingAction.booking.student_id ? `ID: ${pendingAction.booking.student_id}` : ""}</p>
+                </div>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#ECE7F6] pt-3 text-[11px]">
+                <div><dt className="text-[#78718E]">Terapis</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.therapist}</dd></div>
+                <div><dt className="text-[#78718E]">Layanan</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.service || "Terapi Wicara"}</dd></div>
+                <div><dt className="text-[#78718E]">Tanggal</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.day}, {pendingAction.booking.short_label || `${pendingAction.booking.date} ${pendingAction.booking.month_label || ""}`}</dd></div>
+                <div><dt className="text-[#78718E]">Waktu</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.time}</dd></div>
+                <div className="col-span-2"><dt className="text-[#78718E]">Ruang</dt><dd className="font-semibold text-[#2A2345] whitespace-normal break-words">{pendingAction.booking.room || "Ruang Terapi"}</dd></div>
+              </dl>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={cancelPendingAction} className="rounded-full text-xs font-bold">
+                Batal
+              </Button>
+              <Button
+                type="button"
+                onClick={executePendingAction}
+                className={`rounded-full text-xs font-bold shadow-sm gap-1.5 ${pendingAction.type === 'cancel'
+                  ? 'bg-[#D93838] hover:bg-[#B32828] text-white'
+                  : 'bg-[#22B559] hover:bg-[#1C9E4C] text-white'}`}
+              >
+                {pendingAction.type === 'cancel' ? (
+                  <>
+                    <XCircle size={14} />
+                    <span>Ya, Batalkan</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={14} />
+                    <span>Ya, Selesai</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </section>
         </div>
       )}
     </section>
