@@ -84,6 +84,21 @@ export default function ParentPortalPage({
     }
   }, [activeTab, fetchMyStudents]);
 
+  // Listen for student list changes from RegistrationPage
+  useEffect(() => {
+    const handleStudentsUpdated = () => {
+      if (
+        activeTab === "students" ||
+        activeTab === "status" ||
+        activeTab === "history"
+      ) {
+        fetchMyStudents();
+      }
+    };
+    window.addEventListener("ln:students-updated", handleStudentsUpdated);
+    return () => window.removeEventListener("ln:students-updated", handleStudentsUpdated);
+  }, [activeTab, fetchMyStudents]);
+
   const registeredStudents = useMemo(
     () =>
       students.filter((s) => s.status === "approved" || s.status === "active"),

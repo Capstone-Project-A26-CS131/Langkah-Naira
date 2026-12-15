@@ -162,6 +162,9 @@ export function useBookings() {
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState("");
 
+  // Polling config (can be overridden via env or props later)
+  const REFRESH_INTERVAL_MS = 30000; // 30 seconds
+
   const refreshBookings = useCallback(async () => {
     const token = getAuthToken();
     if (!token) {
@@ -187,6 +190,7 @@ export function useBookings() {
     }
   }, []);
 
+  // Initial load + event listeners
   useEffect(() => {
     refreshBookings();
     window.addEventListener(BOOKINGS_UPDATED_EVENT, refreshBookings);
@@ -196,6 +200,17 @@ export function useBookings() {
       window.removeEventListener("storage", refreshBookings);
     };
   }, [refreshBookings, usingApi]);
+
+  // Polling interval (auto-refresh)
+  useEffect(() => {
+    if (!usingApi) return;
+
+    const intervalId = setInterval(() => {
+      refreshBookings();
+    }, REFRESH_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [usingApi, refreshBookings]);
 
   const createBookingRecord = async (booking) => {
     if (!getAuthToken()) {

@@ -444,6 +444,10 @@ export default function RegistrationPage({
       }));
       setPhotoFile(null);
       setConfirmOpen(false);
+
+      // Notify parent portal / other listeners that student list changed
+      window.dispatchEvent(new CustomEvent("ln:students-updated"));
+
       if (onSaved) {
         onSaved({ ...savedStudent, photo_url: uploadedPhotoUrl });
       } else {

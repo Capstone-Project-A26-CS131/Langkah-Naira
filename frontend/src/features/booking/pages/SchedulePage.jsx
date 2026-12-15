@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Clock3, LockKeyhole, UserRound, X } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Clock3, Loader2, LockKeyhole, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolvePhotoSrc } from "../../parent-portal/data/parentPortalData";
@@ -33,7 +33,17 @@ export default function SchedulePage({
   const apiUrl = API_URL;
   const usingApi = Boolean(getAuthToken());
   const [registeredStudents, setRegisteredStudents] = useState([]);
-  const [selectedStudentId, setSelectedStudentId] = useState(form?.student_id || "");
+  const STORAGE_KEY_SELECTED_STUDENT = "langkah_naira_admin_selected_student_v1";
+  const [selectedStudentId, setSelectedStudentId] = useState(() => {
+    const fromForm = form?.student_id;
+    if (fromForm) return fromForm;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_SELECTED_STUDENT);
+      return stored || "";
+    } catch {
+      return "";
+    }
+  });
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [studentsError, setStudentsError] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
@@ -46,7 +56,7 @@ export default function SchedulePage({
   const defaultTeacherName = teachingEmployees[0]?.name || "";
   const [therapistId, setTherapistId] = useState("");
   const [serverSlots, setServerSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [ensureSlotsLoading, setEnsureSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState("");
   const {
     bookings,
@@ -80,6 +90,17 @@ export default function SchedulePage({
       setSelectedStudentId(form.student_id);
     }
   }, [form?.student_id]);
+
+  // Persist selectedStudentId to localStorage for admin (survives reload)
+  useEffect(() => {
+    if (selectedStudentId) {
+      try {
+        localStorage.setItem(STORAGE_KEY_SELECTED_STUDENT, selectedStudentId);
+      } catch {
+        // ignore
+      }
+    }
+  }, [selectedStudentId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,10 +147,22 @@ export default function SchedulePage({
 
         if (approvedOnly.length > 0) {
           setSelectedStudentId((prev) => {
+            // 1. Keep current if still in list
             if (prev && approvedOnly.some((s) => s.id === prev)) return prev;
+            // 2. Try form prop
             if (form?.student_id && approvedOnly.some((s) => s.id === form.student_id)) {
               return form.student_id;
             }
+            // 3. Try localStorage (persisted across reload)
+            try {
+              const stored = localStorage.getItem(STORAGE_KEY_SELECTED_STUDENT);
+              if (stored && approvedOnly.some((s) => s.id === stored)) {
+                return stored;
+              }
+            } catch {
+              // ignore
+            }
+            // 4. Fallback to first
             return approvedOnly[0].id;
           });
         }
@@ -197,7 +230,7 @@ export default function SchedulePage({
       return;
     }
 
-    setSlotsLoading(true);
+    setEnsureSlotsLoading(true);
     setSlotsError("");
     setServerSlots([]);
     try {
@@ -209,6 +242,7 @@ export default function SchedulePage({
         },
         getAuthConfig(),
       );
+      setEnsureSlotsLoading(false);
       const responses = await Promise.all(
         weekDays.map((date) =>
           axios.get(`${apiUrl}/api/therapists/slots`, {
@@ -256,9 +290,8 @@ export default function SchedulePage({
       });
     } catch (requestError) {
       setServerSlots([]);
+      setEnsureSlotsLoading(false);
       setSlotsError(getFriendlyApiError(requestError, "Gagal memuat slot jadwal."));
-    } finally {
-      setSlotsLoading(false);
     }
   };
 
@@ -554,6 +587,12 @@ export default function SchedulePage({
                 </span>
               </div>
             </div>
+            {ensureSlotsLoading && (
+              <p className="mb-3 text-xs text-[#6E698A] flex items-center gap-1.5" role="status">
+                <Loader2 size={13} className="animate-spin" />
+                Menyiapkan slot mingguan…
+              </p>
+            )}
             {slotsError && (
               <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
                 {slotsError}
@@ -562,11 +601,6 @@ export default function SchedulePage({
             {bookingsError && (
               <p className="mb-3 text-xs font-semibold text-red-600" role="alert">
                 {bookingsError}
-              </p>
-            )}
-            {slotsLoading && (
-              <p className="mb-3 text-xs text-[#6E698A]" role="status">
-                Menyiapkan dan memuat jadwal mingguan…
               </p>
             )}
             <div className="slot-grid">

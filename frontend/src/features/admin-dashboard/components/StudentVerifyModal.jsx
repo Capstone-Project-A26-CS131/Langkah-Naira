@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
+  AlertTriangle,
   CheckCircle2,
   Loader2,
   Phone,
@@ -17,6 +18,7 @@ import {
   applyParentProfileOverride,
   useParentProfileSync,
 } from "../../../lib/parentProfileSync";
+import { getMissingRequiredFields, getMissingFieldLabels } from "../../../lib/studentValidation";
 
 const STATUS_BADGE = {
   pending_verification: {
@@ -299,6 +301,39 @@ export default function StudentVerifyModal({ studentId, onClose, onVerified }) {
                 {student.rejection_note}
               </div>
             )}
+
+            {/* Warning banner for incomplete required fields */}
+            {(student?.status === "pending_verification" || student?.status === "rejected") && (() => {
+              const missingLabels = getMissingFieldLabels(student);
+              if (missingLabels.length > 0) {
+                return (
+                  <div
+                    key="incomplete-warning"
+                    className="mb-4 rounded-xl border border-[#FFD8A8] bg-[#FFF9ED] p-3.5 flex flex-col gap-2 text-xs"
+                    role="alert"
+                  >
+                    <div className="flex items-center gap-2 text-[#B8860B]">
+                      <AlertTriangle size={14} className="shrink-0" />
+                      <span className="font-semibold">
+                        Data pendaftaran belum lengkap ({missingLabels.length} field wajib kosong)
+                      </span>
+                    </div>
+                    <ul className="ml-6 list-disc space-y-0.5 text-[#7A5C00]">
+                      {missingLabels.slice(0, 8).map((label, idx) => (
+                        <li key={idx}>{label}</li>
+                      ))}
+                      {missingLabels.length > 8 && (
+                        <li>...dan {missingLabels.length - 8} field lainnya</li>
+                      )}
+                    </ul>
+                    <p className="text-[10px] text-[#9E7A00]">
+                      Admin disarankan menolak verifikasi hingga data dilengkapi oleh orang tua.
+                    </p>
+                  </div>
+                );
+              }
+              return null;
+            })()}
 
             {/* Integrasi Kartu Draf Pesan Follow-up WhatsApp */}
             <FollowupWhatsAppCard student={student} />
