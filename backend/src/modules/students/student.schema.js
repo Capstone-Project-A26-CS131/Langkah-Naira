@@ -70,15 +70,17 @@ const buildStudentFields = ({ withDefaults }) => {
       otherwise: customJoi.nullableString().max(100),
     }),
 
-    birth_place: customJoi.nullableString().max(100),
+    birth_place: Joi.string().trim().min(1).max(100).required().messages({
+      'string.empty': 'Tempat lahir wajib diisi.',
+      'any.required': 'Tempat lahir wajib diisi.',
+    }),
     birth_date: Joi.date().iso().max('now').messages({
       'date.base': 'Tanggal lahir harus berformat YYYY-MM-DD.',
       'date.max': 'Tanggal lahir tidak boleh di masa depan.',
       'any.required': 'Tanggal lahir wajib diisi.',
     }),
 
-    living_with: customJoi
-      .nullableString()
+    living_with: Joi.string()
       .valid(
         'Kedua orang tua',
         'Ayah',
@@ -92,8 +94,10 @@ const buildStudentFields = ({ withDefaults }) => {
         'Orang tua angkat',
         'Lainnya'
       )
+      .required()
       .messages({
         'any.only': 'Pilihan tinggal bersama tidak valid.',
+        'any.required': 'Tinggal bersama wajib dipilih.',
       }),
     living_with_other: customJoi.when('living_with', {
       is: 'Lainnya',
@@ -168,14 +172,9 @@ const buildStudentFields = ({ withDefaults }) => {
     }),
 
     is_special_needs: bool(),
-    special_needs_diagnosis: customJoi.when('is_special_needs', {
-      is: true,
-      then: requiredText(null, {
-        'string.base': 'Diagnosa kebutuhan khusus wajib diisi jika anak berkebutuhan khusus.',
-        'string.empty': 'Diagnosa kebutuhan khusus tidak boleh kosong.',
-        'any.required': 'Diagnosa kebutuhan khusus wajib diisi jika anak berkebutuhan khusus.',
-      }),
-      otherwise: customJoi.nullableString(),
+    special_needs_diagnosis: Joi.string().trim().min(1).max(500).required().messages({
+      'string.empty': 'Diagnosa kebutuhan khusus wajib diisi.',
+      'any.required': 'Diagnosa kebutuhan khusus wajib diisi.',
     }),
 
     birth_history: customJoi.nullableString().valid('Normal', 'Cesar', 'Vakum', 'Lainnya').messages({
@@ -200,7 +199,11 @@ const buildStudentFields = ({ withDefaults }) => {
       'number.max': 'Berat badan maksimal 200 kg.',
     }),
 
-    emergency_contact_1_phone: emergencyPhoneSchema,
+    emergency_contact_1_phone: Joi.string().trim().pattern(/^[0-9+() -]{9,20}$/).required().messages({
+      'string.empty': 'Nomor kontak darurat 1 wajib diisi.',
+      'any.required': 'Nomor kontak darurat 1 wajib diisi.',
+      'string.pattern.base': 'Format nomor telepon kontak darurat tidak valid.',
+    }),
     emergency_contact_1_relation: customJoi.nullableString().max(50),
     emergency_contact_2_phone: emergencyPhoneSchema,
     emergency_contact_2_relation: customJoi.nullableString().max(50),

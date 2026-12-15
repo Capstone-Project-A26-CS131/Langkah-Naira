@@ -327,7 +327,13 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const res = await request(app)
         .put(`/api/students/${studentId}`)
         .set('Authorization', `Bearer ${otherParentToken}`)
-        .send({ nickname: 'Bajak Data' });
+        .send({
+          nickname: 'Bajak Data',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Speech Delay',
+          emergency_contact_1_phone: '081234567890',
+        });
 
       expect(res.statusCode).toBe(403);
       expect(res.body.error).toBe('FORBIDDEN');
@@ -337,7 +343,13 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const res = await request(app)
         .put('/api/students/STU-2099-999')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ nickname: 'Tidak Ada' });
+        .send({
+          nickname: 'Tidak Ada',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Tidak ada',
+          emergency_contact_1_phone: '081234567890',
+        });
 
       expect(res.statusCode).toBe(404);
       expect(res.body.error).toBe('STUDENT_NOT_FOUND');
@@ -350,6 +362,10 @@ describe('Student Registration & Verification API (/api/students)', () => {
         .send({
           nickname: 'Farhan Update',
           blood_type: '',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Speech Delay',
+          emergency_contact_1_phone: '081234567890',
         });
 
       expect(res.statusCode).toBe(200);
@@ -497,7 +513,13 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const resubmitRes = await request(app)
         .put(`/api/students/${studentId}`)
         .set('Authorization', `Bearer ${parentToken}`)
-        .send({ allergy_detail: 'Debu rumah dan udara dingin' });
+        .send({
+          allergy_detail: 'Debu rumah dan udara dingin',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Speech Delay',
+          emergency_contact_1_phone: '081234567890',
+        });
 
       expect(resubmitRes.statusCode).toBe(200);
       expect(resubmitRes.body.data.status).toBe('pending_verification');
@@ -519,7 +541,13 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const blockedEdit = await request(app)
         .put(`/api/students/${studentId}`)
         .set('Authorization', `Bearer ${parentToken}`)
-        .send({ nickname: 'Ubah Setelah Approved' });
+        .send({
+          nickname: 'Ubah Setelah Approved',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Speech Delay',
+          emergency_contact_1_phone: '081234567890',
+        });
 
       expect(blockedEdit.statusCode).toBe(403);
       expect(blockedEdit.body.error).toBe('STUDENT_LOCKED');
@@ -553,6 +581,10 @@ describe('Student Registration & Verification API (/api/students)', () => {
           full_name: 'Siswa Akan Dihapus',
           gender: 'P',
           birth_date: '2020-05-05',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Tidak ada',
+          emergency_contact_1_phone: '081234567890',
         });
 
       expect(createRes.statusCode).toBe(201);
@@ -580,7 +612,13 @@ describe('Student Registration & Verification API (/api/students)', () => {
       const putAfterDelete = await request(app)
         .put(`/api/students/${secondStudentId}`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ nickname: 'Sudah Dihapus' });
+        .send({
+          nickname: 'Sudah Dihapus',
+          birth_place: 'Bekasi',
+          living_with: 'Kedua orang tua',
+          special_needs_diagnosis: 'Tidak ada',
+          emergency_contact_1_phone: '081234567890',
+        });
       expect(putAfterDelete.statusCode).toBe(404);
       expect(putAfterDelete.body.error).toBe('STUDENT_NOT_FOUND');
 
