@@ -65,13 +65,13 @@ Satu bentuk body datar, sesuai keputusan Backend:
 | 503 | `SERVICE_UNAVAILABLE` | File model tidak dapat dimuat atau layanan tidak tersedia. |
 | 500 | `INTERNAL_ERROR` | Kesalahan tak terduga (detail internal tidak dikirim). |
 
-Kode 504 dibuat oleh Backend saat melewati batas waktu 8 detik, bukan oleh AI Service. Pesan error tidak memuat isi `raw_text`. Pada semua kasus gagal, formulir diisi manual.
+Kode 504 dibuat oleh Backend saat melewati batas waktu 8 detik, bukan oleh AI Service. Pesan error tidak memuat isi `raw_text`. Pesan ditulis ramah pengguna: tidak menyuruh "isi manual" begitu saja, tetapi menjelaskan data yang dibutuhkan dan meminta data yang kurang dari orang tua, karena data anak ada pada orang tua.
 
 ```json
 {
   "success": false,
   "error": "OUT_OF_CONTEXT",
-  "message": "Teks tidak berisi data pendaftaran yang dapat dikenali. Silakan isi formulir secara manual."
+  "message": "Pesan belum memuat cukup data pendaftaran untuk diisi otomatis. Pastikan pesan berisi data anak, misalnya nama, tanggal lahir, atau nomor WhatsApp orang tua. Jika datanya belum lengkap, mohon minta orang tua untuk mengirimkannya."
 }
 ```
 
@@ -249,13 +249,17 @@ CRF memberi label pada setiap token dengan mempertimbangkan label token di sekit
 
 ### Penanganan field yang tidak terisi
 
+Data anak dimiliki orang tua, bukan admin. Karena itu field yang kosong tidak dilengkapi admin dengan menebak, melainkan **diminta dari orang tua**.
+
 | Situasi | Perilaku |
 |---|---|
-| Satu atau beberapa field tidak disebut | Field `null`; kolom dibiarkan kosong untuk diisi admin. |
-| Data ambigu (tanggal 10/03/2019; "ibu dan nenek") | `null`, tidak ditebak. |
-| Kurang dari 2 field terisi | 422 `OUT_OF_CONTEXT`; formulir diisi manual. |
-| Model gagal dimuat | 503; formulir diisi manual. |
-| Model salah mengambil nilai | Tidak dapat dicegah sepenuhnya; karena itu hasil selalu ditinjau manusia. |
+| Satu atau beberapa field tidak disebut | Field `null`. Aplikasi menampilkan data yang belum ada, lalu data itu diminta dari orang tua (pesan permintaan dari `suggest-followup`, atau orang tua mengisi formulir online sendiri). |
+| Data ambigu (tanggal 10/03/2019; "ibu dan nenek") | `null`, tidak ditebak. Orang tua diminta menegaskan. |
+| Kurang dari 2 field terisi | 422 `OUT_OF_CONTEXT` dengan pesan ramah yang meminta orang tua mengirim data anak. |
+| Model gagal dimuat | 503 dengan pesan ramah (coba lagi, atau isi formulir langsung). |
+| Model salah mengambil nilai | Tidak dapat dicegah sepenuhnya; karena itu hasil selalu ditinjau manusia sebelum disimpan. |
+
+Alur yang diusulkan bila data belum lengkap: admin menempel pesan orang tua, aplikasi menampilkan data yang belum ada, admin menyalin pesan permintaan data ke orang tua, orang tua membalas, lalu admin menempel percakapan lengkap dan autofill dijalankan lagi. Usulan ini belum diterapkan di Backend dan Frontend (lihat bagian 14).
 
 Fitur `suggest-followup` (bagian 3) membantu menyusun pesan permintaan data yang kurang.
 
@@ -356,7 +360,7 @@ Dideploy ke **Vercel (paket Hobby)** menggunakan Vercel CLI dari folder `ai-serv
 - Pemeriksaan: `/health` mengembalikan `{"status":"healthy","predictor":"crf-final-v1","is_real_model":true}`.
 - Dokumentasi interaktif (Swagger/OpenAPI): `/docs`.
 - Environment variables diisi di Vercel, bukan di repo: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`. Variabel Gemini sudah diisi di Vercel dan fitur diuji langsung pada URL deploy dengan hasil `source: "ai"` (satu kali uji; uji 12 kombinasi dilakukan secara lokal).
-- Commit yang dideploy: `f3f2154`.
+- Commit yang dideploy: `8c9d039`.
 - Dependensi runtime berada di `requirements.txt` (ringan, hanya `python-crfsuite`); dependensi training berada di `requirements-dev.txt`.
 
 **Catatan:** batas layanan gratis dapat berubah dan perlu diperiksa ulang. Backend memutus panggilan pada 8 detik; waktu cold start di Vercel **belum diukur**. Panggil `/health` untuk menghangatkan layanan sebelum demo. Hobby ditujukan untuk pemakaian non-komersial; hasil capstone ini adalah prototype untuk demonstrasi dan validasi.
@@ -435,6 +439,7 @@ Konfigurasi lewat environment variable: `PREDICTOR` (`crf` bawaan | `regex` | `d
 | Pengujian penolakan di luar konteks (15 pesan) | Selesai (bagian 9) |
 | Fitur tambahan Gemini `suggest-followup` | Endpoint selesai; uji manual 12/12 `ai` (lokal) |
 | Rute Backend dan tombol Frontend untuk `suggest-followup` | **Belum**, menunggu kesepakatan tim |
+| Alur permintaan data yang kurang ke orang tua (tampilan data belum ada, tombol pesan, tempel ulang percakapan) | **Belum**; pesan error AI Service sudah ramah, sisanya menunggu Backend dan Frontend |
 | Format berlabel `special_needs_diagnosis` ("Keluhan: ...") | **Belum diterapkan di kode** |
 | Uji pada pesan WhatsApp asli | **Belum**; semua data sintetis |
 | Evaluasi dengan banyak pembagian data berulang | **Belum** (hanya validasi silang 5 lipatan) |

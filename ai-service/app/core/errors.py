@@ -8,11 +8,15 @@ Alur: kode (endpoint/predictor) cukup `raise OutOfContextError()` atau
 menjadi respons HTTP. Predictor yang model/layanannya tidak siap memakai
 ServiceUnavailableError, bukan mengembalikan data tebakan.
 
-BENTUK BODY ERROR (SEMENTARA, belum dikonfirmasi Backend):
-Saat ini mengikuti api-contract.md (code berupa string datar di key "error").
-Backend sempat menulis contoh bersarang (error.code, error.message). Bila
-Backend memilih bentuk itu, cukup ubah fungsi error_body() di bawah; tidak ada
-tempat lain yang perlu disentuh.
+BENTUK BODY ERROR (sudah dikonfirmasi Backend): datar, code berupa string di key
+"error", plus "message" yang ramah pengguna. Satu-satunya tempat yang menentukan
+bentuknya adalah error_body() di bawah.
+
+PESAN RAMAH PENGGUNA: pengguna AI Service bisa admin maupun orang tua, dan admin
+tidak memiliki data anak sendiri (datanya ada pada orang tua). Karena itu pesan
+tidak menyuruh "isi manual" begitu saja, tetapi menjelaskan data apa yang
+dibutuhkan dan meminta data yang kurang dari orang tua. Pesan tidak memuat isi
+teks pengguna.
 """
 
 
@@ -21,7 +25,10 @@ class AIServiceError(Exception):
 
     status_code: int = 500
     code: str = "INTERNAL_ERROR"
-    default_message: str = "Terjadi kesalahan pada layanan ekstraksi."
+    default_message: str = (
+        "Terjadi kendala pada fitur pengisian otomatis. "
+        "Silakan coba lagi beberapa saat lagi."
+    )
 
     def __init__(self, message: str | None = None):
         self.message = message or self.default_message
@@ -34,8 +41,9 @@ class OutOfContextError(AIServiceError):
     status_code = 422
     code = "OUT_OF_CONTEXT"
     default_message = (
-        "Teks tidak berisi data pendaftaran yang dapat dikenali. "
-        "Silakan isi formulir secara manual."
+        "Pesan belum memuat cukup data pendaftaran untuk diisi otomatis. "
+        "Pastikan pesan berisi data anak, misalnya nama, tanggal lahir, atau nomor WhatsApp "
+        "orang tua. Jika datanya belum lengkap, mohon minta orang tua untuk mengirimkannya."
     )
 
 
@@ -45,8 +53,8 @@ class ServiceUnavailableError(AIServiceError):
     status_code = 503
     code = "SERVICE_UNAVAILABLE"
     default_message = (
-        "Layanan ekstraksi sedang tidak tersedia. "
-        "Silakan coba lagi atau isi formulir secara manual."
+        "Fitur pengisian otomatis sedang tidak dapat digunakan. "
+        "Silakan coba lagi beberapa saat lagi, atau isi formulir secara langsung."
     )
 
 

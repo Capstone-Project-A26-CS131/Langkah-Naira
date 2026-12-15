@@ -31,3 +31,12 @@ def test_pesan_bawaan_dan_pesan_kustom():
     assert OutOfContextError().message == OutOfContextError.default_message
     assert ServiceUnavailableError("sedang overload").message == "sedang overload"
     assert isinstance(OutOfContextError(), AIServiceError)
+
+
+def test_pesan_ramah_pengguna_meminta_data_dari_orang_tua_bukan_isi_manual():
+    # Admin tidak memiliki data anak; datanya ada pada orang tua.
+    for err in (OutOfContextError(), ServiceUnavailableError()):
+        assert "manual" not in err.message.lower()
+    assert "orang tua" in OutOfContextError().message
+    assert "coba lagi" in ServiceUnavailableError().message.lower()
+
