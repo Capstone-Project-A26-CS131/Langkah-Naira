@@ -15,12 +15,17 @@ const SERVICE_DURATION_SEQUENCES = {
   'terapi aba': [45, 45, 45, 75],
   'sensory integration (si)': [45, 45, 45, 75],
   'sensory integration': [45, 45, 45, 75],
-  'pendamping / prompter terapi': [45, 45, 45, 75],
-  'terapi wicara': [40, 40, 40, 40, 60],
+  'terapi wicara': [40, 40, 40, 40],
 };
 
-const buildSessionWindows = (startMinute, endMinute, serviceType, fallbackDuration) => {
+const buildSessionWindows = (startMinute, endMinute, serviceType, fallbackDuration, weekday) => {
   const normalizedService = String(serviceType || '').trim().toLowerCase();
+
+  // LOGIKA KHUSUS: Hari Selasa(2) & Rabu(3) HANYA untuk Sensory Integration
+  if ((weekday === 2 || weekday === 3) && normalizedService !== 'sensory integration' && normalizedService !== 'sensory integration (si)') {
+    return [];
+  }
+
   const sequence = SERVICE_DURATION_SEQUENCES[normalizedService];
   const windows = [];
 
@@ -544,13 +549,26 @@ const ensureWeekSlots = async (req, res, next) => {
       const daySchedules = targetSchedules.filter((schedule) => schedule.day_of_week === weekday);
 
       for (const schedule of daySchedules) {
+        const serviceType = String(schedule.service_type || therapist.rows[0].specialty || '').trim().toLowerCase();
+        // Aturan ketat lapangan:
+        // - Terapi ABA & Terapi Wicara HANYA Hari Senin (1)
+        // - Sensory Integration / SI Hari Senin (1), Selasa (2), Rabu (3)
+        if (serviceType.includes('aba') || serviceType.includes('wicara')) {
+          if (weekday !== 1) continue;
+        } else if (serviceType.includes('sensory') || serviceType.includes('si')) {
+          if (weekday < 1 || weekday > 3) continue;
+        } else {
+          if (weekday !== 1) continue;
+        }
+
         const startMinute = timeToMinutes(schedule.start_time);
         const endMinute = timeToMinutes(schedule.end_time);
         const windows = buildSessionWindows(
           startMinute,
           endMinute,
           schedule.service_type || therapist.rows[0].specialty,
-          schedule.session_duration_minutes
+          schedule.session_duration_minutes,
+          weekday
         );
 
         for (const window of windows) {

@@ -47,16 +47,33 @@ export function toLocalIsoDate(dateObj) {
 function getActiveMonday(weekOffset = 0) {
   const now = new Date();
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dayOfWeek = base.getDay();
-  let diffToMonday = dayOfWeek === 0 ? 1 : dayOfWeek === 6 ? 2 : 1 - dayOfWeek;
+  const dayOfWeek = base.getDay(); // 0=Min, 1=Sen, 2=Sel, 3=Rab, 4=Kam, 5=Jum, 6=Sab
+
+  // Jika hari ini Kamis (4), Jumat (5), Sabtu (6), atau Minggu (0),
+  // langsung arahkan ke Senin berikutnya karena jadwal Senin-Rabu minggu ini sudah lewat.
+  let diffToMonday;
+  if (dayOfWeek === 0) {
+    diffToMonday = 1;
+  } else if (dayOfWeek >= 4) {
+    diffToMonday = 8 - dayOfWeek;
+  } else {
+    diffToMonday = 1 - dayOfWeek;
+  }
+
   diffToMonday += weekOffset * 7;
   base.setDate(base.getDate() + diffToMonday);
   return base;
 }
 
-export function getWeekDays(weekOffset = 0) {
+export function getWeekDays(weekOffset = 0, serviceType = "") {
   const monday = getActiveMonday(weekOffset);
-  return Array.from({ length: 3 }, (_, idx) => {
+  const normalizedSvc = String(serviceType || "").trim().toLowerCase();
+
+  // Jika Terapi ABA atau Terapi Wicara, hanya tampilkan Hari Senin (1 hari)
+  const daysCount =
+    normalizedSvc.includes("aba") || normalizedSvc.includes("wicara") ? 1 : 3;
+
+  return Array.from({ length: daysCount }, (_, idx) => {
     const date = new Date(
       monday.getFullYear(),
       monday.getMonth(),
@@ -69,6 +86,28 @@ export function getWeekDays(weekOffset = 0) {
       monthLabel: `${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,
       shortLabel: `${date.getDate()} ${MONTH_SHORT_ID[date.getMonth()]}`,
       fullDateLabel: `${date.getDate()} ${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,
+    };
+  });
+}
+
+export function getMonthMondays(cycleOffset = 0) {
+  // Setiap 1 halaman = 4 pekan (4 hari Senin berturut-turut)
+  const startMonday = getActiveMonday(cycleOffset * 4);
+
+  return Array.from({ length: 4 }, (_, idx) => {
+    const date = new Date(
+      startMonday.getFullYear(),
+      startMonday.getMonth(),
+      startMonday.getDate() + idx * 7,
+    );
+    return {
+      day: DAY_NAMES_SHORT[date.getDay()], // "Sen"
+      date: pad2(date.getDate()),
+      isoDate: toLocalIsoDate(date),
+      monthLabel: `${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,
+      shortLabel: `${date.getDate()} ${MONTH_SHORT_ID[date.getMonth()]}`,
+      fullDateLabel: `${date.getDate()} ${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,
+      weekBadge: `Pekan ${idx + 1}`,
     };
   });
 }
@@ -145,7 +184,8 @@ function mapApiBooking(row) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const startTime = String(row.start_time || "").slice(0, 5).replace(":", ".");
   const endTime = String(row.end_time || "").slice(0, 5).replace(":", ".");
-  const dateObj = year && month && day ? new Date(year, month - 1, day) : new Date();
+  const dateObj =
+    year && month && day ? new Date(year, month - 1, day) : new Date();
   const status = mapApiBookingStatus(row.status);
   const sessionEndMs = computeSessionEndMs(isoDate, startTime);
 
@@ -175,8 +215,6 @@ function mapApiBooking(row) {
   };
 }
 
-// Shared module-level store so multiple mounted components (ParentPortal, StudentStatus, Dashboard, Schedule)
-// share cached bookings and deduplicate concurrent /api/bookings requests.
 const store = {
   token: "",
   bookings: [],
@@ -260,7 +298,6 @@ async function fetchSharedBookings({ force = false } = {}) {
       if (!Array.isArray(rows)) {
         throw new Error("Respons daftar booking dari server tidak valid.");
       }
-      // Ignore stale result if auth session changed while request was in flight
       if (getAuthToken() !== token) return store.bookings;
 
       store.bookings = rows.map(mapApiBooking);
@@ -409,7 +446,9 @@ export function useBookings({ enabled = true, autoFetch = true } = {}) {
       throw new Error("Silakan masuk untuk membuat booking.");
     }
     if (!booking.slotId) {
-      throw new Error("Slot booking dari server tidak ditemukan. Muat ulang jadwal.");
+      throw new Error(
+        "Slot booking dari server tidak ditemukan. Muat ulang jadwal.",
+      );
     }
 
     try {
@@ -423,7 +462,10 @@ export function useBookings({ enabled = true, autoFetch = true } = {}) {
         getAuthConfig(),
       );
       const record = mapApiBooking(response.data?.data);
-      store.bookings = [record, ...store.bookings.filter((item) => item.id !== record.id)];
+      store.bookings = [
+        record,
+        ...store.bookings.filter((item) => item.id !== record.id),
+      ];
       store.error = "";
       store.lastFetchedAt = Date.now();
       notifyListeners();

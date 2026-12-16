@@ -220,7 +220,14 @@ function buildEmployeeRows({
       });
     } else if (isPractitioner) {
       const summary = serviceSummaryByType.get(specialty) || DEFAULT_FALLBACK_SCHEDULE;
-      rawSchedules = operatingDays.map((dayOfWeek) => ({
+      const normalizedSpecialty = specialty.toLowerCase();
+      let days = operatingDays;
+      if (normalizedSpecialty.includes('aba') || normalizedSpecialty.includes('wicara')) {
+        days = [1]; // Hanya Senin
+      } else if (normalizedSpecialty.includes('sensory') || normalizedSpecialty.includes('si')) {
+        days = [1, 2, 3]; // Senin, Selasa, Rabu
+      }
+      rawSchedules = days.map((dayOfWeek) => ({
         service_type: specialty,
         day_of_week: dayOfWeek,
         start_time: summary.start_time,
