@@ -363,6 +363,40 @@ export default function SchedulePage({
     fetchTherapistSlots();
   }, [fetchTherapistSlots]);
 
+  // Silent polling (20s) + refetch on tab visible if stale
+  useEffect(() => {
+    if (!usingApi) return;
+    const POLL_INTERVAL = 20000;
+    const STALE_MS = 15000;
+    let lastFetchAt = Date.now();
+
+    const refetchIfStale = () => {
+      if (Date.now() - lastFetchAt >= STALE_MS) {
+        fetchTherapistSlots({ silent: true });
+        lastFetchAt = Date.now();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refetchIfStale();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchTherapistSlots({ silent: true });
+        lastFetchAt = Date.now();
+      }
+    }, POLL_INTERVAL);
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [usingApi, fetchTherapistSlots]);
+
   useEffect(() => {
     const reloadOnBooking = () => fetchTherapistSlots({ silent: true });
     const reloadOnSlotPolicy = () => {
@@ -439,6 +473,8 @@ export default function SchedulePage({
       setConfirmed(true);
     } catch (error) {
       setBookingError(error.message || "Gagal menyimpan jadwal booking.");
+      // Slot mungkin sudah diambil user lain — refetch supaya grid langsung update
+      fetchTherapistSlots({ silent: true });
     }
   };
 
