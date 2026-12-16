@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { CheckCircle2, ClipboardList, Plus, RefreshCw, ShieldCheck, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,14 +22,28 @@ export default function StudentStatusSection({
   onDeleteChild,
   onSelectSchedule,
 }) {
-  const { bookings } = useBookings();
-  const studentIds = new Set(students.map((s) => s.id));
-  const myBookings = bookings.filter((b) => studentIds.has(b.student_id));
-  const registeredStudents = students.filter(
-    (s) => s.status === "approved" || s.status === "active",
+  const { bookings } = useBookings({ autoFetch: false });
+  const myBookingsByStudent = useMemo(() => {
+    const map = new Map();
+    const studentIds = new Set(students.map((s) => s.id));
+    for (const b of bookings) {
+      if (!studentIds.has(b.student_id)) continue;
+      if (getEffectiveBookingStatus(b) !== "booked") continue;
+      const list = map.get(b.student_id) || [];
+      list.push(b);
+      map.set(b.student_id, list);
+    }
+    return map;
+  }, [bookings, students]);
+  const registeredStudents = useMemo(
+    () =>
+      students.filter((s) => s.status === "approved" || s.status === "active"),
+    [students],
   );
-  const pendingSubmissions = students.filter(
-    (s) => s.status !== "approved" && s.status !== "active",
+  const pendingSubmissions = useMemo(
+    () =>
+      students.filter((s) => s.status !== "approved" && s.status !== "active"),
+    [students],
   );
 
   const isStatusTab = mode === "status";
@@ -204,13 +218,7 @@ export default function StudentStatusSection({
               apiUrl={apiUrl}
               editingLoading={editingLoadingId === child.id}
               bookedSchedules={
-                isStatusTab
-                  ? []
-                  : myBookings.filter(
-                      (b) =>
-                        getEffectiveBookingStatus(b) === "booked" &&
-                        b.student_id === child.id,
-                    )
+                isStatusTab ? [] : myBookingsByStudent.get(child.id) || []
               }
               onViewDetail={onViewDetail}
               onEdit={onEditChild}

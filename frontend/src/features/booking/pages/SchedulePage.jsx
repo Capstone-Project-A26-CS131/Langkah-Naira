@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Clock3, Loader2, LockKeyhole, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,13 +65,18 @@ export default function SchedulePage({
   const [serverSlots, setServerSlots] = useState([]);
   const [ensureSlotsLoading, setEnsureSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState("");
+  const slotsRequestIdRef = useRef(0);
+  const ensuredWeeksRef = useRef(new Set());
   const {
     bookings,
+    loading: bookingsLoading,
+    refreshing: bookingsRefreshing,
+    refreshBookings,
     addBooking,
     cancelBooking,
     completeBooking,
     error: bookingsError,
-  } = useBookings();
+  } = useBookings({ enabled: !hideHistory, autoFetch: !hideHistory });
   const activeTherapist =
     teachingEmployees.find((item) => item.id === therapistId) ||
     teachingEmployees[0];
@@ -265,24 +270,35 @@ export default function SchedulePage({
       !isSlotPast(selected.isoDate, selectedStartTime),
   );
 
-  const fetchTherapistSlots = async () => {
+  const fetchTherapistSlots = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++slotsRequestIdRef.current;
     if (!usingApi || !activeTherapist?.id) {
       setServerSlots([]);
       return;
     }
 
-    setEnsureSlotsLoading(true);
+    if (!silent) {
+      setEnsureSlotsLoading(true);
+      setServerSlots([]);
+    }
     setSlotsError("");
-    setServerSlots([]);
     try {
-      await axios.post(
-        `${apiUrl}/api/therapists/${activeTherapist.id}/ensure-week-slots`,
-        {
-          start_date: weekDays[0]?.isoDate,
-          end_date: weekDays[weekDays.length - 1]?.isoDate,
-        },
-        getAuthConfig(),
-      );
+      const startDate = weekDays[0]?.isoDate;
+      const endDate = weekDays[weekDays.length - 1]?.isoDate;
+      const weekKey = `${activeTherapist.id}|${startDate}|${endDate}`;
+      if (!ensuredWeeksRef.current.has(weekKey)) {
+        await axios.post(
+          `${apiUrl}/api/therapists/${activeTherapist.id}/ensure-week-slots`,
+          {
+            start_date: startDate,
+            end_date: endDate,
+          },
+          getAuthConfig(),
+        );
+        if (slotsRequestIdRef.current !== requestId) return;
+        ensuredWeeksRef.current.add(weekKey);
+      }
+
       const responses = await Promise.all(
         weekDays.map((date) =>
           axios.get(`${apiUrl}/api/therapists/slots`, {
@@ -291,6 +307,8 @@ export default function SchedulePage({
           }),
         ),
       );
+      if (slotsRequestIdRef.current !== requestId) return;
+
       const rows = responses.flatMap((response) =>
         Array.isArray(response.data?.data) ? response.data.data : [],
       );
@@ -329,26 +347,35 @@ export default function SchedulePage({
         };
       });
     } catch (requestError) {
-      setServerSlots([]);
+      if (slotsRequestIdRef.current !== requestId) return;
+      if (!silent) {
+        setServerSlots([]);
+      }
       setSlotsError(getFriendlyApiError(requestError, "Gagal memuat slot jadwal."));
     } finally {
-      setEnsureSlotsLoading(false);
+      if (!silent && slotsRequestIdRef.current === requestId) {
+        setEnsureSlotsLoading(false);
+      }
     }
-  };
+  }, [apiUrl, usingApi, activeTherapist?.id, weekDays]);
 
   useEffect(() => {
     fetchTherapistSlots();
-  }, [apiUrl, usingApi, activeTherapist?.id, weekDays]);
+  }, [fetchTherapistSlots]);
 
   useEffect(() => {
-    const reloadSlots = () => fetchTherapistSlots();
-    window.addEventListener("ln:bookings-updated", reloadSlots);
-    window.addEventListener("ln:therapist-slots-updated", reloadSlots);
-    return () => {
-      window.removeEventListener("ln:bookings-updated", reloadSlots);
-      window.removeEventListener("ln:therapist-slots-updated", reloadSlots);
+    const reloadOnBooking = () => fetchTherapistSlots({ silent: true });
+    const reloadOnSlotPolicy = () => {
+      ensuredWeeksRef.current.clear();
+      fetchTherapistSlots({ silent: true });
     };
-  }, [apiUrl, usingApi, activeTherapist?.id, weekDays]);
+    window.addEventListener("ln:bookings-updated", reloadOnBooking);
+    window.addEventListener("ln:therapist-slots-updated", reloadOnSlotPolicy);
+    return () => {
+      window.removeEventListener("ln:bookings-updated", reloadOnBooking);
+      window.removeEventListener("ln:therapist-slots-updated", reloadOnSlotPolicy);
+    };
+  }, [fetchTherapistSlots]);
 
   const studentBookings = useMemo(() => {
     if (historyScope === "all" || !activeStudent.id) return bookings;
@@ -410,7 +437,6 @@ export default function SchedulePage({
       });
       setLastConfirmedBooking(record);
       setConfirmed(true);
-      await fetchTherapistSlots();
     } catch (error) {
       setBookingError(error.message || "Gagal menyimpan jadwal booking.");
     }
@@ -859,6 +885,9 @@ export default function SchedulePage({
           <div className="mt-6">
           <BookingHistoryList
             bookings={studentBookings}
+            loading={bookingsLoading}
+            refreshing={bookingsRefreshing}
+            onRefresh={() => refreshBookings({ force: true })}
             subtitle="Riwayat pemesanan yang tersimpan di server."
             title={
               historyScope === "all" || !activeStudent.id

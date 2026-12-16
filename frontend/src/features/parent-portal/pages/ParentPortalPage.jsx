@@ -39,9 +39,17 @@ export default function ParentPortalPage({
   const hasAutoSelectedTab = useRef(false);
   const {
     bookings,
+    loading: bookingsLoading,
+    refreshing: bookingsRefreshing,
+    refreshBookings,
     cancelBooking,
     error: bookingsError,
-  } = useBookings();
+  } = useBookings({
+    enabled:
+      activeTab === "students" ||
+      activeTab === "status" ||
+      activeTab === "history",
+  });
 
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
@@ -76,9 +84,10 @@ export default function ParentPortalPage({
 
   useEffect(() => {
     if (
-      activeTab === "students" ||
-      activeTab === "status" ||
-      activeTab === "history"
+      !hasLoadedStudentsOnce.current &&
+      (activeTab === "students" ||
+        activeTab === "status" ||
+        activeTab === "history")
     ) {
       fetchMyStudents();
     }
@@ -373,6 +382,9 @@ export default function ParentPortalPage({
           <>
             <BookingHistoryList
               bookings={myBookings}
+              loading={bookingsLoading || (!hasLoadedStudentsOnce.current && loading)}
+              refreshing={bookingsRefreshing}
+              onRefresh={() => refreshBookings({ force: true })}
               title="Riwayat Jadwal Terapi"
               subtitle="Daftar sesi booking yang tersimpan di server."
               emptyText="Belum ada jadwal terapi yang dibooking untuk siswa terdaftar Anda."

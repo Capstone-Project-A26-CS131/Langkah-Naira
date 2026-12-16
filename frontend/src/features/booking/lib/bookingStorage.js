@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
@@ -33,6 +33,8 @@ const MONTH_SHORT_ID = [
   "Des",
 ];
 const BOOKINGS_UPDATED_EVENT = "ln:bookings-updated";
+const REFRESH_INTERVAL_MS = 30000;
+const STALE_TIME_MS = 10000;
 
 function pad2(num) {
   return String(num).padStart(2, "0");
@@ -92,6 +94,14 @@ export function extractStartTime(timeRange = "") {
   return match ? match[1] : String(timeRange).trim();
 }
 
+function computeSessionEndMs(isoDate, startTime) {
+  if (!isoDate || !startTime) return null;
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const [hour, minute] = startTime.split(".").map(Number);
+  if (!year || !month || !day || Number.isNaN(hour)) return null;
+  return new Date(year, month - 1, day, hour + 1, minute || 0, 0, 0).getTime();
+}
+
 export function isSlotPast(isoDate, startTime) {
   if (!isoDate || !startTime) return false;
   const [year, month, day] = isoDate.split("-").map(Number);
@@ -103,12 +113,12 @@ export function isSlotPast(isoDate, startTime) {
 
 export function isBookingPast(booking) {
   if (!booking?.iso_date) return false;
+  if (typeof booking.session_end_ms === "number") {
+    return booking.session_end_ms <= Date.now();
+  }
   const startTime = booking.start_time || extractStartTime(booking.time);
-  const [year, month, day] = booking.iso_date.split("-").map(Number);
-  const [hour, minute] = startTime.split(".").map(Number);
-  if (!year || !month || !day || Number.isNaN(hour)) return false;
-  const sessionEnd = new Date(year, month - 1, day, hour + 1, minute || 0, 0, 0);
-  return sessionEnd.getTime() <= Date.now();
+  const sessionEndMs = computeSessionEndMs(booking.iso_date, startTime);
+  return sessionEndMs !== null ? sessionEndMs <= Date.now() : false;
 }
 
 export function getEffectiveBookingStatus(booking) {
@@ -116,7 +126,17 @@ export function getEffectiveBookingStatus(booking) {
   if (booking.api_status === "confirmed") return "booked";
   if (booking.status === "cancelled") return "cancelled";
   if (booking.status === "completed") return "completed";
+  if (booking.status === "no_show") return "no_show";
+  if (booking.status === "switched") return "switched";
   if (isBookingPast(booking)) return "completed";
+  return "booked";
+}
+
+function mapApiBookingStatus(apiStatus) {
+  if (apiStatus === "cancelled") return "cancelled";
+  if (apiStatus === "completed") return "completed";
+  if (apiStatus === "no_show") return "no_show";
+  if (apiStatus === "switched") return "switched";
   return "booked";
 }
 
@@ -126,12 +146,8 @@ function mapApiBooking(row) {
   const startTime = String(row.start_time || "").slice(0, 5).replace(":", ".");
   const endTime = String(row.end_time || "").slice(0, 5).replace(":", ".");
   const dateObj = year && month && day ? new Date(year, month - 1, day) : new Date();
-  const status =
-    row.status === "cancelled"
-      ? "cancelled"
-      : row.status === "completed"
-        ? "completed"
-        : "booked";
+  const status = mapApiBookingStatus(row.status);
+  const sessionEndMs = computeSessionEndMs(isoDate, startTime);
 
   return {
     id: row.id,
@@ -150,6 +166,7 @@ function mapApiBooking(row) {
     short_label: `${dateObj.getDate()} ${MONTH_SHORT_ID[dateObj.getMonth()]}`,
     time: `${startTime}–${endTime} WIB`,
     start_time: startTime,
+    session_end_ms: sessionEndMs,
     status,
     api_status: row.status,
     is_dummy: false,
@@ -157,22 +174,82 @@ function mapApiBooking(row) {
   };
 }
 
-export function useBookings({ enabled = true } = {}) {
-  const usingApi = Boolean(getAuthToken());
-  const [bookings, setBookings] = useState([]);
-  const [error, setError] = useState("");
+// Shared module-level store so multiple mounted components (ParentPortal, StudentStatus, Dashboard, Schedule)
+// share cached bookings and deduplicate concurrent /api/bookings requests.
+const store = {
+  token: "",
+  bookings: [],
+  loading: false,
+  refreshing: false,
+  error: "",
+  lastFetchedAt: 0,
+};
 
-  // Polling config (can be overridden via env or props later)
-  const REFRESH_INTERVAL_MS = 30000; // 30 seconds
+const listeners = new Set();
+let inFlightPromise = null;
+let inFlightToken = "";
+let enabledPollingConsumers = 0;
+let pollingIntervalId = null;
+let globalListenersAttached = false;
 
-  const refreshBookings = useCallback(async () => {
-    const token = getAuthToken();
-    if (!token) {
-      setBookings([]);
-      setError("Silakan masuk untuk memuat data booking dari server.");
-      return;
-    }
+function notifyListeners() {
+  const snapshot = {
+    bookings: store.bookings,
+    loading: store.loading,
+    refreshing: store.refreshing,
+    error: store.error,
+  };
+  listeners.forEach((listener) => listener(snapshot));
+}
 
+function syncStoreToken() {
+  const currentToken = getAuthToken();
+  if (currentToken === store.token) return currentToken;
+
+  store.token = currentToken;
+  store.bookings = [];
+  store.loading = false;
+  store.refreshing = false;
+  store.error = currentToken
+    ? ""
+    : "Silakan masuk untuk memuat data booking dari server.";
+  store.lastFetchedAt = 0;
+  inFlightPromise = null;
+  inFlightToken = "";
+  notifyListeners();
+  return currentToken;
+}
+
+async function fetchSharedBookings({ force = false } = {}) {
+  const token = syncStoreToken();
+  if (!token) {
+    store.bookings = [];
+    store.loading = false;
+    store.refreshing = false;
+    store.error = "Silakan masuk untuk memuat data booking dari server.";
+    notifyListeners();
+    return [];
+  }
+
+  if (
+    !force &&
+    store.lastFetchedAt > 0 &&
+    Date.now() - store.lastFetchedAt < STALE_TIME_MS
+  ) {
+    return store.bookings;
+  }
+
+  if (inFlightPromise && inFlightToken === token) {
+    return inFlightPromise;
+  }
+
+  const hasExistingData = store.lastFetchedAt > 0 || store.bookings.length > 0;
+  store.loading = !hasExistingData;
+  store.refreshing = hasExistingData;
+  notifyListeners();
+
+  inFlightToken = token;
+  inFlightPromise = (async () => {
     try {
       const response = await axios.get(
         `${API_URL}/api/bookings`,
@@ -182,38 +259,151 @@ export function useBookings({ enabled = true } = {}) {
       if (!Array.isArray(rows)) {
         throw new Error("Respons daftar booking dari server tidak valid.");
       }
-      setBookings(rows.map(mapApiBooking));
-      setError("");
+      // Ignore stale result if auth session changed while request was in flight
+      if (getAuthToken() !== token) return store.bookings;
+
+      store.bookings = rows.map(mapApiBooking);
+      store.error = "";
+      store.lastFetchedAt = Date.now();
+      return store.bookings;
     } catch (requestError) {
-      setBookings([]);
-      setError(getFriendlyApiError(requestError, "Gagal memuat riwayat booking."));
+      if (getAuthToken() !== token) return store.bookings;
+      if (!hasExistingData) {
+        store.bookings = [];
+      }
+      store.error = getFriendlyApiError(
+        requestError,
+        "Gagal memuat riwayat booking.",
+      );
+      return store.bookings;
+    } finally {
+      if (inFlightToken === token) {
+        inFlightPromise = null;
+        inFlightToken = "";
+        store.loading = false;
+        store.refreshing = false;
+        notifyListeners();
+      }
     }
+  })();
+
+  return inFlightPromise;
+}
+
+function handleStorageSync() {
+  const prevToken = store.token;
+  const currentToken = syncStoreToken();
+  if (currentToken && (currentToken !== prevToken || listeners.size > 0)) {
+    fetchSharedBookings({ force: true });
+  }
+}
+
+function handleVisibilityChange() {
+  if (typeof document === "undefined" || document.visibilityState !== "visible") {
+    return;
+  }
+  if (enabledPollingConsumers > 0 && getAuthToken()) {
+    const isStale =
+      store.lastFetchedAt === 0 ||
+      Date.now() - store.lastFetchedAt >= REFRESH_INTERVAL_MS;
+    if (isStale) {
+      fetchSharedBookings({ force: true });
+    }
+  }
+}
+
+function updateGlobalSubscriptions() {
+  if (typeof window === "undefined") return;
+
+  if (listeners.size > 0 && !globalListenersAttached) {
+    window.addEventListener("storage", handleStorageSync);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    globalListenersAttached = true;
+  } else if (listeners.size === 0 && globalListenersAttached) {
+    window.removeEventListener("storage", handleStorageSync);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    globalListenersAttached = false;
+  }
+
+  if (enabledPollingConsumers > 0 && getAuthToken()) {
+    if (!pollingIntervalId) {
+      pollingIntervalId = window.setInterval(() => {
+        if (
+          typeof document === "undefined" ||
+          document.visibilityState === "visible"
+        ) {
+          fetchSharedBookings({ force: true });
+        }
+      }, REFRESH_INTERVAL_MS);
+    }
+  } else if (pollingIntervalId) {
+    window.clearInterval(pollingIntervalId);
+    pollingIntervalId = null;
+  }
+}
+
+export function useBookings({ enabled = true, autoFetch = true } = {}) {
+  const usingApi = Boolean(getAuthToken());
+  const [snapshot, setSnapshot] = useState(() => {
+    syncStoreToken();
+    return {
+      bookings: store.bookings,
+      loading: store.loading,
+      refreshing: store.refreshing,
+      error: store.error,
+    };
+  });
+
+  const refreshBookings = useCallback(async (options) => {
+    const force =
+      options && typeof options === "object" && "force" in options
+        ? Boolean(options.force)
+        : true;
+    return fetchSharedBookings({ force });
   }, []);
 
-  // Initial load + event listeners (always run when usingApi, regardless of enabled)
   useEffect(() => {
-    if (!usingApi) return;
-    refreshBookings();
-    window.addEventListener(BOOKINGS_UPDATED_EVENT, refreshBookings);
-    window.addEventListener("storage", refreshBookings);
-    return () => {
-      window.removeEventListener(BOOKINGS_UPDATED_EVENT, refreshBookings);
-      window.removeEventListener("storage", refreshBookings);
+    const listener = (nextSnapshot) => {
+      setSnapshot(nextSnapshot);
     };
-  }, [refreshBookings, usingApi]);
+    listeners.add(listener);
+    syncStoreToken();
+    setSnapshot({
+      bookings: store.bookings,
+      loading: store.loading,
+      refreshing: store.refreshing,
+      error: store.error,
+    });
 
-  // Polling interval (auto-refresh) — only when enabled
+    if (usingApi && autoFetch) {
+      fetchSharedBookings({ force: false });
+    }
+    updateGlobalSubscriptions();
+
+    return () => {
+      listeners.delete(listener);
+      updateGlobalSubscriptions();
+    };
+  }, [usingApi, autoFetch]);
+
   useEffect(() => {
-    if (!usingApi || !enabled) return;
+    if (!usingApi || !enabled) return undefined;
+    enabledPollingConsumers += 1;
+    updateGlobalSubscriptions();
+    if (
+      autoFetch &&
+      store.lastFetchedAt > 0 &&
+      Date.now() - store.lastFetchedAt >= REFRESH_INTERVAL_MS
+    ) {
+      fetchSharedBookings({ force: true });
+    }
+    return () => {
+      enabledPollingConsumers = Math.max(0, enabledPollingConsumers - 1);
+      updateGlobalSubscriptions();
+    };
+  }, [usingApi, enabled, autoFetch]);
 
-    const intervalId = setInterval(() => {
-      refreshBookings();
-    }, REFRESH_INTERVAL_MS);
-
-    return () => clearInterval(intervalId);
-  }, [usingApi, enabled, refreshBookings]);
-
-  const createBookingRecord = async (booking) => {
+  const createBookingRecord = useCallback(async (booking) => {
     if (!getAuthToken()) {
       throw new Error("Silakan masuk untuk membuat booking.");
     }
@@ -232,8 +422,10 @@ export function useBookings({ enabled = true } = {}) {
         getAuthConfig(),
       );
       const record = mapApiBooking(response.data?.data);
-      setBookings((current) => [record, ...current]);
-      setError("");
+      store.bookings = [record, ...store.bookings.filter((item) => item.id !== record.id)];
+      store.error = "";
+      store.lastFetchedAt = Date.now();
+      notifyListeners();
       window.dispatchEvent(new CustomEvent(BOOKINGS_UPDATED_EVENT));
       return record;
     } catch (requestError) {
@@ -241,9 +433,9 @@ export function useBookings({ enabled = true } = {}) {
         getFriendlyApiError(requestError, "Gagal menyimpan jadwal booking."),
       );
     }
-  };
+  }, []);
 
-  const updateBookingStatus = async (bookingId, status) => {
+  const updateBookingStatus = useCallback(async (bookingId, status) => {
     if (!getAuthToken()) {
       throw new Error("Silakan masuk untuk memperbarui status booking.");
     }
@@ -254,38 +446,62 @@ export function useBookings({ enabled = true } = {}) {
         { status },
         getAuthConfig(),
       );
-      setBookings((current) =>
-        current.map((booking) =>
-          booking.id === bookingId
-            ? {
-                ...booking,
-                status: status === "cancelled" ? "cancelled" : "completed",
-                api_status: status,
-              }
-            : booking,
-        ),
+      const mappedStatus = mapApiBookingStatus(status);
+      store.bookings = store.bookings.map((booking) =>
+        booking.id === bookingId
+          ? {
+              ...booking,
+              status: mappedStatus,
+              api_status: status,
+            }
+          : booking,
       );
-      setError("");
+      store.error = "";
+      store.lastFetchedAt = Date.now();
+      notifyListeners();
       window.dispatchEvent(new CustomEvent(BOOKINGS_UPDATED_EVENT));
     } catch (requestError) {
       throw new Error(
         getFriendlyApiError(requestError, "Gagal memperbarui status booking."),
       );
     }
-  };
+  }, []);
+
+  const cancelBooking = useCallback(
+    (bookingId) => updateBookingStatus(bookingId, "cancelled"),
+    [updateBookingStatus],
+  );
+  const completeBooking = useCallback(
+    (bookingId) => updateBookingStatus(bookingId, "completed"),
+    [updateBookingStatus],
+  );
+
+  const activeBookings = useMemo(
+    () =>
+      snapshot.bookings.filter(
+        (booking) => getEffectiveBookingStatus(booking) === "booked",
+      ),
+    [snapshot.bookings],
+  );
+
+  const completedBookings = useMemo(
+    () =>
+      snapshot.bookings.filter(
+        (booking) => getEffectiveBookingStatus(booking) === "completed",
+      ),
+    [snapshot.bookings],
+  );
 
   return {
-    bookings,
-    activeBookings: bookings.filter(
-      (booking) => getEffectiveBookingStatus(booking) === "booked",
-    ),
-    completedBookings: bookings.filter(
-      (booking) => getEffectiveBookingStatus(booking) === "completed",
-    ),
+    bookings: snapshot.bookings,
+    loading: snapshot.loading,
+    refreshing: snapshot.refreshing,
+    activeBookings,
+    completedBookings,
     addBooking: createBookingRecord,
-    cancelBooking: (bookingId) => updateBookingStatus(bookingId, "cancelled"),
-    completeBooking: (bookingId) => updateBookingStatus(bookingId, "completed"),
-    error,
+    cancelBooking,
+    completeBooking,
+    error: snapshot.error,
     refreshBookings,
     usingApi,
   };

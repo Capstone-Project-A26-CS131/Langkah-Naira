@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import {
   Activity,
@@ -15,8 +15,6 @@ import DeleteStudentModal from "../../../components/common/DeleteStudentModal";
 import LogoutConfirmModal from "../../../components/common/LogoutConfirmModal";
 import { getFriendlyApiError } from "../../../lib/apiError";
 import { initialForm } from "../../../data/appData";
-import RegistrationPage from "../../registration/pages/RegistrationPage";
-import SchedulePage from "../../booking/pages/SchedulePage";
 import BookingHistoryList from "../../booking/components/BookingHistoryList";
 import { useBookings } from "../../booking/lib/bookingStorage";
 import { useEmployees } from "../lib/employeeStorage";
@@ -26,12 +24,27 @@ import AttendanceCalendarCard from "../components/AttendanceCalendarCard";
 import ActivitiesFeedCard from "../components/ActivitiesFeedCard";
 import TopStudentsCard from "../components/TopStudentsCard";
 import StudentTableSection from "../components/StudentTableSection";
-import StudentVerifyModal from "../components/StudentVerifyModal";
-import AccountManagementSection from "../components/AccountManagementSection";
-import TherapistsQuotaSection from "../components/TherapistsQuotaSection";
-import StreamlitDashboardSection from "../components/StreamlitDashboardSection";
-import BackendAnalyticsSection from "../components/BackendAnalyticsSection";
 import { dashboardStats } from "../data/dashboardData";
+
+const RegistrationPage = lazy(() =>
+  import("../../registration/pages/RegistrationPage"),
+);
+const SchedulePage = lazy(() => import("../../booking/pages/SchedulePage"));
+const StudentVerifyModal = lazy(() =>
+  import("../components/StudentVerifyModal"),
+);
+const AccountManagementSection = lazy(() =>
+  import("../components/AccountManagementSection"),
+);
+const TherapistsQuotaSection = lazy(() =>
+  import("../components/TherapistsQuotaSection"),
+);
+const StreamlitDashboardSection = lazy(() =>
+  import("../components/StreamlitDashboardSection"),
+);
+const BackendAnalyticsSection = lazy(() =>
+  import("../components/BackendAnalyticsSection"),
+);
 
 import logoImage from "../../../assets/images/logo-naira-kencana.webp";
 
@@ -97,6 +110,9 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   const {
     bookings,
     activeBookings,
+    loading: bookingsLoading,
+    refreshing: bookingsRefreshing,
+    refreshBookings,
     cancelBooking,
     completeBooking,
     error: bookingsError,
@@ -151,7 +167,8 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const fetchStudents = useCallback(async () => {
+  const hasLoadedKpiRef = useRef(false);
+  const fetchStudents = useCallback(async ({ refreshKpi = true } = {}) => {
     const token =
       localStorage.getItem("token") || localStorage.getItem("parent_token");
     if (!token) {
@@ -169,49 +186,76 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       if (selectedFilter !== "all") params.status = selectedFilter;
       if (debouncedQuery) params.search = debouncedQuery;
 
+      const isUnfilteredAll = selectedFilter === "all" && !debouncedQuery;
+      const isUnfilteredPending =
+        selectedFilter === "pending_verification" && !debouncedQuery;
+      const needTotalRequest = refreshKpi && !isUnfilteredAll;
+      const needPendingRequest = refreshKpi && !isUnfilteredPending;
+
       const [listRes, totalRes, pendingRes] = await Promise.all([
         axios.get(`${apiUrl}/api/students`, {
           params,
           headers: { Authorization: `Bearer ${token}` },
         }),
-        axios.get(`${apiUrl}/api/students`, {
-          params: { page: 1, limit: 1 },
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        axios.get(`${apiUrl}/api/students`, {
-          params: { page: 1, limit: 1, status: "pending_verification" },
-          headers: { Authorization: `Bearer ${token}` },
-        }),
+        needTotalRequest
+          ? axios.get(`${apiUrl}/api/students`, {
+              params: { page: 1, limit: 1 },
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          : Promise.resolve(null),
+        needPendingRequest
+          ? axios.get(`${apiUrl}/api/students`, {
+              params: { page: 1, limit: 1, status: "pending_verification" },
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          : Promise.resolve(null),
       ]);
 
       const studentRows = listRes.data?.data;
       if (!Array.isArray(studentRows)) {
         throw new Error("Respons daftar siswa dari server tidak valid.");
       }
-      const pendingVerifyTotal = Number(
-        pendingRes.data?.pagination?.total ?? pendingRes.data?.meta?.total ?? 0,
-      );
-      if (!Number.isFinite(pendingVerifyTotal) || pendingVerifyTotal < 0) {
-        throw new Error("Jumlah pendaftaran menunggu verifikasi tidak valid.");
-      }
+
+      const listMeta =
+        listRes.data?.pagination ||
+        listRes.data?.meta || { page: currentPage, total: 0, totalPages: 1 };
 
       setApiStudents(studentRows);
-      setStudentsMeta(
-        listRes.data?.pagination ||
-        listRes.data?.meta || { page: currentPage, total: 0, totalPages: 1 },
-      );
-      setKpiTotals({
-        totalStudents:
-          totalRes.data?.pagination?.total ?? totalRes.data?.meta?.total ?? 0,
-        pendingVerify: pendingVerifyTotal,
-      });
-      setLastSeenPendingCount((lastSeenCount) =>
-        Math.min(lastSeenCount, pendingVerifyTotal),
-      );
+      setStudentsMeta(listMeta);
+
+      if (refreshKpi) {
+        const nextTotalStudents = isUnfilteredAll
+          ? Number(listMeta.total ?? 0)
+          : Number(
+              totalRes?.data?.pagination?.total ??
+                totalRes?.data?.meta?.total ??
+                0,
+            );
+        const pendingVerifyTotal = isUnfilteredPending
+          ? Number(listMeta.total ?? 0)
+          : Number(
+              pendingRes?.data?.pagination?.total ??
+                pendingRes?.data?.meta?.total ??
+                0,
+            );
+        if (!Number.isFinite(pendingVerifyTotal) || pendingVerifyTotal < 0) {
+          throw new Error("Jumlah pendaftaran menunggu verifikasi tidak valid.");
+        }
+        hasLoadedKpiRef.current = true;
+        setKpiTotals({
+          totalStudents: Number.isFinite(nextTotalStudents) ? nextTotalStudents : 0,
+          pendingVerify: pendingVerifyTotal,
+        });
+        setLastSeenPendingCount((lastSeenCount) =>
+          Math.min(lastSeenCount, pendingVerifyTotal),
+        );
+      }
     } catch (requestError) {
       setApiStudents([]);
       setStudentsMeta({ page: currentPage, total: 0, totalPages: 1 });
-      setKpiTotals({ totalStudents: 0, pendingVerify: 0 });
+      if (refreshKpi) {
+        setKpiTotals({ totalStudents: 0, pendingVerify: 0 });
+      }
       setStudentsError(
         getFriendlyApiError(requestError, "Gagal memuat data siswa."),
       );
@@ -222,7 +266,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
 
   useEffect(() => {
     if (activeTab === "overview" || activeTab === "students") {
-      fetchStudents();
+      fetchStudents({ refreshKpi: !hasLoadedKpiRef.current });
     }
   }, [activeTab, fetchStudents]);
 
@@ -358,14 +402,14 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   }, [bookings]);
 
   const filteredAdminBookings = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     if (!q) return bookings;
     return bookings.filter((b) =>
       `${b.id} ${b.student_name} ${b.student_id} ${b.therapist} ${b.service}`
         .toLowerCase()
         .includes(q),
     );
-  }, [bookings, query]);
+  }, [bookings, debouncedQuery]);
 
   const navigation = [
     { id: "overview", label: "Dashboard", icon: <Activity size={16} />, tab: "overview" },
@@ -447,7 +491,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
       const deletedName = deleteTarget.full_name;
       setDeleteTarget(null);
       setVerifyNotice(`Data siswa ${deletedName} berhasil dihapus.`);
-      await fetchStudents();
+      await fetchStudents({ refreshKpi: true });
     } catch (error) {
       setDeleteError(
         getFriendlyApiError(error, "Gagal menghapus data siswa."),
@@ -460,8 +504,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   return (
     <main className="font-sans min-h-screen bg-[#F4F5FA] text-[#2D2258] flex relative">
       <div
-        className={`background-image-hero fixed inset-0 pointer-events-none z-0 transition-all duration-300 ${desktopSidebarOpen ? "lg:left-[240px]" : "lg:left-[80px]"
-          }`}
+        className="background-image-hero fixed inset-0 pointer-events-none z-0"
         aria-hidden="true"
       />
 
@@ -536,6 +579,17 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
         />
 
         <div className="p-4 sm:p-6 lg:p-7 space-y-5 max-w-[1320px] w-full mx-auto">
+          <Suspense
+            fallback={
+              <div
+                className="flex min-h-[40vh] items-center justify-center rounded-2xl border border-[#EEF0F7] bg-white/80 text-xs font-semibold text-[#6E698A]"
+                role="status"
+                aria-live="polite"
+              >
+                Memuat tampilan…
+              </div>
+            }
+          >
           {activeTab === "register" ? (
             <RegistrationPage
               form={activeForm}
@@ -567,10 +621,13 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               <BookingHistoryList
                 subtitle="Daftar sesi booking yang tersimpan di server."
                 bookings={filteredAdminBookings}
+                loading={bookingsLoading}
+                refreshing={bookingsRefreshing}
+                onRefresh={() => refreshBookings({ force: true })}
                 title="Daftar Semua Jadwal Terbooking"
                 emptyText={
-                  query.trim()
-                    ? `Tidak ada riwayat booking yang cocok dengan pencarian "${query}".`
+                  debouncedQuery.trim()
+                    ? `Tidak ada riwayat booking yang cocok dengan pencarian "${debouncedQuery.trim()}".`
                     : "Belum ada jadwal terapi yang dibooking."
                 }
                 showStatusFilter
@@ -621,7 +678,7 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
                 loading={studentsLoading}
                 verifyNotice={verifyNotice}
                 onDismissNotice={() => setVerifyNotice("")}
-                onRefresh={fetchStudents}
+                onRefresh={() => fetchStudents({ refreshKpi: true })}
                 onAddRegistration={() => handleEmbeddedNavigate("register")}
                 onOpenVerify={(id) => setVerifyTargetId(id)}
                 onDeleteStudent={(student) => {
@@ -696,20 +753,25 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
               </div>
             </>
           )}
+          </Suspense>
         </div>
       </section>
 
-      <StudentVerifyModal
-        studentId={verifyTargetId}
-        onClose={() => setVerifyTargetId(null)}
-        onVerified={(updated) => {
-          setVerifyNotice(
-            `Status ${updated?.full_name || "siswa"} berhasil diperbarui menjadi ${updated?.status === "approved" ? "Disetujui" : "Ditolak"
-            }.`,
-          );
-          fetchStudents();
-        }}
-      />
+      {verifyTargetId && (
+        <Suspense fallback={null}>
+          <StudentVerifyModal
+            studentId={verifyTargetId}
+            onClose={() => setVerifyTargetId(null)}
+            onVerified={(updated) => {
+              setVerifyNotice(
+                `Status ${updated?.full_name || "siswa"} berhasil diperbarui menjadi ${updated?.status === "approved" ? "Disetujui" : "Ditolak"
+                }.`,
+              );
+              fetchStudents({ refreshKpi: true });
+            }}
+          />
+        </Suspense>
+      )}
 
       <DeleteStudentModal
         student={deleteTarget}

@@ -7,6 +7,8 @@ import { getEffectiveBookingStatus, useBookings } from "../../booking/lib/bookin
 export default function EmployeePortalPage({ user }) {
   const {
     bookings,
+    loading,
+    refreshing,
     completeBooking,
     error,
     refreshBookings,
@@ -45,6 +47,8 @@ export default function EmployeePortalPage({ user }) {
 
         <BookingHistoryList
           bookings={bookings}
+          loading={loading}
+          refreshing={refreshing}
           title="Jadwal Terapi Saya"
           subtitle="Daftar booking hanya menampilkan jadwal yang ditugaskan kepada akun Anda."
           emptyText="Belum ada jadwal terapi yang ditugaskan kepada Anda."
@@ -55,11 +59,15 @@ export default function EmployeePortalPage({ user }) {
               type="button"
               variant="outline"
               size="sm"
-              onClick={refreshBookings}
+              disabled={loading || refreshing}
+              onClick={() => refreshBookings({ force: true })}
               className="h-7 rounded-full border-[#DDD3F0] px-3 text-[11px] font-bold text-[#524480] hover:bg-[#F3EEFA]"
             >
-              <RefreshCw size={12} className="mr-1.5" />
-              Muat ulang
+              <RefreshCw
+                size={12}
+                className={`mr-1.5 ${loading || refreshing ? "animate-spin" : ""}`}
+              />
+              <span>{refreshing ? "Menyegarkan..." : "Muat ulang"}</span>
             </Button>
           }
         />

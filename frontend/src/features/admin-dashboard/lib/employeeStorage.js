@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { SERVICE_META } from "../data/dashboardData";
 import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
@@ -364,25 +364,76 @@ export function validateEmployeeDelete(
   return "";
 }
 
-export function useEmployees() {
-  const token = getAuthToken();
-  const usingApi = Boolean(token);
-  const [employees, setEmployees] = useState([]);
-  const [loading, setLoading] = useState(usingApi);
-  const [error, setError] = useState(
-    usingApi ? "" : "Silakan masuk untuk memuat data karyawan dari server.",
-  );
+const EMPLOYEE_STALE_TIME_MS = 15000;
 
-  const refreshEmployees = useCallback(async () => {
-    const currentToken = getAuthToken();
-    if (!currentToken) {
-      setEmployees([]);
-      setError("Silakan masuk untuk memuat data karyawan dari server.");
-      setLoading(false);
-      return;
-    }
+const employeeStore = {
+  token: "",
+  employees: [],
+  loading: false,
+  error: "",
+  lastFetchedAt: 0,
+};
 
-    setLoading(true);
+const employeeListeners = new Set();
+let employeeInFlightPromise = null;
+let employeeInFlightToken = "";
+let employeeStorageListenerAttached = false;
+
+function notifyEmployeeListeners() {
+  const snapshot = {
+    employees: employeeStore.employees,
+    loading: employeeStore.loading,
+    error: employeeStore.error,
+  };
+  employeeListeners.forEach((listener) => listener(snapshot));
+}
+
+function syncEmployeeStoreToken() {
+  const currentToken = getAuthToken();
+  if (currentToken === employeeStore.token) return currentToken;
+
+  employeeStore.token = currentToken;
+  employeeStore.employees = [];
+  employeeStore.loading = false;
+  employeeStore.error = currentToken
+    ? ""
+    : "Silakan masuk untuk memuat data karyawan dari server.";
+  employeeStore.lastFetchedAt = 0;
+  employeeInFlightPromise = null;
+  employeeInFlightToken = "";
+  notifyEmployeeListeners();
+  return currentToken;
+}
+
+async function fetchSharedEmployees({ force = false } = {}) {
+  const currentToken = syncEmployeeStoreToken();
+  if (!currentToken) {
+    employeeStore.employees = [];
+    employeeStore.error = "Silakan masuk untuk memuat data karyawan dari server.";
+    employeeStore.loading = false;
+    notifyEmployeeListeners();
+    return [];
+  }
+
+  if (
+    !force &&
+    employeeStore.lastFetchedAt > 0 &&
+    Date.now() - employeeStore.lastFetchedAt < EMPLOYEE_STALE_TIME_MS
+  ) {
+    return employeeStore.employees;
+  }
+
+  if (employeeInFlightPromise && employeeInFlightToken === currentToken) {
+    return employeeInFlightPromise;
+  }
+
+  const hasExisting =
+    employeeStore.lastFetchedAt > 0 || employeeStore.employees.length > 0;
+  employeeStore.loading = !hasExisting;
+  notifyEmployeeListeners();
+
+  employeeInFlightToken = currentToken;
+  employeeInFlightPromise = (async () => {
     try {
       const response = await axios.get(
         `${API_URL}/api/therapists`,
@@ -392,46 +443,111 @@ export function useEmployees() {
       if (!Array.isArray(rows)) {
         throw new Error("Respons daftar terapis dari server tidak valid.");
       }
-      setEmployees(rows.map(mapTherapist));
-      setError("");
+      if (getAuthToken() !== currentToken) return employeeStore.employees;
+
+      employeeStore.employees = rows.map(mapTherapist);
+      employeeStore.error = "";
+      employeeStore.lastFetchedAt = Date.now();
+      return employeeStore.employees;
     } catch (requestError) {
-      setEmployees([]);
-      setError(getFriendlyApiError(requestError, "Gagal memuat data terapis."));
+      if (getAuthToken() !== currentToken) return employeeStore.employees;
+      if (!hasExisting) {
+        employeeStore.employees = [];
+      }
+      employeeStore.error = getFriendlyApiError(
+        requestError,
+        "Gagal memuat data terapis.",
+      );
+      return employeeStore.employees;
     } finally {
-      setLoading(false);
+      if (employeeInFlightToken === currentToken) {
+        employeeInFlightPromise = null;
+        employeeInFlightToken = "";
+        employeeStore.loading = false;
+        notifyEmployeeListeners();
+      }
     }
+  })();
+
+  return employeeInFlightPromise;
+}
+
+function handleEmployeeStorageEvent() {
+  const prevToken = employeeStore.token;
+  const nextToken = syncEmployeeStoreToken();
+  if (nextToken && (nextToken !== prevToken || employeeListeners.size > 0)) {
+    fetchSharedEmployees({ force: true });
+  }
+}
+
+export function useEmployees() {
+  const usingApi = Boolean(getAuthToken());
+  const [snapshot, setSnapshot] = useState(() => {
+    syncEmployeeStoreToken();
+    return {
+      employees: employeeStore.employees,
+      loading: employeeStore.loading,
+      error: employeeStore.error,
+    };
+  });
+
+  const refreshEmployees = useCallback(async (options) => {
+    const force =
+      options && typeof options === "object" && "force" in options
+        ? Boolean(options.force)
+        : true;
+    return fetchSharedEmployees({ force });
   }, []);
 
   useEffect(() => {
-    const sync = () => {
-      if (getAuthToken()) {
-        refreshEmployees();
-      } else {
-        setEmployees([]);
-        setError("Silakan masuk untuk memuat data karyawan dari server.");
+    const listener = (nextSnapshot) => {
+      setSnapshot(nextSnapshot);
+    };
+    employeeListeners.add(listener);
+    syncEmployeeStoreToken();
+    setSnapshot({
+      employees: employeeStore.employees,
+      loading: employeeStore.loading,
+      error: employeeStore.error,
+    });
+
+    if (typeof window !== "undefined" && !employeeStorageListenerAttached) {
+      window.addEventListener("storage", handleEmployeeStorageEvent);
+      employeeStorageListenerAttached = true;
+    }
+
+    if (usingApi) {
+      fetchSharedEmployees({ force: false });
+    }
+
+    return () => {
+      employeeListeners.delete(listener);
+      if (
+        typeof window !== "undefined" &&
+        employeeListeners.size === 0 &&
+        employeeStorageListenerAttached
+      ) {
+        window.removeEventListener("storage", handleEmployeeStorageEvent);
+        employeeStorageListenerAttached = false;
       }
     };
-    window.addEventListener("storage", sync);
-    refreshEmployees();
-    return () => {
-      window.removeEventListener("storage", sync);
-    };
-  }, [refreshEmployees, usingApi]);
+  }, [usingApi]);
 
   const updateEmployeeRecord = async (targetId, draft, activeBookings = []) => {
     if (!getAuthToken()) {
       throw new Error("Silakan masuk untuk memperbarui data karyawan.");
     }
 
+    const currentEmployees = employeeStore.employees;
     const { error: validationError, cleanPatch } = validateEmployeeEdit(
-      employees,
+      currentEmployees,
       targetId,
       draft,
       activeBookings,
     );
     if (validationError) throw new Error(validationError);
 
-    const existing = employees.find((employee) => employee.id === targetId);
+    const existing = currentEmployees.find((employee) => employee.id === targetId);
     const payload = {
       name: cleanPatch.name,
       nip: cleanPatch.nip || null,
@@ -457,15 +573,14 @@ export function useEmployees() {
       );
       const updated = mapTherapist(
         response.data?.data,
-        employees.indexOf(existing),
+        currentEmployees.indexOf(existing),
       );
-      setEmployees((current) =>
-        current.map((employee) =>
-          employee.id === targetId ? updated : employee,
-        ),
+      employeeStore.employees = employeeStore.employees.map((employee) =>
+        employee.id === targetId ? updated : employee,
       );
-      setError("");
-      await refreshEmployees();
+      employeeStore.error = "";
+      notifyEmployeeListeners();
+      await fetchSharedEmployees({ force: true });
       return updated;
     } catch (requestError) {
       throw new Error(
@@ -478,8 +593,9 @@ export function useEmployees() {
     if (!getAuthToken()) {
       throw new Error("Silakan masuk untuk menghapus data karyawan.");
     }
+    const currentEmployees = employeeStore.employees;
     const validationError = validateEmployeeDelete(
-      employees,
+      currentEmployees,
       targetId,
       activeBookings,
     );
@@ -490,8 +606,8 @@ export function useEmployees() {
         `${API_URL}/api/therapists/${targetId}`,
         getAuthConfig(),
       );
-      const removed = employees.find((employee) => employee.id === targetId);
-      await refreshEmployees();
+      const removed = currentEmployees.find((employee) => employee.id === targetId);
+      await fetchSharedEmployees({ force: true });
       return removed;
     } catch (requestError) {
       throw new Error(
@@ -503,14 +619,22 @@ export function useEmployees() {
     }
   };
 
+  const teachingEmployees = useMemo(
+    () =>
+      snapshot.employees
+        .filter((e) => e.canTeach !== false)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [snapshot.employees],
+  );
+
   return {
-    employees,
-    teachingEmployees: employees.filter((e) => e.canTeach !== false).sort((a, b) => a.name.localeCompare(b.name)),
+    employees: snapshot.employees,
+    teachingEmployees,
     updateEmployee: updateEmployeeRecord,
     deleteEmployee: deleteEmployeeRecord,
     refreshEmployees,
-    loading,
-    error,
+    loading: snapshot.loading,
+    error: snapshot.error,
     usingApi,
   };
 }
