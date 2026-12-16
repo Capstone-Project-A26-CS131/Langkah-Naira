@@ -45,7 +45,13 @@ const runReset = async () => {
     for (const file of migrationFiles) {
       console.log(`Menjalankan migrasi DDL (${file})...`);
       const migrationSql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
-      await client.query(migrationSql);
+      // Beberapa migration (007, 008) punya BEGIN/COMMIT sendiri. Karena script ini
+      // sudah wrap semua dalam satu transaksi outer, BEGIN/COMMIT internal akan
+      // error (nested transaction). Strip sebelum eksekusi.
+      const cleanSql = migrationSql
+        .replace(/^\s*BEGIN\s*;/gim, '')
+        .replace(/^\s*COMMIT\s*;/gim, '');
+      await client.query(cleanSql);
     }
     console.log('Seluruh tabel migrasi berhasil dibuat ulang.');
 
