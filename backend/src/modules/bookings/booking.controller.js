@@ -185,8 +185,8 @@ const createBooking = async (req, res, next) => {
     }
 
     const insertBooking = await client.query(
-      `INSERT INTO bookings (student_id, slot_id, therapist_id, service_type, notes, booked_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO bookings (student_id, slot_id, therapist_id, service_type, notes, booked_by, booking_code)
+       VALUES ($1, $2, $3, $4, $5, $6, 'LN-' || TO_CHAR(NOW() AT TIME ZONE 'Asia/Jakarta', 'YYYYMMDD') || '-' || UPPER(SUBSTRING(MD5(RANDOM()::TEXT || $1::text || CLOCK_TIMESTAMP()::TEXT) FROM 1 FOR 6)))
        RETURNING *`,
       [student_id, slot_id, slot.therapist_id, service_type, notes || null, bookedBy]
     );
@@ -255,8 +255,9 @@ const getAllBookings = async (req, res, next) => {
     const offset = (parsedPage - 1) * parsedLimit;
 
     let query = `
-      SELECT 
+      SELECT
         b.id,
+        b.booking_code,
         b.student_id,
         COALESCE(NULLIF(st.full_name, ''), 'Siswa') AS student_name,
         b.switched_from_student_id,
@@ -660,9 +661,9 @@ const switchBookingStudent = async (req, res, next) => {
     const newBookingResult = await client.query(
       `INSERT INTO bookings (
         student_id, slot_id, therapist_id, service_type, notes, booked_by,
-        switched_from_student_id, switch_reason, switched_at
+        switched_from_student_id, switch_reason, switched_at, booking_code
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), 'LN-' || TO_CHAR(NOW() AT TIME ZONE 'Asia/Jakarta', 'YYYYMMDD') || '-' || UPPER(SUBSTRING(MD5(RANDOM()::TEXT || $1::text || CLOCK_TIMESTAMP()::TEXT) FROM 1 FOR 6)))
       RETURNING *`,
       [
         replacement_student_id,

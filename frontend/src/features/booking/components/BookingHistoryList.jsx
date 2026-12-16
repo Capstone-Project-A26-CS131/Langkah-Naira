@@ -245,7 +245,7 @@ export default function BookingHistoryList({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-[11px] font-bold text-[#524480]">
-                        {booking.id}
+                        {booking.booking_code || booking.id}
                       </span>
                       {booking.is_dummy && (
                         <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">

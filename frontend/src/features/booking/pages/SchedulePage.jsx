@@ -996,7 +996,7 @@ export default function SchedulePage({
           <div className="booking-ticket">
             <div className="ticket-code">
               <span>Kode booking</span>
-              <strong>{lastConfirmedBooking?.id || "—"}</strong>
+              <strong>{lastConfirmedBooking?.booking_code || lastConfirmedBooking?.id || "—"}</strong>
             </div>
             <h3>{lastConfirmedBooking?.student_name || activeStudentName}</h3>
             <p>

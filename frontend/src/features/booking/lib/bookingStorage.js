@@ -151,6 +151,7 @@ function mapApiBooking(row) {
 
   return {
     id: row.id,
+    booking_code: row.booking_code,
     student_id: row.student_id,
     student_name: row.student_name || "Siswa",
     therapist_id: row.therapist_id,
