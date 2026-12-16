@@ -1,5 +1,5 @@
 const pool = require('../../config/db');
-const { successResponse, errorResponse } = require('../../utils/response');
+const { successResponse, paginatedResponse, errorResponse } = require('../../utils/response');
 
 const ALLOWED_STATUS_TRANSITIONS = {
   confirmed: ['completed', 'cancelled', 'no_show'],
@@ -101,27 +101,25 @@ const createBooking = async (req, res, next) => {
       );
     }
 
-    const therapistSchedules = await client.query(
-      `SELECT service_type, day_of_week, start_time, end_time
-       FROM therapist_service_schedules
-       WHERE therapist_id = $1`,
-      [slot.therapist_id]
+    const scheduleCheck = await client.query(
+      `SELECT
+         EXISTS(
+           SELECT 1 FROM therapist_service_schedules WHERE therapist_id = $1
+         ) AS has_schedules,
+         EXISTS(
+           SELECT 1
+           FROM therapist_service_schedules
+           WHERE therapist_id = $1
+             AND service_type = $2
+             AND day_of_week = EXTRACT(DOW FROM $3::date)::SMALLINT
+             AND $4::time >= start_time
+             AND $5::time <= end_time
+         ) AS matches_schedule`,
+      [slot.therapist_id, service_type, slot.slot_date, slot.start_time, slot.end_time]
     );
 
-    if (therapistSchedules.rows.length > 0) {
-      const matchingSchedule = await client.query(
-        `SELECT 1
-         FROM therapist_service_schedules
-         WHERE therapist_id = $1
-           AND service_type = $2
-           AND day_of_week = EXTRACT(DOW FROM $3::date)::SMALLINT
-           AND $4::time >= start_time
-           AND $5::time <= end_time
-         LIMIT 1`,
-        [slot.therapist_id, service_type, slot.slot_date, slot.start_time, slot.end_time]
-      );
-
-      if (matchingSchedule.rows.length === 0) {
+    if (scheduleCheck.rows[0].has_schedules) {
+      if (!scheduleCheck.rows[0].matches_schedule) {
         await client.query('ROLLBACK');
         return errorResponse(
           res,
@@ -239,13 +237,28 @@ const createBooking = async (req, res, next) => {
 // 2. Ambil daftar seluruh jadwal terapi yang sudah dipesan
 const getAllBookings = async (req, res, next) => {
   try {
-    const { date, therapist_id, student_id, status } = req.query;
+    const {
+      date,
+      start_date,
+      end_date,
+      therapist_id,
+      student_id,
+      status,
+      search,
+      page,
+      limit,
+    } = req.query;
+
+    const shouldPaginate = page !== undefined || limit !== undefined;
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 200);
+    const offset = (parsedPage - 1) * parsedLimit;
 
     let query = `
       SELECT 
         b.id,
         b.student_id,
-        COALESCE(to_jsonb(st)->>'full_name', to_jsonb(st)->>'name', 'Siswa') AS student_name,
+        COALESCE(NULLIF(st.full_name, ''), 'Siswa') AS student_name,
         b.switched_from_student_id,
         b.switch_reason,
         b.switched_at,
@@ -262,7 +275,7 @@ const getAllBookings = async (req, res, next) => {
         b.service_type,
         b.notes,
         b.status,
-        b.created_at
+        b.created_at${shouldPaginate ? ',\n        COUNT(*) OVER()::INT AS total_count' : ''}
       FROM bookings b
       JOIN students st ON b.student_id = st.id
       JOIN therapists t ON b.therapist_id = t.id
@@ -283,10 +296,22 @@ const getAllBookings = async (req, res, next) => {
     }
 
     if (date) {
-      query += ` AND s.slot_date = $${paramIndex}`;
+      query += ` AND s.slot_date = $${paramIndex}::date`;
       params.push(date);
       paramIndex++;
+    } else {
+      if (start_date) {
+        query += ` AND s.slot_date >= $${paramIndex}::date`;
+        params.push(start_date);
+        paramIndex++;
+      }
+      if (end_date) {
+        query += ` AND s.slot_date <= $${paramIndex}::date`;
+        params.push(end_date);
+        paramIndex++;
+      }
     }
+
     if (therapist_id) {
       query += ` AND b.therapist_id = $${paramIndex}`;
       params.push(therapist_id);
@@ -302,10 +327,45 @@ const getAllBookings = async (req, res, next) => {
       params.push(status);
       paramIndex++;
     }
+    if (search && String(search).trim()) {
+      query += ` AND (
+        b.id::text ILIKE $${paramIndex}
+        OR st.full_name ILIKE $${paramIndex}
+        OR b.student_id ILIKE $${paramIndex}
+        OR t.name ILIKE $${paramIndex}
+        OR b.service_type ILIKE $${paramIndex}
+      )`;
+      params.push(`%${String(search).trim()}%`);
+      paramIndex++;
+    }
 
-    query += ' ORDER BY s.slot_date DESC, s.start_time ASC;';
+    query += ' ORDER BY s.slot_date DESC, s.start_time ASC';
+
+    if (shouldPaginate) {
+      query += ` LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+      params.push(parsedLimit, offset);
+    }
+
+    query += ';';
 
     const result = await pool.query(query, params);
+
+    if (shouldPaginate) {
+      const total = result.rows.length > 0 ? result.rows[0].total_count : 0;
+      const rows = result.rows.map(({ total_count, ...row }) => row);
+      return paginatedResponse(
+        res,
+        'Daftar pemesanan jadwal terapi berhasil diambil.',
+        rows,
+        {
+          page: parsedPage,
+          limit: parsedLimit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / parsedLimit)),
+        }
+      );
+    }
+
     return successResponse(res, 'Daftar pemesanan jadwal terapi berhasil diambil.', result.rows);
   } catch (err) {
     next(err);

@@ -75,6 +75,45 @@ const getAllTherapists = async (req, res, next) => {
     }
 
     const query = `
+      WITH schedule_agg AS (
+        SELECT
+          schedule.therapist_id,
+          TRUE AS has_schedules,
+          json_agg(
+            json_build_object(
+              'service_type', schedule.service_type,
+              'day_of_week', schedule.day_of_week,
+              'start_time', TO_CHAR(schedule.start_time, 'HH24:MI'),
+              'end_time', TO_CHAR(schedule.end_time, 'HH24:MI'),
+              'room', schedule.room,
+              'session_duration_minutes', schedule.session_duration_minutes
+            )
+            ORDER BY schedule.day_of_week, schedule.start_time
+          ) AS service_schedules
+        FROM therapist_service_schedules schedule
+        GROUP BY schedule.therapist_id
+      ),
+      weekly_booking_counts AS (
+        SELECT
+          weekly_booking.therapist_id,
+          COUNT(*)::INT AS total
+        FROM bookings weekly_booking
+        JOIN therapist_slots weekly_slot ON weekly_slot.id = weekly_booking.slot_id
+        WHERE weekly_booking.status IN ('confirmed', 'completed')
+          AND weekly_slot.slot_date >= date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date
+          AND weekly_slot.slot_date < (date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date + 7)
+        GROUP BY weekly_booking.therapist_id
+      ),
+      future_slot_totals AS (
+        SELECT
+          s.therapist_id,
+          COALESCE(SUM(s.booked_count), 0)::INT AS booked_sum,
+          COALESCE(SUM(s.max_quota), 0)::INT AS quota_sum
+        FROM therapist_slots s
+        WHERE s.status != 'closed'
+          AND s.slot_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+        GROUP BY s.therapist_id
+      )
       SELECT 
         t.id,
         t.user_id,
@@ -82,18 +121,7 @@ const getAllTherapists = async (req, res, next) => {
         t.name,
         t.jabatan,
         t.additional_roles,
-        COALESCE((
-          SELECT json_agg(json_build_object(
-            'service_type', schedule.service_type,
-            'day_of_week', schedule.day_of_week,
-            'start_time', TO_CHAR(schedule.start_time, 'HH24:MI'),
-            'end_time', TO_CHAR(schedule.end_time, 'HH24:MI'),
-            'room', schedule.room,
-            'session_duration_minutes', schedule.session_duration_minutes
-          ) ORDER BY schedule.day_of_week, schedule.start_time)
-          FROM therapist_service_schedules schedule
-          WHERE schedule.therapist_id = t.id
-        ), '[]'::json) AS service_schedules,
+        COALESCE(sa.service_schedules, '[]'::json) AS service_schedules,
         t.education,
         t.specialty,
         t.phone,
@@ -101,39 +129,20 @@ const getAllTherapists = async (req, res, next) => {
         t.room,
         t.schedule_days AS "scheduleDays",
         t.is_active,
-        CASE WHEN EXISTS (
-          SELECT 1 FROM therapist_service_schedules weekly_schedule
-          WHERE weekly_schedule.therapist_id = t.id
-        ) THEN COALESCE((
-          SELECT COUNT(*)::INT
-          FROM bookings weekly_booking
-          JOIN therapist_slots weekly_slot ON weekly_slot.id = weekly_booking.slot_id
-          WHERE weekly_booking.therapist_id = t.id
-            AND weekly_booking.status IN ('confirmed', 'completed')
-            AND weekly_slot.slot_date >= date_trunc(
-              'week',
-              NOW() AT TIME ZONE 'Asia/Jakarta'
-            )::date
-            AND weekly_slot.slot_date < (
-              date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date + 7
-            )
-        ), 0)
-        ELSE COALESCE(SUM(s.booked_count), 0)::INT
+        CASE
+          WHEN COALESCE(sa.has_schedules, FALSE) THEN COALESCE(wb.total, 0)
+          ELSE COALESCE(fs.booked_sum, 0)
         END AS "usedSlots",
-        CASE WHEN EXISTS (
-          SELECT 1 FROM therapist_service_schedules capacity_schedule
-          WHERE capacity_schedule.therapist_id = t.id
-        ) THEN t.default_max_slots
-        ELSE COALESCE(NULLIF(SUM(s.max_quota), 0), t.default_max_slots)::INT
+        CASE
+          WHEN COALESCE(sa.has_schedules, FALSE) THEN t.default_max_slots
+          ELSE COALESCE(NULLIF(fs.quota_sum, 0), t.default_max_slots)::INT
         END AS "maxSlots",
         t.created_at
       FROM therapists t
-      LEFT JOIN therapist_slots s 
-        ON t.id = s.therapist_id
-       AND s.status != 'closed'
-       AND s.slot_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+      LEFT JOIN schedule_agg sa ON sa.therapist_id = t.id
+      LEFT JOIN weekly_booking_counts wb ON wb.therapist_id = t.id
+      LEFT JOIN future_slot_totals fs ON fs.therapist_id = t.id
       ${whereClause}
-      GROUP BY t.id
       ORDER BY t.name ASC;
     `;
 
@@ -523,7 +532,10 @@ const ensureWeekSlots = async (req, res, next) => {
       }
     }
 
-    let generatedSlots = 0;
+    const slotDates = [];
+    const startTimes = [];
+    const endTimes = [];
+    const seenSlots = new Set();
 
     for (let timestamp = startDate.getTime(); timestamp <= endDate.getTime(); timestamp += 86400000) {
       const date = new Date(timestamp);
@@ -544,19 +556,38 @@ const ensureWeekSlots = async (req, res, next) => {
         for (const window of windows) {
           const slotStart = formatTime(window.start);
           const slotEnd = formatTime(window.end);
-          const inserted = await pool.query(
-            `INSERT INTO therapist_slots (
-              therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status,
-              is_switchable, switch_policy
-            )
-            VALUES ($1, $2::date, $3::time, $4::time, 1, 0, 'available', TRUE, $5)
-            ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING
-            RETURNING id`,
-            [id, slotDate, slotStart, slotEnd, DEFAULT_SWITCH_POLICY]
-          );
-          generatedSlots += inserted.rowCount;
+          const key = `${slotDate}|${slotStart}`;
+          if (seenSlots.has(key)) continue;
+          seenSlots.add(key);
+          slotDates.push(slotDate);
+          startTimes.push(slotStart);
+          endTimes.push(slotEnd);
         }
       }
+    }
+
+    let generatedSlots = 0;
+    if (slotDates.length > 0) {
+      const inserted = await pool.query(
+        `INSERT INTO therapist_slots (
+          therapist_id, slot_date, start_time, end_time, max_quota, booked_count, status,
+          is_switchable, switch_policy
+        )
+        SELECT
+          $1,
+          d.slot_date,
+          d.start_time,
+          d.end_time,
+          1,
+          0,
+          'available',
+          TRUE,
+          $5
+        FROM unnest($2::date[], $3::time[], $4::time[]) AS d(slot_date, start_time, end_time)
+        ON CONFLICT (therapist_id, slot_date, start_time) DO NOTHING`,
+        [id, slotDates, startTimes, endTimes, DEFAULT_SWITCH_POLICY]
+      );
+      generatedSlots = inserted.rowCount;
     }
 
     return successResponse(
@@ -572,7 +603,7 @@ const ensureWeekSlots = async (req, res, next) => {
 // 6. Ambil daftar slot jadwal & sisa kuota (untuk Admin, Terapis & Orang Tua)
 const getTherapistSlots = async (req, res, next) => {
   try {
-    const { therapist_id, date, status, service_type } = req.query;
+    const { therapist_id, date, start_date, end_date, status, service_type } = req.query;
 
     let query = `
       SELECT 
@@ -607,7 +638,7 @@ const getTherapistSlots = async (req, res, next) => {
         SELECT
           b.id,
           b.student_id,
-          COALESCE(to_jsonb(st)->>'full_name', to_jsonb(st)->>'name', 'Siswa') AS student_name
+          COALESCE(NULLIF(st.full_name, ''), 'Siswa') AS student_name
         FROM bookings b
         JOIN students st ON st.id = b.student_id
         WHERE b.slot_id = s.id
@@ -627,9 +658,20 @@ const getTherapistSlots = async (req, res, next) => {
     }
 
     if (date) {
-      query += ` AND s.slot_date = $${paramIndex}`;
+      query += ` AND s.slot_date = $${paramIndex}::date`;
       params.push(date);
       paramIndex++;
+    } else {
+      if (start_date) {
+        query += ` AND s.slot_date >= $${paramIndex}::date`;
+        params.push(start_date);
+        paramIndex++;
+      }
+      if (end_date) {
+        query += ` AND s.slot_date <= $${paramIndex}::date`;
+        params.push(end_date);
+        paramIndex++;
+      }
     }
 
     if (status) {

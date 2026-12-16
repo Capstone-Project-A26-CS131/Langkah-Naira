@@ -299,19 +299,19 @@ export default function SchedulePage({
         ensuredWeeksRef.current.add(weekKey);
       }
 
-      const responses = await Promise.all(
-        weekDays.map((date) =>
-          axios.get(`${apiUrl}/api/therapists/slots`, {
-            ...getAuthConfig(),
-            params: { therapist_id: activeTherapist.id, date: date.isoDate },
-          }),
-        ),
-      );
+      const slotsResponse = await axios.get(`${apiUrl}/api/therapists/slots`, {
+        ...getAuthConfig(),
+        params: {
+          therapist_id: activeTherapist.id,
+          start_date: startDate,
+          end_date: endDate,
+        },
+      });
       if (slotsRequestIdRef.current !== requestId) return;
 
-      const rows = responses.flatMap((response) =>
-        Array.isArray(response.data?.data) ? response.data.data : [],
-      );
+      const rows = Array.isArray(slotsResponse.data?.data)
+        ? slotsResponse.data.data
+        : [];
       setServerSlots(rows);
       setSelected((current) => {
         const stillAvailable = rows.find(
