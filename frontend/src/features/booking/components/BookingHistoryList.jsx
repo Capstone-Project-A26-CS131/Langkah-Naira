@@ -30,6 +30,7 @@ export default function BookingHistoryList({
   subtitle = "Daftar jadwal sesi terapi yang tersimpan di server.",
   emptyText = "Belum ada jadwal terapi yang dibooking.",
   showStatusFilter = false,
+  hideTherapist = false,
   onCancelBooking,
   onCompleteBooking,
   actionSlot = null,
@@ -208,7 +209,7 @@ export default function BookingHistoryList({
               <div className="space-y-2 pt-1">
                 <Skeleton className="h-3 w-40" />
                 <Skeleton className="h-3 w-28" />
-                <Skeleton className="h-3 w-44" />
+                {!hideTherapist && <Skeleton className="h-3 w-44" />}
                 <Skeleton className="h-3 w-52" />
               </div>
             </div>
@@ -296,10 +297,12 @@ export default function BookingHistoryList({
                       <Clock3 size={13} className="text-[#524480] shrink-0" />
                       <span>{booking.time}</span>
                     </p>
-                    <p className="flex items-center gap-1.5">
-                      <UserRound size={13} className="text-[#524480] shrink-0" />
-                      <span className="truncate">{booking.therapist}</span>
-                    </p>
+                    {!hideTherapist && (
+                      <p className="flex items-center gap-1.5">
+                        <UserRound size={13} className="text-[#524480] shrink-0" />
+                        <span className="truncate">{booking.therapist}</span>
+                      </p>
+                    )}
                     <p className="flex items-center gap-1.5">
                       <Building2 size={13} className="text-[#524480] shrink-0" />
                       <span>
@@ -432,11 +435,38 @@ export default function BookingHistoryList({
                 </div>
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#ECE7F6] pt-3 text-[11px]">
-                <div><dt className="text-[#78718E]">Terapis</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.therapist}</dd></div>
-                <div><dt className="text-[#78718E]">Layanan</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.service || "Terapi Wicara"}</dd></div>
-                <div><dt className="text-[#78718E]">Tanggal</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.day}, {pendingAction.booking.short_label || `${pendingAction.booking.date} ${pendingAction.booking.month_label || ""}`}</dd></div>
-                <div><dt className="text-[#78718E]">Waktu</dt><dd className="font-semibold text-[#2A2345] truncate">{pendingAction.booking.time}</dd></div>
-                <div className="col-span-2"><dt className="text-[#78718E]">Ruang</dt><dd className="font-semibold text-[#2A2345] whitespace-normal break-words">{pendingAction.booking.room || "Ruang Terapi"}</dd></div>
+                {!hideTherapist && (
+                  <div>
+                    <dt className="text-[#78718E]">Terapis</dt>
+                    <dd className="font-semibold text-[#2A2345] truncate">
+                      {pendingAction.booking.therapist}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-[#78718E]">Layanan</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {pendingAction.booking.service || "Terapi Wicara"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#78718E]">Tanggal</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {pendingAction.booking.day}, {pendingAction.booking.short_label || `${pendingAction.booking.date} ${pendingAction.booking.month_label || ""}`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#78718E]">Waktu</dt>
+                  <dd className="font-semibold text-[#2A2345] truncate">
+                    {pendingAction.booking.time}
+                  </dd>
+                </div>
+                <div className={hideTherapist ? "" : "col-span-2"}>
+                  <dt className="text-[#78718E]">Ruang</dt>
+                  <dd className="font-semibold text-[#2A2345] whitespace-normal break-words">
+                    {pendingAction.booking.room || "Ruang Terapi"}
+                  </dd>
+                </div>
               </dl>
             </div>
 

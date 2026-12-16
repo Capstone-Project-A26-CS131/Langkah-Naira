@@ -3,7 +3,7 @@ import axios from "axios";
 import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
 
-const DAY_NAMES_SHORT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",
@@ -80,7 +80,7 @@ export function getWeekDays(weekOffset = 0, serviceType = "") {
       monday.getDate() + idx,
     );
     return {
-      day: DAY_NAMES_SHORT[date.getDay()],
+      day: DAY_NAMES[date.getDay()],
       date: pad2(date.getDate()),
       isoDate: toLocalIsoDate(date),
       monthLabel: `${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,
@@ -101,7 +101,7 @@ export function getMonthMondays(cycleOffset = 0) {
       startMonday.getDate() + idx * 7,
     );
     return {
-      day: DAY_NAMES_SHORT[date.getDay()], // "Sen"
+      day: DAY_NAMES[date.getDay()], // "Sen"
       date: pad2(date.getDate()),
       isoDate: toLocalIsoDate(date),
       monthLabel: `${MONTH_NAMES_ID[date.getMonth()]} ${date.getFullYear()}`,

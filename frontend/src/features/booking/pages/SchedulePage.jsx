@@ -36,6 +36,12 @@ import {
 const normalizeApiTime = (time = "") =>
   String(time).slice(0, 5).replace(":", ".");
 
+const ALLOWED_SERVICES = [
+  "Terapi ABA",
+  "Terapi Wicara",
+  "Sensory Integration (SI)",
+];
+
 export default function SchedulePage({
   form,
   onNavigate,
@@ -50,6 +56,17 @@ export default function SchedulePage({
 }) {
   const apiUrl = API_URL;
   const usingApi = Boolean(getAuthToken());
+
+  // Deteksi apakah pengguna yang login adalah Admin/Staf atau Orang Tua
+  const isStaffUser = useMemo(() => {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      return storedUser?.role === "admin" || storedUser?.role === "therapist";
+    } catch {
+      return false;
+    }
+  }, []);
+
   const [registeredStudents, setRegisteredStudents] = useState([]);
   const STORAGE_KEY_SELECTED_STUDENT =
     "langkah_naira_admin_selected_student_v1";
@@ -82,42 +99,72 @@ export default function SchedulePage({
     }
   });
 
-  // Kelompokkan khusus 3 layanan utama terapi
+  // Kelompokkan 3 layanan utama beserta daftar terapisnya
   const serviceOptions = useMemo(() => {
-    const ALLOWED_SERVICES = [
-      "Terapi ABA",
-      "Terapi Wicara",
-      "Sensory Integration (SI)",
-    ];
-    const groups = new Map();
+    const groups = new Map(
+      ALLOWED_SERVICES.map((serviceName) => [serviceName, []]),
+    );
+
+    const UNIVERSAL_THERAPISTS = ["fikri", "mardiawati", "ferdy"];
+
     for (const therapist of teachingEmployees) {
-      const category = therapist.specialty || "";
-      if (ALLOWED_SERVICES.includes(category) && !groups.has(category)) {
-        groups.set(category, therapist);
+      const category = String(therapist.specialty || "").trim();
+      const nameLower = String(therapist.name || "").toLowerCase();
+
+      // Cek apakah termasuk terapis yang tersedia di semua jenis terapi
+      const isUniversal = UNIVERSAL_THERAPISTS.some((keyword) =>
+        nameLower.includes(keyword),
+      );
+
+      if (isUniversal) {
+        for (const serviceName of ALLOWED_SERVICES) {
+          const list = groups.get(serviceName);
+          if (!list.some((item) => item.id === therapist.id)) {
+            list.push(therapist);
+          }
+        }
+      } else if (ALLOWED_SERVICES.includes(category)) {
+        const list = groups.get(category);
+        if (!list.some((item) => item.id === therapist.id)) {
+          list.push(therapist);
+        }
       }
     }
+
     return [...groups.entries()]
-      .sort(
-        ([a], [b]) => ALLOWED_SERVICES.indexOf(a) - ALLOWED_SERVICES.indexOf(b),
-      )
-      .map(([serviceName, representativeTherapist]) => ({
+      .filter(([, therapists]) => therapists.length > 0)
+      .map(([serviceName, therapists]) => ({
         serviceName,
-        therapistId: representativeTherapist.id,
-        therapist: representativeTherapist,
+        defaultTherapistId: therapists[0]?.id || "",
+        therapists,
       }));
   }, [teachingEmployees]);
 
-  const activeTherapist =
-    teachingEmployees.find((item) => item.id === therapistId) ||
-    serviceOptions[0]?.therapist ||
-    teachingEmployees[0];
+  // Terapis yang aktif saat ini
+  const activeTherapist = useMemo(() => {
+    const found = teachingEmployees.find(
+      (item) =>
+        item.id === therapistId && ALLOWED_SERVICES.includes(item.specialty),
+    );
+    return found || serviceOptions[0]?.therapists?.[0] || teachingEmployees[0];
+  }, [teachingEmployees, therapistId, serviceOptions]);
+
   const resolvedTherapistName = activeTherapist?.name || defaultTeacherName;
 
-  // Tentukan jenis layanan aktif sebelum menghitung hari
+  // Jenis layanan aktif
   const selectedService =
     activeTherapist?.specialty ||
     activeTherapist?.serviceSchedules?.[0]?.serviceType ||
+    serviceOptions[0]?.serviceName ||
     "";
+
+  // Daftar terapis khusus untuk jenis layanan yang sedang dipilih (ditampilkan khusus untuk Admin)
+  const therapistsForSelectedService = useMemo(() => {
+    const matchedGroup = serviceOptions.find(
+      (opt) => opt.serviceName === selectedService,
+    );
+    return matchedGroup?.therapists || [];
+  }, [serviceOptions, selectedService]);
 
   const isMondayOnlyService = useMemo(() => {
     const normalized = String(selectedService || "").toLowerCase();
@@ -215,18 +262,9 @@ export default function SchedulePage({
         return;
       }
 
-      let userRole = "parent";
-      try {
-        const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-        userRole = storedUser?.role || "parent";
-      } catch {
-        userRole = "parent";
-      }
-
       setLoadingStudents(true);
       try {
-        const isStaff = userRole === "admin" || userRole === "therapist";
-        const res = isStaff
+        const res = isStaffUser
           ? await axios.get(`${apiUrl}/api/students`, {
               params: { page: 1, limit: 50, status: "approved" },
               headers: { Authorization: `Bearer ${token}` },
@@ -282,7 +320,7 @@ export default function SchedulePage({
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, form?.student_id, usingApi]);
+  }, [apiUrl, form?.student_id, usingApi, isStaffUser]);
 
   const activeStudent = useMemo(() => {
     const matched = registeredStudents.find((s) => s.id === selectedStudentId);
@@ -601,7 +639,9 @@ export default function SchedulePage({
               Pilih waktu terbaik untuk anak Anda
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-[#665D82]">
-              Pilih jenis terapi, tanggal, dan satu slot terapi yang tersedia.
+              {isStaffUser
+                ? "Pilih jenis terapi, terapis pengampu, tanggal, dan slot terapi yang tersedia."
+                : "Pilih jenis terapi, tanggal, dan satu slot terapi yang tersedia."}
             </p>
           </div>
         </div>
@@ -684,23 +724,50 @@ export default function SchedulePage({
         )}
         <div className="schedule-layout">
           <aside className="schedule-filter">
-            <h2>Terapi & tanggal</h2>
-            <label htmlFor="therapist">Jenis Terapi</label>
+            <h2>Terapi &amp; tanggal</h2>
+            <label htmlFor="service-select">Jenis Terapi</label>
             <select
-              id="therapist"
-              value={activeTherapist?.id || ""}
+              id="service-select"
+              value={selectedService}
               disabled={loadingTherapists || serviceOptions.length === 0}
               onChange={(event) => {
                 setBookingError("");
                 setWeekOffset(0);
-                setTherapistId(event.target.value);
+                const chosenService = serviceOptions.find(
+                  (opt) => opt.serviceName === event.target.value,
+                );
+                if (chosenService?.defaultTherapistId) {
+                  setTherapistId(chosenService.defaultTherapistId);
+                }
               }}>
               {serviceOptions.map((opt) => (
-                <option key={opt.serviceName} value={opt.therapistId}>
+                <option key={opt.serviceName} value={opt.serviceName}>
                   {opt.serviceName}
                 </option>
               ))}
             </select>
+
+            {/* Dropdown Pilih Terapis — HANYA muncul untuk Admin / Staf */}
+            {isStaffUser && therapistsForSelectedService.length > 0 && (
+              <div className="mt-3">
+                <label htmlFor="therapist-select">Terapis Pengampu</label>
+                <select
+                  id="therapist-select"
+                  value={activeTherapist?.id || ""}
+                  disabled={loadingTherapists}
+                  onChange={(event) => {
+                    setBookingError("");
+                    setTherapistId(event.target.value);
+                  }}>
+                  {therapistsForSelectedService.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {therapistError && (
               <p className="text-xs font-semibold text-red-600" role="alert">
                 {therapistError}
@@ -815,6 +882,9 @@ export default function SchedulePage({
                 </h2>
                 <p>
                   Slot sesi {sessionDurationLabel} · {activeService}
+                  {isStaffUser && resolvedTherapistName
+                    ? ` (${resolvedTherapistName})`
+                    : ""}
                 </p>
               </div>
               <div className="availability-legend">
@@ -851,9 +921,9 @@ export default function SchedulePage({
                     <div
                       key={`slot-skeleton-${index}`}
                       className="slot flex flex-col justify-between gap-2.5 bg-white">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-3 w-24" />
+                      <Skeleton className="h-3 w-22" />
+                      <Skeleton className="h-4 w-30" />
+                      <Skeleton className="h-3 w-26" />
                     </div>
                   ))
                 : weekDays.map((date) => {
@@ -967,6 +1037,12 @@ export default function SchedulePage({
               </dd>
               <dt>Jenis Terapi</dt>
               <dd>{activeService}</dd>
+              {isStaffUser && (
+                <>
+                  <dt>Terapis</dt>
+                  <dd>{resolvedTherapistName}</dd>
+                </>
+              )}
               <dt>Tanggal</dt>
               <dd>
                 {selected.day},{" "}
@@ -1057,12 +1133,21 @@ export default function SchedulePage({
                           {activeService}
                         </dd>
                       </div>
-                      <div>
-                        <dt className="text-[#78718E]">Ruang</dt>
-                        <dd className="font-semibold text-[#2A2345] truncate">
-                          {activeRoom}
-                        </dd>
-                      </div>
+                      {isStaffUser ? (
+                        <div>
+                          <dt className="text-[#78718E]">Terapis</dt>
+                          <dd className="font-semibold text-[#2A2345] truncate">
+                            {resolvedTherapistName}
+                          </dd>
+                        </div>
+                      ) : (
+                        <div>
+                          <dt className="text-[#78718E]">Ruang</dt>
+                          <dd className="font-semibold text-[#2A2345] truncate">
+                            {activeRoom}
+                          </dd>
+                        </div>
+                      )}
                       <div>
                         <dt className="text-[#78718E]">Tanggal</dt>
                         <dd className="font-semibold text-[#2A2345] truncate">
@@ -1077,6 +1162,14 @@ export default function SchedulePage({
                           {selected.time}
                         </dd>
                       </div>
+                      {isStaffUser && (
+                        <div className="col-span-2">
+                          <dt className="text-[#78718E]">Ruang</dt>
+                          <dd className="font-semibold text-[#2A2345] whitespace-normal break-words">
+                            {activeRoom}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
 
@@ -1116,6 +1209,7 @@ export default function SchedulePage({
               loading={bookingsLoading}
               refreshing={bookingsRefreshing}
               onRefresh={() => refreshBookings({ force: true })}
+              hideTherapist={!isStaffUser}
               subtitle="Riwayat pemesanan yang tersimpan di server."
               title={
                 historyScope === "all" || !activeStudent.id
@@ -1230,6 +1324,10 @@ export default function SchedulePage({
               <div className="ticket-detail">
                 <UserRound size={13} />{" "}
                 {lastConfirmedBooking?.service || activeService}
+                {isStaffUser &&
+                (lastConfirmedBooking?.therapist || resolvedTherapistName)
+                  ? ` · ${lastConfirmedBooking?.therapist || resolvedTherapistName}`
+                  : ""}
               </div>
               <div className="ticket-detail">
                 <Building2 size={13} />{" "}
