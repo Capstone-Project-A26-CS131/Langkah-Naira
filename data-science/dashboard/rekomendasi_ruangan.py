@@ -1,5 +1,5 @@
 """
-Rekomendasi ruangan pengganti untuk sesi terapi yang melebihi kapasitas ruangan.
+Rekomendasi Ruangan Pengganti untuk Sesi Terapi yang Melebihi Kapasitas Ruangan.
 
 Dibuat untuk tab "Beban Terapis & Audit Bentrok" pada dashboard Streamlit
 (permintaan Mas Royyan). Modul ini TIDAK memakai Streamlit dan TIDAK
@@ -13,7 +13,7 @@ KOLOM YANG DIBUTUHKAN (nama sama dengan fact_sesi_terapi_clean.csv)
 Modul ini sengaja tidak membaca nama siswa, NIS, maupun diagnosis.
 
 ATURAN (ASUMSI dari dim_ruangan di notebook, perlu dikonfirmasi LK Naira):
-  1. Ruangan yang layanan utamanya sama dengan jenis terapi sesi diutamakan.
+  1. Ruangan yang Layanan utamanya sama dengan jenis terapi sesi diutamakan.
   2. Ruangan "Multi-Layanan / Switch" boleh menampung layanan apa pun.
   3. Ruangan khusus layanan lain tidak direkomendasikan.
   4. Ruangan harus masih punya kapasitas pada seluruh rentang jam sesi.
@@ -153,16 +153,16 @@ def rekomendasi_untuk_bentrok(
             for _, o in sesi_hari.iterrows()
         )
         catatan = (
-            "Terapis yang sama juga terjadwal bersamaan; pindah ruangan saja "
-            "tidak cukup, perlu ganti jam atau terapis."
+            "Terapis yang Sama juga Terjadwal Bersamaan, Pindah Ruangan saja "
+            "Tidak Cukup, perlu Penyesuaian Jam atau Terapis."
             if terapis_ganda else ""
         )
 
         if kandidat:
             _, _, rid, rr, sama = kandidat[0]
             alasan = (
-                f"Ruangan {'khusus layanan yang sama' if sama else 'multi-layanan'} "
-                f"masih punya kapasitas pada {s['jam_mulai']}-{s['jam_selesai']}."
+                f"Ruangan {'Khusus Layanan yang Sama' if sama else 'Multi-Layanan'} "
+                f"masih punya Kapasitas pada {s['jam_mulai']}-{s['jam_selesai']}."
             )
             terisi.setdefault((s["tanggal_sesi"], rid), []).append(rentang)  # cegah dobel rekomendasi
             alternatif = ", ".join(k[2] for k in kandidat[1:1 + maks_alternatif])
@@ -184,8 +184,8 @@ def rekomendasi_untuk_bentrok(
                 "rekomendasi_ruangan_id": None,
                 "rekomendasi_nama_ruangan": None,
                 "alternatif_lain": "",
-                "alasan": "Tidak ada ruangan yang cocok dan kosong pada jam ini; "
-                          "pertimbangkan jam lain.",
+                "alasan": "Tidak Ada Ruangan yang Cocok dan Kosong pada Jam Ini; "
+                          "Pertimbangan Jam Lain.",
                 "catatan": catatan,
             })
 
