@@ -839,6 +839,36 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/bookings/{id}/detail': {
+      patch: {
+        tags: ['Bookings'],
+        summary: 'Ubah detail pemesanan (terapis, layanan, catatan) — khusus Admin',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  therapist_id: { type: 'string', format: 'uuid' },
+                  service_type: { type: 'string' },
+                  notes: { type: 'string', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Detail booking berhasil diperbarui' },
+          400: { description: 'Validasi gagal' },
+          403: { description: 'Hanya role admin' },
+          404: { description: 'Booking tidak ditemukan' },
+          409: { description: 'Bentrok jadwal' },
+        },
+      },
+    },
 
     // ==================== ANALYTICS ====================
     '/api/analytics/overview': {
