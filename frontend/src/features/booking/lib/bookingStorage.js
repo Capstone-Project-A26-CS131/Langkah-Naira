@@ -3,7 +3,15 @@ import axios from "axios";
 import { getAuthConfig, getAuthToken, API_URL } from "../../../lib/backendApi";
 import { getFriendlyApiError } from "../../../lib/apiError";
 
-const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const DAY_NAMES = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+];
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",
@@ -33,7 +41,7 @@ const MONTH_SHORT_ID = [
   "Des",
 ];
 const BOOKINGS_UPDATED_EVENT = "ln:bookings-updated";
-const REFRESH_INTERVAL_MS = 30000;
+const REFRESH_INTERVAL_MS = 60000;
 const STALE_TIME_MS = 10000;
 
 function pad2(num) {
@@ -67,7 +75,9 @@ function getActiveMonday(weekOffset = 0) {
 
 export function getWeekDays(weekOffset = 0, serviceType = "") {
   const monday = getActiveMonday(weekOffset);
-  const normalizedSvc = String(serviceType || "").trim().toLowerCase();
+  const normalizedSvc = String(serviceType || "")
+    .trim()
+    .toLowerCase();
 
   // Jika Terapi ABA atau Terapi Wicara, hanya tampilkan Hari Senin (1 hari)
   const daysCount =
@@ -182,8 +192,12 @@ function mapApiBookingStatus(apiStatus) {
 function mapApiBooking(row) {
   const isoDate = String(row.slot_date || "").slice(0, 10);
   const [year, month, day] = isoDate.split("-").map(Number);
-  const startTime = String(row.start_time || "").slice(0, 5).replace(":", ".");
-  const endTime = String(row.end_time || "").slice(0, 5).replace(":", ".");
+  const startTime = String(row.start_time || "")
+    .slice(0, 5)
+    .replace(":", ".");
+  const endTime = String(row.end_time || "")
+    .slice(0, 5)
+    .replace(":", ".");
   const dateObj =
     year && month && day ? new Date(year, month - 1, day) : new Date();
   const status = mapApiBookingStatus(row.status);
@@ -337,7 +351,10 @@ function handleStorageSync() {
 }
 
 function handleVisibilityChange() {
-  if (typeof document === "undefined" || document.visibilityState !== "visible") {
+  if (
+    typeof document === "undefined" ||
+    document.visibilityState !== "visible"
+  ) {
     return;
   }
   if (enabledPollingConsumers > 0 && getAuthToken()) {

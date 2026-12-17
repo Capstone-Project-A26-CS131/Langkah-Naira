@@ -102,6 +102,11 @@ export default function DashboardPage({ form, setForm, onNavigate, onLogout }) {
   useEffect(() => {
     try {
       localStorage.setItem(ADMIN_TAB_STORAGE_KEY, activeTab);
+      // Sinkronisasi URL dengan tab yang aktif
+      const newHash = `#/dashboard?tab=${activeTab}`;
+      if (window.location.hash !== newHash) {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${newHash}`);
+      }
     } catch {
       // ignore
     }

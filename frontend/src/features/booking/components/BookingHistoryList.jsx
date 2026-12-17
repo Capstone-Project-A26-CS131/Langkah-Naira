@@ -208,23 +208,6 @@ const handleEditSubmit = async () => {
               ))}
             </div>
           )}
-          {onRefresh && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRefresh}
-              disabled={loading || refreshing}
-              className="h-7 rounded-full border-[#DDD3F0] px-3 text-[11px] font-bold text-[#524480] hover:bg-[#F3EEFA]"
-              aria-label="Muat ulang riwayat booking"
-            >
-              <RefreshCw
-                size={12}
-                className={`mr-1.5 ${loading || refreshing ? "animate-spin" : ""}`}
-              />
-              <span>{refreshing ? "Menyegarkan..." : "Muat ulang"}</span>
-            </Button>
-          )}
           {actionSlot}
         </div>
       </div>
