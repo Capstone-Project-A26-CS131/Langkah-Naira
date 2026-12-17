@@ -4,8 +4,9 @@ const pool = require('../src/config/db');
 
 async function clearSlots() {
   try {
-    const res = await pool.query("DELETE FROM therapist_slots WHERE booked_count = 0");
-    console.log(`Berhasil menghapus ${res.rowCount} slot yang belum terbooking.`);
+    // Menghapus hanya slot 60 menit (durasi 1 jam) yang belum terbooking
+    const res = await pool.query("DELETE FROM therapist_slots WHERE booked_count = 0 AND (end_time - start_time) = interval '1 hour'");
+    console.log(`Berhasil menghapus ${res.rowCount} slot 60 menit yang belum terbooking.`);
   } catch (err) {
     console.error('Gagal menghapus slot:', err);
   } finally {
