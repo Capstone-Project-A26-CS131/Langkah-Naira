@@ -138,14 +138,25 @@ export default function BookingHistoryList({
     setEditForm(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleEditSubmit = async () => {
+const handleEditSubmit = async () => {
     if (!editBooking || !onUpdateBookingDetail) return;
+    setActionError("");
+
+    const payload = {};
+    if (editForm.therapistId) payload.therapist_id = editForm.therapistId;
+    if (editForm.serviceType) payload.service_type = editForm.serviceType;
+
+    if (Object.keys(payload).length === 0) {
+      setActionError("Pilih terapis atau layanan terlebih dahulu.");
+      return;
+    }
+
     setEditLoading(true);
     try {
-      await onUpdateBookingDetail(editBooking.id, editForm);
+      await onUpdateBookingDetail(editBooking.id, payload);
       setEditBooking(null);
     } catch (error) {
-      setActionError(error?.message || 'Gagal mengubah detail booking.');
+      setActionError(error?.message || "Gagal mengubah detail booking.");
     } finally {
       setEditLoading(false);
     }
@@ -378,7 +389,7 @@ export default function BookingHistoryList({
                           variant="outline"
                           size="sm"
                           onClick={() => handleEditBooking(booking)}
-                          className="h-7 rounded-full border-[#BCE0F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#E0F2FE]"
+                          className="h-7 rounded-full border-[#DDD3F0] px-3 text-[11px] font-bold text-[#524480] hover:bg-[#F3EEFA]"
                         >
                           <Edit size={12} className="mr-1" />
                           <span>Edit Terapis</span>

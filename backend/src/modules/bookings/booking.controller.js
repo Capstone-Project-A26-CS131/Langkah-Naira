@@ -721,13 +721,22 @@ const updateBookingDetail = async (req, res, next) => {
     const { id } = req.params;
     const { therapist_id, service_type, notes } = req.body;
 
+    if (req.user.role !== 'admin') {
+      return errorResponse(
+        res,
+        'Hanya admin yang dapat mengubah detail booking.',
+        'FORBIDDEN',
+        403
+      );
+    }
+
     await client.query('BEGIN');
 
-    // Validate booking exists
+    // Ambil booking beserta info slotnya
     const bookingResult = await client.query(
-      `SELECT b.*, t.user_id AS therapist_user_id
+      `SELECT b.*, s.slot_date, s.start_time, s.end_time
        FROM bookings b
-       JOIN therapists t ON b.therapist_id = t.id
+       JOIN therapist_slots s ON b.slot_id = s.id
        WHERE b.id = $1
        FOR UPDATE OF b`,
       [id]
@@ -740,53 +749,103 @@ const updateBookingDetail = async (req, res, next) => {
 
     const existing = bookingResult.rows[0];
 
-    // Only admin can change therapist
-    if (req.user.role !== 'admin') {
+    // Validasi: hanya booking yang masih aktif (confirmed) yang boleh diubah
+    if (existing.status !== 'confirmed') {
       await client.query('ROLLBACK');
-      return errorResponse(res, 'Hanya admin yang dapat mengubah detail booking.', 'FORBIDDEN', 403);
+      return errorResponse(
+        res,
+        `Booking dengan status '${existing.status}' tidak dapat diubah lagi.`,
+        'BOOKING_NOT_EDITABLE',
+        400
+      );
     }
 
-    // Validate therapist exists and is active if therapist_id provided
-    if (therapist_id) {
-      const therapistCheck = await client.query(
-        'SELECT id, name FROM therapists WHERE id = $1 AND is_active = TRUE',
-        [therapist_id]
+    const targetTherapistId = therapist_id || existing.therapist_id;
+    const targetServiceType = service_type || existing.service_type;
+
+    // Validasi terapis aktif
+    const therapistCheck = await client.query(
+      'SELECT id, name, room FROM therapists WHERE id = $1 AND is_active = TRUE',
+      [targetTherapistId]
+    );
+    if (therapistCheck.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        'Terapis tidak ditemukan atau tidak aktif.',
+        'THERAPIST_NOT_FOUND',
+        404
       );
-      if (therapistCheck.rows.length === 0) {
+    }
+    const targetTherapist = therapistCheck.rows[0];
+
+    // Validasi bentrok jadwal terapis pengganti pada tanggal & jam yang sama
+    if (therapist_id && therapist_id !== existing.therapist_id) {
+      const therapistConflict = await client.query(
+        `SELECT b.id, s.start_time, s.end_time
+         FROM bookings b
+         JOIN therapist_slots s ON b.slot_id = s.id
+         WHERE b.therapist_id = $1
+           AND b.id <> $2
+           AND b.status = 'confirmed'
+           AND s.slot_date = $3
+           AND s.start_time < $5::time
+           AND s.end_time > $4::time`,
+        [
+          targetTherapistId,
+          existing.id,
+          existing.slot_date,
+          existing.start_time,
+          existing.end_time,
+        ]
+      );
+
+      if (therapistConflict.rows.length > 0) {
         await client.query('ROLLBACK');
-        return errorResponse(res, 'Terapis tidak ditemukan atau tidak aktif.', 'THERAPIST_NOT_FOUND', 404);
+        const bentrok = therapistConflict.rows[0];
+        return errorResponse(
+          res,
+          `Terapis ${targetTherapist.name} sudah memiliki jadwal lain pada pukul ${String(bentrok.start_time).slice(0, 5)} - ${String(bentrok.end_time).slice(0, 5)}.`,
+          'THERAPIST_SCHEDULE_CONFLICT',
+          409
+        );
       }
     }
 
-    // Validate service_type matches slot schedule if therapist changed
-    if (therapist_id || service_type) {
-      const slotResult = await client.query(
-        `SELECT s.*, th.service_type as slot_service_type
-         FROM therapist_slots s
-         LEFT JOIN therapist_service_schedules th
-           ON th.therapist_id = $1
-          AND th.day_of_week = EXTRACT(DOW FROM s.slot_date)::SMALLINT
-          AND s.start_time >= th.start_time
-          AND s.end_time <= th.end_time
-         WHERE s.id = $2`,
-        [therapist_id || existing.therapist_id, existing.slot_id]
+    // Validasi kesesuaian jadwal layanan terapis (jika terapis memiliki service schedule)
+    const scheduleCheck = await client.query(
+      `SELECT
+         EXISTS(
+           SELECT 1 FROM therapist_service_schedules WHERE therapist_id = $1
+         ) AS has_schedules,
+         EXISTS(
+           SELECT 1
+           FROM therapist_service_schedules
+           WHERE therapist_id = $1
+             AND service_type = $2
+             AND day_of_week = EXTRACT(DOW FROM $3::date)::SMALLINT
+             AND $4::time >= start_time
+             AND $5::time <= end_time
+         ) AS matches_schedule`,
+      [
+        targetTherapistId,
+        targetServiceType,
+        existing.slot_date,
+        existing.start_time,
+        existing.end_time,
+      ]
+    );
+
+    if (scheduleCheck.rows[0].has_schedules && !scheduleCheck.rows[0].matches_schedule) {
+      await client.query('ROLLBACK');
+      return errorResponse(
+        res,
+        `Terapis ${targetTherapist.name} tidak memiliki jadwal untuk layanan "${targetServiceType}" pada waktu tersebut.`,
+        'SERVICE_TYPE_MISMATCH',
+        400
       );
-
-      if (slotResult.rows.length > 0 && slotResult.rows[0].slot_service_type) {
-        const newServiceType = service_type || existing.service_type;
-        if (newServiceType !== slotResult.rows[0].slot_service_type) {
-          await client.query('ROLLBACK');
-          return errorResponse(
-            res,
-            `Terapis ini tidak memiliki jadwal untuk layanan "${newServiceType}" pada slot ini.`,
-            'SERVICE_TYPE_MISMATCH',
-            400
-          );
-        }
-      }
     }
 
-    // Build update query dynamically
     const updates = [];
     const values = [];
     let paramIndex = 1;
@@ -815,17 +874,21 @@ const updateBookingDetail = async (req, res, next) => {
     updates.push('updated_at = NOW()');
     values.push(id);
 
-    const updateQuery = `
-      UPDATE bookings
-      SET ${updates.join(', ')}
-      WHERE id = $${paramIndex}
-      RETURNING *
-    `;
+    const result = await client.query(
+      `UPDATE bookings
+       SET ${updates.join(', ')}
+       WHERE id = $${paramIndex}
+       RETURNING *`,
+      values
+    );
 
-    const result = await client.query(updateQuery, values);
     await client.query('COMMIT');
 
-    return successResponse(res, 'Detail booking berhasil diperbarui.', result.rows[0]);
+    return successResponse(res, 'Detail booking berhasil diperbarui.', {
+      ...result.rows[0],
+      therapist_name: targetTherapist.name,
+      room: targetTherapist.room,
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);

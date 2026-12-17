@@ -67,6 +67,15 @@ export default function SchedulePage({
     }
   }, []);
 
+  const isAdminUser = useMemo(() => {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      return storedUser?.role === "admin";
+    } catch {
+      return false;
+    }
+  }, []);
+
   const [registeredStudents, setRegisteredStudents] = useState([]);
   const STORAGE_KEY_SELECTED_STUDENT =
     "langkah_naira_admin_selected_student_v1";
@@ -1238,8 +1247,9 @@ export default function SchedulePage({
                   ? (bookingId) => completeBooking(bookingId)
                   : undefined
               }
+              
               onUpdateBookingDetail={
-                isStaffUser
+                isAdminUser
                   ? async (bookingId, data) => {
                       try {
                         await axios.patch(
