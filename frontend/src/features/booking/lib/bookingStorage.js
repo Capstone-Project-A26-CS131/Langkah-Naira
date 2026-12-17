@@ -200,7 +200,7 @@ function mapApiBooking(row) {
     room: row.room || "",
     slot_id: row.slot_id,
     slot_key: buildSlotKey(row.therapist_id, isoDate, startTime),
-    day: DAY_NAMES_SHORT[dateObj.getDay()],
+    day: DAY_NAMES[dateObj.getDay()],
     date: pad2(day || dateObj.getDate()),
     iso_date: isoDate,
     month_label: `${MONTH_NAMES_ID[dateObj.getMonth()]} ${dateObj.getFullYear()}`,

@@ -105,25 +105,10 @@ export default function SchedulePage({
       ALLOWED_SERVICES.map((serviceName) => [serviceName, []]),
     );
 
-    const UNIVERSAL_THERAPISTS = ["fikri", "mardiawati", "ferdy"];
-
     for (const therapist of teachingEmployees) {
       const category = String(therapist.specialty || "").trim();
-      const nameLower = String(therapist.name || "").toLowerCase();
 
-      // Cek apakah termasuk terapis yang tersedia di semua jenis terapi
-      const isUniversal = UNIVERSAL_THERAPISTS.some((keyword) =>
-        nameLower.includes(keyword),
-      );
-
-      if (isUniversal) {
-        for (const serviceName of ALLOWED_SERVICES) {
-          const list = groups.get(serviceName);
-          if (!list.some((item) => item.id === therapist.id)) {
-            list.push(therapist);
-          }
-        }
-      } else if (ALLOWED_SERVICES.includes(category)) {
+      if (ALLOWED_SERVICES.includes(category)) {
         const list = groups.get(category);
         if (!list.some((item) => item.id === therapist.id)) {
           list.push(therapist);
@@ -140,23 +125,42 @@ export default function SchedulePage({
       }));
   }, [teachingEmployees]);
 
-  // Terapis yang aktif saat ini
+  // Terapis yang aktif saat ini — tidak filter specialty, karena terapis universal bisa handle semua layanan
   const activeTherapist = useMemo(() => {
-    const found = teachingEmployees.find(
-      (item) =>
-        item.id === therapistId && ALLOWED_SERVICES.includes(item.specialty),
-    );
+    const found = teachingEmployees.find((item) => item.id === therapistId);
     return found || serviceOptions[0]?.therapists?.[0] || teachingEmployees[0];
   }, [teachingEmployees, therapistId, serviceOptions]);
 
   const resolvedTherapistName = activeTherapist?.name || defaultTeacherName;
 
-  // Jenis layanan aktif
-  const selectedService =
-    activeTherapist?.specialty ||
-    activeTherapist?.serviceSchedules?.[0]?.serviceType ||
-    serviceOptions[0]?.serviceName ||
-    "";
+  // Jenis layanan aktif — dikontrol oleh dropdown layanan (bukan derived dari terapis)
+  const [selectedService, setSelectedService] = useState(() => {
+    // Inisialisasi dari form atau localStorage atau layanan pertama yang tersedia
+    if (form?.service_type && ALLOWED_SERVICES.includes(form.service_type)) {
+      return form.service_type;
+    }
+    try {
+      const stored = localStorage.getItem("langkah_naira_selected_service_v1");
+      if (stored && ALLOWED_SERVICES.includes(stored)) return stored;
+    } catch {
+      // ignore
+    }
+    return serviceOptions[0]?.serviceName || ALLOWED_SERVICES[0] || "";
+  });
+
+  // Persist selectedService ke localStorage
+  useEffect(() => {
+    if (selectedService) {
+      try {
+        localStorage.setItem(
+          "langkah_naira_selected_service_v1",
+          selectedService,
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }, [selectedService]);
 
   // Daftar terapis khusus untuk jenis layanan yang sedang dipilih (ditampilkan khusus untuk Admin)
   const therapistsForSelectedService = useMemo(() => {
@@ -344,11 +348,7 @@ export default function SchedulePage({
   const hasServiceSchedules = Boolean(
     activeTherapist?.serviceSchedules?.length,
   );
-  const activeService =
-    activeServiceSchedule?.serviceType ||
-    (hasServiceSchedules
-      ? selectedService || "Tidak ada layanan terjadwal"
-      : activeTherapist?.specialty || "—");
+  const activeService = selectedService || activeTherapist?.specialty || "—";
   const activeRoom =
     activeServiceSchedule?.room ||
     (hasServiceSchedules ? "—" : activeTherapist?.room || "—");
@@ -392,7 +392,7 @@ export default function SchedulePage({
       try {
         const startDate = weekDays[0]?.isoDate;
         const endDate = weekDays[weekDays.length - 1]?.isoDate;
-        const weekKey = `${activeTherapist.id}|${startDate}|${endDate}|${isMondayOnlyService}`;
+        const weekKey = `${activeTherapist.id}|${startDate}|${endDate}|${isMondayOnlyService}|${selectedService}`;
 
         if (!ensuredWeeksRef.current.has(weekKey)) {
           if (isMondayOnlyService) {
@@ -424,6 +424,7 @@ export default function SchedulePage({
               therapist_id: activeTherapist.id,
               start_date: startDate,
               end_date: endDate,
+              service_type: selectedService,
             },
           },
         );
@@ -484,7 +485,14 @@ export default function SchedulePage({
         }
       }
     },
-    [apiUrl, usingApi, activeTherapist?.id, weekDays, isMondayOnlyService],
+    [
+      apiUrl,
+      usingApi,
+      activeTherapist?.id,
+      weekDays,
+      isMondayOnlyService,
+      selectedService,
+    ],
   );
 
   useEffect(() => {
@@ -733,8 +741,10 @@ export default function SchedulePage({
               onChange={(event) => {
                 setBookingError("");
                 setWeekOffset(0);
+                const newService = event.target.value;
+                setSelectedService(newService);
                 const chosenService = serviceOptions.find(
-                  (opt) => opt.serviceName === event.target.value,
+                  (opt) => opt.serviceName === newService,
                 );
                 if (chosenService?.defaultTherapistId) {
                   setTherapistId(chosenService.defaultTherapistId);

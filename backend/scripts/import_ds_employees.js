@@ -11,6 +11,9 @@ const ADDITIONAL_ROLES_BY_DS_ID = new Map([
   ['TRP-007', ['Manajemen']],
 ]);
 
+// Terapis universal yang menangani SEMUA 3 jenis terapi
+const UNIVERSAL_THERAPIST_IDS = new Set([]); // Kosong - tidak ada terapis universal
+
 const DUAL_ROLE_SERVICES_ORDER = [
   'Terapi ABA',
   'Terapi Wicara',
@@ -39,13 +42,49 @@ function parseDayOfWeekFromHariPekan(hariPekan) {
   return DAY_INDEX_BY_NAME.has(token) ? DAY_INDEX_BY_NAME.get(token) : null;
 }
 
+function parseWeekNumber(hariPekan) {
+  // Extract week number from "Senin 1", "Senin 2", "Selasa", "Rabu", etc.
+  const match = cleanString(hariPekan).match(/\b(\d+)\b/);
+  return match ? parseInt(match[1], 10) : 1;
+}
+
 function buildMasterScheduleRules(masterSchedules = []) {
   const operatingDaysSet = new Set();
-  const serviceSummaryByType = new Map();
+  // Store schedule per service type per week
+  const serviceWeeklySchedules = new Map(); // serviceType -> Map<weekNum, {start_time, end_time, session_duration_minutes}>
+
+  // First pass: count max entries per day per service type
+  const serviceDayCounts = new Map(); // serviceType -> Map<dayOfWeek, count>
+  for (const row of masterSchedules) {
+    const serviceType = cleanString(row.jenis_terapi);
+    const dayOfWeek = parseDayOfWeekFromHariPekan(row.hari_pekan);
+    if (dayOfWeek === null || !serviceType) continue;
+
+    if (!serviceDayCounts.has(serviceType)) {
+      serviceDayCounts.set(serviceType, new Map());
+    }
+    const dayMap = serviceDayCounts.get(serviceType);
+    dayMap.set(dayOfWeek, (dayMap.get(dayOfWeek) || 0) + 1);
+  }
+
+  // Calculate max weeks per service type
+  const serviceMaxWeeks = new Map();
+  for (const [serviceType, dayMap] of serviceDayCounts.entries()) {
+    let maxCount = 0;
+    for (const count of dayMap.values()) {
+      maxCount = Math.max(maxCount, count);
+    }
+    serviceMaxWeeks.set(serviceType, maxCount);
+  }
+
+  // Second pass: build weekly schedules with proper week numbers
+  // Use per-day counters for services without explicit week numbers
+  const dayCounters = new Map(); // serviceType|dayOfWeek -> counter
 
   for (const row of masterSchedules) {
     const serviceType = cleanString(row.jenis_terapi);
     const dayOfWeek = parseDayOfWeekFromHariPekan(row.hari_pekan);
+    const weekNum = parseWeekNumber(row.hari_pekan);
     const startTime = cleanString(row.jam_mulai);
     const endTime = cleanString(row.jam_selesai);
     const duration = Number(row.durasi_menit);
@@ -53,9 +92,26 @@ function buildMasterScheduleRules(masterSchedules = []) {
     if (dayOfWeek !== null) operatingDaysSet.add(dayOfWeek);
     if (!serviceType || !startTime || !endTime) continue;
 
-    const existing = serviceSummaryByType.get(serviceType);
+    let effectiveWeekNum = weekNum;
+    const totalWeeks = serviceMaxWeeks.get(serviceType) || 1;
+
+    // For services without explicit week numbers (weekNum === 1 but totalWeeks > 1)
+    // Distribute across weeks based on day order
+    if (totalWeeks > 1 && weekNum === 1) {
+      const counterKey = `${serviceType}|${dayOfWeek}`;
+      const counter = (dayCounters.get(counterKey) || 0) + 1;
+      dayCounters.set(counterKey, counter);
+      effectiveWeekNum = counter;
+    }
+
+    if (!serviceWeeklySchedules.has(serviceType)) {
+      serviceWeeklySchedules.set(serviceType, new Map());
+    }
+    const weekMap = serviceWeeklySchedules.get(serviceType);
+
+    const existing = weekMap.get(effectiveWeekNum);
     if (!existing) {
-      serviceSummaryByType.set(serviceType, {
+      weekMap.set(effectiveWeekNum, {
         start_time: startTime,
         end_time: endTime,
         session_duration_minutes: Number.isFinite(duration) && duration > 0 ? duration : 45,
@@ -74,7 +130,7 @@ function buildMasterScheduleRules(masterSchedules = []) {
     ? [...operatingDaysSet].sort((a, b) => a - b)
     : [1, 2, 3];
 
-  return { operatingDays, serviceSummaryByType };
+  return { operatingDays, serviceWeeklySchedules: serviceWeeklySchedules, serviceSchedulesArray: new Map() };
 }
 
 function parseCsv(content) {
@@ -123,7 +179,7 @@ function parseCsv(content) {
 }
 
 function readCsvRecords(filename) {
-  const csv = fs.readFileSync(filename, 'utf8').replace(/^\uFEFF/, '');
+  const csv = fs.readFileSync(filename, 'utf8').replace(/^﻿/, '');
   const [header, ...rows] = parseCsv(csv);
   if (!header || header.length === 0) {
     throw new Error(`CSV tidak memiliki header: ${filename}`);
@@ -159,7 +215,21 @@ function buildEmployeeRows({
   rooms,
   masterSchedules = [],
 }) {
-  const { operatingDays, serviceSummaryByType } = buildMasterScheduleRules(masterSchedules);
+  const { operatingDays, serviceWeeklySchedules } = buildMasterScheduleRules(masterSchedules);
+
+  // Determine ALL days_of_week for each service type from master schedules
+  const serviceDayMap = new Map(); // serviceType -> Set of dayOfWeek
+  for (const row of masterSchedules) {
+    const serviceType = cleanString(row.jenis_terapi);
+    const dayOfWeek = parseDayOfWeekFromHariPekan(row.hari_pekan);
+    if (dayOfWeek !== null && serviceType) {
+      if (!serviceDayMap.has(serviceType)) {
+        serviceDayMap.set(serviceType, new Set());
+      }
+      serviceDayMap.get(serviceType).add(dayOfWeek);
+    }
+  }
+
   const sourceByNip = new Map();
   for (const employee of sourceEmployees) {
     const nip = cleanString(employee.nip);
@@ -198,65 +268,149 @@ function buildEmployeeRows({
       : rawDailyCapacity;
 
     const additionalRoles = ADDITIONAL_ROLES_BY_DS_ID.get(dsEmployeeId) || [];
+    const isUniversalTherapist = UNIVERSAL_THERAPIST_IDS.has(dsEmployeeId);
     let rawSchedules = [];
 
-    if (additionalRoles.includes('Guru')) {
+    // Helper: get weekly schedules for a service type
+    const getWeeklySchedules = (serviceType) => {
+      const weekMap = serviceWeeklySchedules.get(serviceType);
+      if (!weekMap) return [];
+      // Convert Map to array sorted by week number
+      return [...weekMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([week, sched]) => ({
+          week,
+          start_time: sched.start_time,
+          end_time: sched.end_time,
+          session_duration_minutes: sched.session_duration_minutes,
+        }));
+    };
+
+    if (isUniversalTherapist) {
+      // Terapis universal (Fikri, Mardiawati, Ferdy) - jadwal untuk SEMUA 3 layanan
+      // Ikuti pola master data: 4 minggu per layanan, semua hari yang ada di CSV
+      for (const serviceType of DUAL_ROLE_SERVICES_ORDER) {
+        const weeklySchedules = getWeeklySchedules(serviceType);
+        if (weeklySchedules.length === 0) continue;
+
+        const daysOfWeek = serviceDayMap.get(serviceType);
+        if (!daysOfWeek || daysOfWeek.size === 0) {
+          // Fallback: ABA & Wicara = Senin, SI = Senin-Selasa-Rabu
+          const normalizedService = serviceType.toLowerCase();
+          if (normalizedService.includes('aba') || normalizedService.includes('wicara')) {
+            daysOfWeek.add(1);
+          } else {
+            daysOfWeek.add(1);
+            daysOfWeek.add(2);
+            daysOfWeek.add(3);
+          }
+        }
+
+        // Untuk setiap hari yang layanan ini berjalan, buat jadwal per minggu
+        for (const dayOfWeek of daysOfWeek) {
+          for (const ws of weeklySchedules) {
+            rawSchedules.push({
+              service_type: serviceType,
+              day_of_week: dayOfWeek,
+              start_time: ws.start_time,
+              end_time: ws.end_time,
+              session_duration_minutes: ws.session_duration_minutes,
+              week: ws.week,
+            });
+          }
+        }
+      }
+    } else if (additionalRoles.includes('Guru')) {
       const availableServices = DUAL_ROLE_SERVICES_ORDER.filter((type) =>
-        serviceSummaryByType.has(type),
+        serviceWeeklySchedules.has(type),
       );
       const servicesToAssign = availableServices.length > 0
         ? availableServices
         : DUAL_ROLE_SERVICES_ORDER;
-      rawSchedules = operatingDays.slice(0, servicesToAssign.length).map((dayOfWeek, index) => {
-        const serviceType = servicesToAssign[index];
-        const summary = serviceSummaryByType.get(serviceType) || DEFAULT_FALLBACK_SCHEDULE;
-        return {
-          service_type: serviceType,
-          day_of_week: dayOfWeek,
-          start_time: summary.start_time,
-          end_time: summary.end_time,
-          session_duration_minutes: summary.session_duration_minutes,
-        };
-      });
-    } else if (isPractitioner) {
-      const summary = serviceSummaryByType.get(specialty) || DEFAULT_FALLBACK_SCHEDULE;
-      const normalizedSpecialty = specialty.toLowerCase();
-      let days = operatingDays;
-      if (normalizedSpecialty.includes('aba') || normalizedSpecialty.includes('wicara')) {
-        days = [1]; // Hanya Senin
-      } else if (normalizedSpecialty.includes('sensory') || normalizedSpecialty.includes('si')) {
-        days = [1, 2, 3]; // Senin, Selasa, Rabu
+
+      // Assign one service per operating day
+      for (let i = 0; i < Math.min(servicesToAssign.length, operatingDays.length); i++) {
+        const serviceType = servicesToAssign[i];
+        const dayOfWeek = operatingDays[i];
+        const weeklySchedules = getWeeklySchedules(serviceType);
+
+        if (weeklySchedules.length > 0) {
+          // Use first week as template
+          const ws = weeklySchedules[0];
+          rawSchedules.push({
+            service_type: serviceType,
+            day_of_week: dayOfWeek,
+            start_time: ws.start_time,
+            end_time: ws.end_time,
+            session_duration_minutes: ws.session_duration_minutes,
+          });
+        }
       }
-      rawSchedules = days.map((dayOfWeek) => ({
-        service_type: specialty,
-        day_of_week: dayOfWeek,
-        start_time: summary.start_time,
-        end_time: summary.end_time,
-        session_duration_minutes: summary.session_duration_minutes,
-      }));
+    } else if (isPractitioner) {
+      const weeklySchedules = getWeeklySchedules(specialty);
+      if (weeklySchedules.length > 0) {
+        const dayOfWeek = serviceDayMap.get(specialty) || operatingDays[0];
+        for (const ws of weeklySchedules) {
+          rawSchedules.push({
+            service_type: specialty,
+            day_of_week: dayOfWeek,
+            start_time: ws.start_time,
+            end_time: ws.end_time,
+            session_duration_minutes: ws.session_duration_minutes,
+            week: ws.week,
+          });
+        }
+      } else {
+        // Fallback to old behavior
+        const summary = { start_time: '08:00', end_time: '11:30', session_duration_minutes: 60 };
+        const normalizedSpecialty = specialty.toLowerCase();
+        let days = operatingDays;
+        if (normalizedSpecialty.includes('aba') || normalizedSpecialty.includes('wicara')) {
+          days = [1];
+        } else if (normalizedSpecialty.includes('sensory') || normalizedSpecialty.includes('si')) {
+          days = [1, 2, 3];
+        }
+        for (const dayOfWeek of days) {
+          rawSchedules.push({
+            service_type: specialty,
+            day_of_week: dayOfWeek,
+            start_time: summary.start_time,
+            end_time: summary.end_time,
+            session_duration_minutes: summary.session_duration_minutes,
+          });
+        }
+      }
     }
 
     const serviceSchedules = rawSchedules.map((schedule) => ({
-      ...schedule,
-      room: roomByService.get(schedule.service_type) || 'Ruang Terapi & Kelas Pendamping',
+      service_type: schedule.service_type,
+      day_of_week: schedule.day_of_week,
+      start_time: schedule.start_time,
+      end_time: schedule.end_time,
       session_duration_minutes: schedule.session_duration_minutes || 45,
+      room: roomByService.get(schedule.service_type) || 'Ruang Terapi & Kelas Pendamping',
     }));
 
-    const specialtyForDisplay = dsEmployeeId === 'TRP-003'
-      ? specialty
-      : (serviceSchedules[0]?.service_type || specialty);
+    // Universal therapists menampilkan "Semua Layanan" sebagai specialty utama
+    const specialtyForDisplay = isUniversalTherapist
+      ? 'Semua Layanan (ABA, Wicara, SI)'
+      : (dsEmployeeId === 'TRP-003'
+          ? specialty
+          : (serviceSchedules[0]?.service_type || specialty));
 
-    const fallbackRoom = (isPractitioner || dsEmployeeId === 'TRP-003')
+    const fallbackRoom = (isPractitioner || isUniversalTherapist)
       ? 'Ruang Terapi & Kelas Pendamping'
       : 'Belum ditentukan';
 
-    const computedMaxSlots = dsEmployeeId === 'TRP-003'
-      ? 15
-      : serviceSchedules.length > 0
-        ? Math.max(1, dailyCapacity)
-        : jabatan.toLowerCase() === 'guru'
-          ? Math.max(1, dailyCapacity * 3)
-          : 1;
+    const computedMaxSlots = isUniversalTherapist
+      ? 15 // Universal therapists handle all 3 services across multiple days
+      : dsEmployeeId === 'TRP-003'
+        ? 15
+        : serviceSchedules.length > 0
+          ? Math.max(1, dailyCapacity)
+          : jabatan.toLowerCase() === 'guru'
+            ? Math.max(1, dailyCapacity * 3)
+            : 1;
 
     return {
       terapis_id: dsEmployeeId,
@@ -268,7 +422,9 @@ function buildEmployeeRows({
       specialty: specialtyForDisplay,
       phone: cleanString(sourceEmployee.nomor_hp),
       email: cleanString(sourceEmployee.alamat_email).toLowerCase(),
-      room: roomByService.get(specialty) || serviceSchedules[0]?.room || fallbackRoom,
+      room: isUniversalTherapist
+        ? (serviceSchedules[0]?.room || fallbackRoom)
+        : (roomByService.get(specialty) || serviceSchedules[0]?.room || fallbackRoom),
       schedule_days: serviceSchedules.length
         ? serviceSchedules.map((schedule) =>
           `${DAY_NAMES[schedule.day_of_week]} ${schedule.start_time}-${schedule.end_time} (${schedule.service_type})`,
