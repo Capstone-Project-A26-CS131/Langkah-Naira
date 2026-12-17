@@ -41,7 +41,7 @@ const MONTH_SHORT_ID = [
   "Des",
 ];
 const BOOKINGS_UPDATED_EVENT = "ln:bookings-updated";
-const REFRESH_INTERVAL_MS = 60000;
+const REFRESH_INTERVAL_MS = 30000;
 const STALE_TIME_MS = 10000;
 
 function pad2(num) {
