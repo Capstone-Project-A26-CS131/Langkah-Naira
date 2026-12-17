@@ -8,10 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Edit,
   Loader2,
   RefreshCw,
   UserRound,
   UserX,
+  X,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,8 @@ export default function BookingHistoryList({
   hideTherapist = false,
   onCancelBooking,
   onCompleteBooking,
+  onUpdateBookingDetail,
+  teachingEmployees = [],
   actionSlot = null,
 }) {
   const [statusFilter, setStatusFilter] = useState("all");
@@ -40,6 +44,9 @@ export default function BookingHistoryList({
   const [actionError, setActionError] = useState("");
   const [pendingAction, setPendingAction] = useState(null); // { type: 'cancel'|'complete', booking, bookingId }
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [editBooking, setEditBooking] = useState(null);
+  const [editForm, setEditForm] = useState({ therapistId: '', serviceType: '' });
+  const [editLoading, setEditLoading] = useState(false);
 
   const activeCount = useMemo(
     () =>
@@ -117,6 +124,36 @@ export default function BookingHistoryList({
     if (submittingAction) return;
     setPendingAction(null);
     setActionError("");
+  };
+
+  const handleEditBooking = (booking) => {
+    setEditBooking(booking);
+    setEditForm({
+      therapistId: booking.therapist_id || '',
+      serviceType: booking.service || ''
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleEditSubmit = async () => {
+    if (!editBooking || !onUpdateBookingDetail) return;
+    setEditLoading(true);
+    try {
+      await onUpdateBookingDetail(editBooking.id, editForm);
+      setEditBooking(null);
+    } catch (error) {
+      setActionError(error?.message || 'Gagal mengubah detail booking.');
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const cancelEditBooking = () => {
+    setEditBooking(null);
+    setEditForm({ therapistId: '', serviceType: '' });
   };
 
   const showSkeleton = loading && bookings.length === 0;
@@ -311,7 +348,7 @@ export default function BookingHistoryList({
                     </p>
                   </div>
 
-                  {isBooked && (onCancelBooking || onCompleteBooking) && (
+                  {isBooked && (onCancelBooking || onCompleteBooking || onUpdateBookingDetail) && (
                     <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#F4F1FA] pt-2.5">
                       {onCompleteBooking && (
                         <Button
@@ -333,6 +370,18 @@ export default function BookingHistoryList({
                           className="h-7 rounded-full border-[#FAD7D7] px-3 text-[11px] font-bold text-[#B33939] hover:bg-[#FDF2F2]"
                         >
                           Batalkan Jadwal
+                        </Button>
+                      )}
+                      {onUpdateBookingDetail && !hideTherapist && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditBooking(booking)}
+                          className="h-7 rounded-full border-[#BCE0F5] px-3 text-[11px] font-bold text-[#0077B6] hover:bg-[#E0F2FE]"
+                        >
+                          <Edit size={12} className="mr-1" />
+                          <span>Edit Terapis</span>
                         </Button>
                       )}
                     </div>
@@ -506,6 +555,105 @@ export default function BookingHistoryList({
                 )}
               </Button>
             </div>
+          </section>
+        </div>
+      )}
+
+      {/* Edit Booking Detail Modal */}
+      {editBooking && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1438]/45 backdrop-blur-[2px] p-4"
+          role="presentation"
+          onClick={cancelEditBooking}
+        >
+          <section
+            className="w-full max-w-md rounded-2xl bg-white border border-[#EEF0F7] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-booking-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              disabled={editLoading}
+              onClick={cancelEditBooking}
+              className="absolute top-2 right-2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center disabled:opacity-40"
+              aria-label="Tutup"
+            >
+              <X size={16} />
+            </button>
+
+            <span className="inline-block rounded-full bg-[#F3EEFA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#524480]">
+              Edit Detail Booking
+            </span>
+            <h2 id="edit-booking-title" className="mt-2 font-display text-lg font-bold text-[#2D2258]">
+              Ubah Terapis & Layanan
+            </h2>
+            <p className="mt-1 text-xs text-[#6E6888]">
+              Hanya admin yang dapat mengubah terapis pada booking yang sudah terjadwal.
+            </p>
+
+            <form onSubmit={(e) => { e.preventDefault(); handleEditSubmit(); }} className="mt-4 space-y-3">
+              <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
+                <span>Terapis</span>
+                <select
+                  value={editForm.therapistId}
+                  onChange={(e) => handleEditChange('therapistId', e.target.value)}
+                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]">
+                  <option value="">Pilih terapis (kosongkan untuk hapus)</option>
+                  {teachingEmployees
+                    .filter(t => t.canTeach !== false)
+                    .map(therapist => (
+                      <option key={therapist.id} value={therapist.id}>
+                        {therapist.name} {therapist.specialty ? `· ${therapist.specialty}` : ''}
+                      </option>
+                    ))}
+                </select>
+              </label>
+
+              <label className="grid gap-1 text-xs font-bold text-[#2D2258]">
+                <span>Jenis Layanan</span>
+                <select
+                  value={editForm.serviceType}
+                  onChange={(e) => handleEditChange('serviceType', e.target.value)}
+                  className="w-full rounded-xl border border-[#DCE8F5] bg-white px-3 py-2 text-xs font-semibold text-[#2D2258] outline-none focus:border-[#524480]">
+                  <option value="">Pilih layanan</option>
+                  <option value="Terapi ABA">Terapi ABA</option>
+                  <option value="Terapi Wicara">Terapi Wicara</option>
+                  <option value="Sensory Integration (SI)">Sensory Integration (SI)</option>
+                </select>
+              </label>
+
+              {actionError && (
+                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600" role="alert">
+                  {actionError}
+                </p>
+              )}
+
+              <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={editLoading}
+                  onClick={cancelEditBooking}
+                  className="rounded-full text-xs font-bold">
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={editLoading}
+                  className="rounded-full bg-[#524480] hover:bg-[#3E3263] text-white text-xs font-bold shadow-sm">
+                  {editLoading ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin mr-1.5" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    'Simpan Perubahan'
+                  )}
+                </Button>
+              </div>
+            </form>
           </section>
         </div>
       )}

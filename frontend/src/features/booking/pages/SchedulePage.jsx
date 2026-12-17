@@ -1238,6 +1238,25 @@ export default function SchedulePage({
                   ? (bookingId) => completeBooking(bookingId)
                   : undefined
               }
+              onUpdateBookingDetail={
+                isStaffUser
+                  ? async (bookingId, data) => {
+                      try {
+                        await axios.patch(
+                          `${API_URL}/api/bookings/${bookingId}/detail`,
+                          data,
+                          getAuthConfig(),
+                        );
+                        refreshBookings({ force: true });
+                      } catch (error) {
+                        throw new Error(
+                          getFriendlyApiError(error, 'Gagal mengubah detail booking.'),
+                        );
+                      }
+                    }
+                  : undefined
+              }
+              teachingEmployees={teachingEmployees}
               actionSlot={
                 <div className="flex flex-wrap items-center gap-2">
                   {activeStudent.id && (

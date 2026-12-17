@@ -5,11 +5,13 @@ const {
   getAllBookings,
   updateBookingStatus,
   switchBookingStudent,
+  updateBookingDetail,
 } = require('./booking.controller');
 const {
   createBookingSchema,
   updateBookingStatusSchema,
   switchBookingSchema,
+  updateBookingDetailSchema,
 } = require('./booking.schema');
 const validate = require('../../middleware/validate');
 const { verifyToken, authorize } = require('../../middleware/auth');
@@ -29,6 +31,12 @@ router.post(
   authorize('admin', 'therapist'),
   validate(switchBookingSchema),
   switchBookingStudent
+);
+router.patch(
+  '/:id/detail',
+  authorize('admin'),
+  validate(updateBookingDetailSchema),
+  updateBookingDetail
 );
 
 module.exports = router;

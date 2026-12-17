@@ -37,8 +37,19 @@ const switchBookingSchema = Joi.object({
   notes: Joi.string().trim().max(500).allow('', null).optional(),
 });
 
+const updateBookingDetailSchema = Joi.object({
+  therapist_id: Joi.string().uuid().optional().messages({
+    'string.guid': 'Format therapist_id harus UUID valid.',
+  }),
+  service_type: Joi.string().trim().min(3).max(100).optional(),
+  notes: Joi.string().trim().max(500).allow('', null).optional(),
+}).min(1).messages({
+  'object.min': 'Minimal satu field harus diisi untuk update.',
+});
+
 module.exports = {
   createBookingSchema,
   updateBookingStatusSchema,
   switchBookingSchema,
+  updateBookingDetailSchema,
 };

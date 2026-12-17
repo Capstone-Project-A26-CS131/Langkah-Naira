@@ -714,9 +714,130 @@ const switchBookingStudent = async (req, res, next) => {
   }
 };
 
+// 5. Update booking detail (therapist, service_type, notes) - Admin only
+const updateBookingDetail = async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { therapist_id, service_type, notes } = req.body;
+
+    await client.query('BEGIN');
+
+    // Validate booking exists
+    const bookingResult = await client.query(
+      `SELECT b.*, t.user_id AS therapist_user_id
+       FROM bookings b
+       JOIN therapists t ON b.therapist_id = t.id
+       WHERE b.id = $1
+       FOR UPDATE OF b`,
+      [id]
+    );
+
+    if (bookingResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Booking tidak ditemukan.', 'BOOKING_NOT_FOUND', 404);
+    }
+
+    const existing = bookingResult.rows[0];
+
+    // Only admin can change therapist
+    if (req.user.role !== 'admin') {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Hanya admin yang dapat mengubah detail booking.', 'FORBIDDEN', 403);
+    }
+
+    // Validate therapist exists and is active if therapist_id provided
+    if (therapist_id) {
+      const therapistCheck = await client.query(
+        'SELECT id, name FROM therapists WHERE id = $1 AND is_active = TRUE',
+        [therapist_id]
+      );
+      if (therapistCheck.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return errorResponse(res, 'Terapis tidak ditemukan atau tidak aktif.', 'THERAPIST_NOT_FOUND', 404);
+      }
+    }
+
+    // Validate service_type matches slot schedule if therapist changed
+    if (therapist_id || service_type) {
+      const slotResult = await client.query(
+        `SELECT s.*, th.service_type as slot_service_type
+         FROM therapist_slots s
+         LEFT JOIN therapist_service_schedules th
+           ON th.therapist_id = $1
+          AND th.day_of_week = EXTRACT(DOW FROM s.slot_date)::SMALLINT
+          AND s.start_time >= th.start_time
+          AND s.end_time <= th.end_time
+         WHERE s.id = $2`,
+        [therapist_id || existing.therapist_id, existing.slot_id]
+      );
+
+      if (slotResult.rows.length > 0 && slotResult.rows[0].slot_service_type) {
+        const newServiceType = service_type || existing.service_type;
+        if (newServiceType !== slotResult.rows[0].slot_service_type) {
+          await client.query('ROLLBACK');
+          return errorResponse(
+            res,
+            `Terapis ini tidak memiliki jadwal untuk layanan "${newServiceType}" pada slot ini.`,
+            'SERVICE_TYPE_MISMATCH',
+            400
+          );
+        }
+      }
+    }
+
+    // Build update query dynamically
+    const updates = [];
+    const values = [];
+    let paramIndex = 1;
+
+    if (therapist_id !== undefined) {
+      updates.push(`therapist_id = $${paramIndex}`);
+      values.push(therapist_id);
+      paramIndex++;
+    }
+    if (service_type !== undefined) {
+      updates.push(`service_type = $${paramIndex}`);
+      values.push(service_type);
+      paramIndex++;
+    }
+    if (notes !== undefined) {
+      updates.push(`notes = $${paramIndex}`);
+      values.push(notes);
+      paramIndex++;
+    }
+
+    if (updates.length === 0) {
+      await client.query('ROLLBACK');
+      return errorResponse(res, 'Tidak ada data yang diubah.', 'NO_DATA_TO_UPDATE', 400);
+    }
+
+    updates.push('updated_at = NOW()');
+    values.push(id);
+
+    const updateQuery = `
+      UPDATE bookings
+      SET ${updates.join(', ')}
+      WHERE id = $${paramIndex}
+      RETURNING *
+    `;
+
+    const result = await client.query(updateQuery, values);
+    await client.query('COMMIT');
+
+    return successResponse(res, 'Detail booking berhasil diperbarui.', result.rows[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   createBooking,
   getAllBookings,
   updateBookingStatus,
   switchBookingStudent,
+  updateBookingDetail,
 };
