@@ -360,7 +360,7 @@ Dideploy ke **Vercel (paket Hobby)** menggunakan Vercel CLI dari folder `ai-serv
 - Pemeriksaan: `/health` mengembalikan `{"status":"healthy","predictor":"crf-final-v1","is_real_model":true}`.
 - Dokumentasi interaktif (Swagger/OpenAPI): `/docs`.
 - Environment variables diisi di Vercel, bukan di repo: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`. Variabel Gemini sudah diisi di Vercel dan fitur diuji langsung pada URL deploy dengan hasil `source: "ai"` (satu kali uji; uji 12 kombinasi dilakukan secara lokal).
-- Commit yang dideploy: `8c9d039`.
+- Commit yang dideploy: `e0c2773`.
 - Dependensi runtime berada di `requirements.txt` (ringan, hanya `python-crfsuite`); dependensi training berada di `requirements-dev.txt`.
 
 **Catatan:** batas layanan gratis dapat berubah dan perlu diperiksa ulang. Backend memutus panggilan pada 8 detik; waktu cold start di Vercel **belum diukur**. Panggil `/health` untuk menghangatkan layanan sebelum demo. Hobby ditujukan untuk pemakaian non-komersial; hasil capstone ini adalah prototype untuk demonstrasi dan validasi.
