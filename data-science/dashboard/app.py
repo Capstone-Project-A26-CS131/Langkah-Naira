@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from pathlib import Path
@@ -99,6 +100,15 @@ CUSTOM_CSS = f"""
         font-weight: 800;
         font-size: 0.95rem;
         flex-shrink: 0;
+    }}
+    .ln-logo-img {{
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        object-fit: cover;
+        background-color: transparent;
+        flex-shrink: 0;
+        display: block;
     }}
     .ln-sidebar-brand strong {{
         display: block;
@@ -400,38 +410,92 @@ CUSTOM_CSS = f"""
         font-weight: 600 !important;
     }}
 
-    /* Tab navigasi bergaya pill-bar modern (.auth-tabs) */
+    /* Tab navigasi full-width bergaya pill-bar modern (kompatibel Streamlit 1.59+ & lama) */
+    div[data-testid="stTabs"] [role="tablist"],
     div[data-baseweb="tab-list"] {{
-        background-color: var(--surface-card) !important;
+        display: flex !important;
+        width: 100% !important;
+        gap: 6px !important;
+        background-color: rgba(255, 255, 255, 0.94) !important;
         border: 1px solid var(--surface-border) !important;
         border-radius: 14px !important;
-        padding: 5px !important;
-        gap: 0.35rem;
-        box-shadow: 0 6px 20px rgba(45, 34, 88, 0.04);
-        margin-bottom: 0.5rem;
+        padding: 6px !important;
+        box-shadow: 0 8px 24px rgba(45, 34, 88, 0.06) !important;
+        margin-bottom: 0.75rem !important;
+        overflow-x: auto !important;
+        height: auto !important;
     }}
+
+    div[data-testid="stTabs"] [data-testid="stTab"],
+    div[data-testid="stTabs"] [role="tab"],
     button[data-baseweb="tab"] {{
-        color: #475569 !important;
-        font-weight: 600 !important;
-        font-size: 0.84rem !important;
+        flex: 1 1 auto !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         background-color: transparent !important;
-        border-radius: 10px !important;
-        padding: 0.5rem 0.95rem !important;
+        color: #475569 !important;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+        font-size: 0.84rem !important;
+        font-weight: 600 !important;
         border: none !important;
-        transition: all 0.2s ease;
+        border-bottom: none !important;
+        border-radius: 10px !important;
+        padding: 0.6rem 0.9rem !important;
+        margin: 0 !important;
+        height: auto !important;
+        white-space: nowrap !important;
+        transition: all 0.2s ease !important;
+        cursor: pointer !important;
     }}
+
+    div[data-testid="stTabs"] [data-testid="stTab"] p,
+    div[data-testid="stTabs"] [role="tab"] p,
+    button[data-baseweb="tab"] p {{
+        font-family: inherit !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        color: inherit !important;
+        margin: 0 !important;
+    }}
+
+    div[data-testid="stTabs"] [data-testid="stTab"]:hover,
+    div[data-testid="stTabs"] [role="tab"]:hover,
     button[data-baseweb="tab"]:hover {{
+        background-color: #E0F2FE !important;
         color: var(--page-blue) !important;
-        background-color: #F0F9FF !important;
     }}
+
+    div[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"],
+    div[data-testid="stTabs"] [role="tab"][aria-selected="true"],
+    div[data-testid="stTabs"] [role="tab"][data-selected="true"],
     button[data-baseweb="tab"][aria-selected="true"] {{
-        background-color: var(--page-blue) !important;
+        background: linear-gradient(135deg, #0077B6 0%, #0096D6 100%) !important;
         color: #FFFFFF !important;
-        font-weight: 700 !important;
-        box-shadow: 0 4px 12px rgba(0, 119, 182, 0.22);
+        box-shadow: 0 4px 12px rgba(0, 119, 182, 0.28) !important;
     }}
-    div[data-baseweb="tab-highlight"] {{
+
+    div[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] *,
+    div[data-testid="stTabs"] [role="tab"][aria-selected="true"] *,
+    div[data-testid="stTabs"] [role="tab"][data-selected="true"] *,
+    button[data-baseweb="tab"][aria-selected="true"] * {{
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }}
+
+    /* Sembunyikan garis bawah indikator aktif & garis tepi bawah bawaan */
+    div[data-testid="stTabs"] .react-aria-SelectionIndicator,
+    div[data-baseweb="tab-highlight"],
+    div[data-baseweb="tab-border"] {{
         display: none !important;
+    }}
+    div[data-testid="stTabs"] [role="tablist"]::after,
+    div[data-testid="stTabs"] [role="tablist"]::before,
+    div[data-testid="stTabs"] [data-testid="stTab"]::after,
+    div[data-testid="stTabs"] [role="tab"]::after {{
+        display: none !important;
+        border: none !important;
     }}
 
     /* Pembungkus kartu grafik Plotly (.dashboard-card) */
@@ -461,19 +525,89 @@ CUSTOM_CSS = f"""
         fill: var(--page-blue) !important;
     }}
 
+    /* Kartu header bagian (Audit & Rekomendasi) selaras .ln-header */
+    .st-key-audit_section_card,
+    .ln-section-card {{
+        background-color: var(--surface-card) !important;
+        border: 1px solid var(--surface-border) !important;
+        border-left: 4px solid var(--page-blue) !important;
+        border-radius: 16px !important;
+        padding: 16px 20px !important;
+        box-shadow: 0 8px 24px rgba(45, 34, 88, 0.05) !important;
+    }}
+    .st-key-audit_section_card {{
+        margin-top: 0.85rem !important;
+        margin-bottom: 0.25rem !important;
+        gap: 0.7rem !important;
+    }}
+    .ln-section-card {{
+        margin: 1rem 0 0.75rem 0;
+        color: #334155;
+        font-size: 0.86rem;
+        line-height: 1.6;
+    }}
+    .ln-section-head {{
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid #EEF2F6;
+    }}
+    .ln-section-overline {{
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--page-blue);
+        margin-bottom: 0.18rem;
+    }}
+    .ln-section-title {{
+        margin: 0 !important;
+        padding: 0 !important;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+        font-size: 1.05rem !important;
+        font-weight: 800 !important;
+        color: var(--plum-heading) !important;
+        line-height: 1.3 !important;
+    }}
+    .ln-section-sub {{
+        margin: 0.2rem 0 0 0 !important;
+        font-size: 0.8rem !important;
+        color: #64748B !important;
+        line-height: 1.45 !important;
+    }}
+
     /* Radio button audit jadwal */
     div[data-testid="stRadio"] > label {{
         color: var(--plum-heading) !important;
         font-weight: 700 !important;
-        font-size: 0.84rem !important;
+        font-size: 0.8rem !important;
+        margin-bottom: 0.25rem !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] {{
+        gap: 0.45rem !important;
     }}
     div[data-testid="stRadio"] div[role="radiogroup"] label {{
-        background-color: var(--surface-card) !important;
+        background-color: #F8FAFC !important;
         border: 1px solid var(--surface-border) !important;
         border-radius: 9999px !important;
-        padding: 0.3rem 0.85rem !important;
+        padding: 0.34rem 0.9rem !important;
         color: #334155 !important;
         font-weight: 600 !important;
+        transition: all 0.15s ease !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] label:hover {{
+        background-color: #F0F9FF !important;
+        border-color: #93C5FD !important;
+        color: var(--page-blue) !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {{
+        background-color: #E0F2FE !important;
+        border-color: var(--page-blue) !important;
+        color: var(--page-blue) !important;
+        font-weight: 700 !important;
     }}
 
     /* Tabel HTML statis bergaya .registration-history & .admin-table */
@@ -641,7 +775,71 @@ PLOT_CONFIG = {"displayModeBar": False}
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = BASE_DIR / "data" / "processed"
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo-naira-kencana.webp"
 
+
+@st.cache_data(show_spinner=False)
+def load_logo_data_uri(path_str: str) -> str:
+    path = Path(path_str)
+    if not path.exists():
+        return ""
+    encoded = base64.b64encode(path.read_bytes()).decode("utf-8")
+    return f"data:image/webp;base64,{encoded}"
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+BG_NAME = "bg-naira-1"  # ganti ke "bg-naira-2" jika ingin nuansa krem/kuning
+
+
+def find_asset_file(assets_dir: Path, stem: str) -> Path | None:
+    for ext in (".webp", ".png", ".jpg", ".jpeg", ".svg"):
+        candidate = assets_dir / f"{stem}{ext}"
+        if candidate.exists():
+            return candidate
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def load_asset_data_uri(path_str: str) -> str:
+    path = Path(path_str)
+    if not path.exists():
+        return ""
+    ext = path.suffix.lower().lstrip(".")
+    mime_map = {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "svg": "image/svg+xml",
+    }
+    mime = mime_map.get(ext, "image/png")
+    encoded = base64.b64encode(path.read_bytes()).decode("utf-8")
+    return f"data:{mime};base64,{encoded}"
+
+
+bg_path = find_asset_file(ASSETS_DIR, BG_NAME)
+bg_uri = load_asset_data_uri(str(bg_path)) if bg_path else ""
+if bg_uri:
+    st.markdown(
+        f"""
+        <style>
+            /* Pasang background di area utama (sebelah kanan sidebar biru) */
+            [data-testid="stMain"] {{
+                background-color: var(--page-bg) !important;
+                background-image: linear-gradient(rgba(245, 243, 255, 0.30), rgba(245, 243, 255, 0.30)), url("{bg_uri}") !important;
+                background-size: cover !important;
+                background-position: center bottom !important;
+                background-repeat: no-repeat !important;
+                background-attachment: scroll !important;
+            }}
+            /* Header atas transparan agar awan/pelangi menyatu sampai tepi atas */
+            header[data-testid="stHeader"] {{
+                background: transparent !important;
+            }}
+            
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 # 2. PEMUATAN & PENYELARASAN DATASET TERBARU (4 TABEL + KPI SUMMARY)
 def _find_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
@@ -853,10 +1051,16 @@ if df_raw.empty:
 
 # 3. SIDEBAR FILTER INTERAKTIF (SELARAS DENGAN .admin-sidebar #0077B6)
 with st.sidebar:
+    logo_uri = load_logo_data_uri(str(LOGO_PATH))
+    logo_html = (
+        f'<img src="{logo_uri}" alt="LK Naira Kencana" class="ln-logo-img" />'
+        if logo_uri
+        else '<div class="ln-logo-mark">LN</div>'
+    )
     st.markdown(
-        """
+        f"""
         <div class="ln-sidebar-brand">
-            <div class="ln-logo-mark">LN</div>
+            {logo_html}
             <div>
                 <strong>LK Naira Kencana</strong>
                 <small>Analitik &amp; Operasional</small>
@@ -1623,13 +1827,11 @@ with tab4:
     )
     st.plotly_chart(fig_therapist, use_container_width=True, config=PLOT_CONFIG)
 
-    st.markdown("#### Audit Deteksi Bentrok Jadwal & Switch Ruangan")
-
     df_audit = df.copy()
     df_audit["_jml_ruangan"] = df_audit.groupby(["tanggal", "slot_jam", "nama_ruangan"])["tanggal"].transform("count")
     df_audit["_jml_terapis"] = df_audit.groupby(["tanggal", "slot_jam", "nama_terapis"])["tanggal"].transform("count")
 
-    df_bentrok = df_audit[df_audit["is_bentrok_flag"]].copy()
+    df_bentrok_raw = df_audit[df_audit["is_bentrok_flag"]].copy()
 
     def _label_audit(row):
         bentrok_r = row["_jml_ruangan"] > 1
@@ -1642,18 +1844,41 @@ with tab4:
             return "Bentrok Terapis"
         return "Switch Sesi"
 
+    total_temuan_audit = len(df_bentrok_raw)
+    badge_cls_audit = "badge-high" if total_temuan_audit > 0 else "badge-ok"
+    badge_txt_audit = f"{total_temuan_audit} Temuan Sesi" if total_temuan_audit > 0 else "0 Bentrok"
+
+    with st.container(key="audit_section_card"):
+        st.markdown(
+            '<div class="ln-section-head">'
+            '<div>'
+            '<div class="ln-section-overline">AUDIT PENJADWALAN</div>'
+            '<h4 class="ln-section-title">Audit Deteksi Bentrok Jadwal &amp; Switch Ruangan</h4>'
+            '<p class="ln-section-sub">Pantau Irisan Jadwal Ruangan maupun Terapis berdasarkan Filter Aktif.</p>'
+            '</div>'
+            f'<span class="{badge_cls_audit}">{badge_txt_audit}</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        if not df_bentrok_raw.empty:
+            df_bentrok = df_bentrok_raw.copy()
+            df_bentrok["Status Audit"] = df_bentrok.apply(_label_audit, axis=1)
+            df_bentrok = df_bentrok.sort_values(by=["tanggal", "slot_jam", "nama_ruangan", "nama_terapis"])
+
+            filter_audit = st.radio(
+                "Tampilkan Kategori Audit:",
+                ["Semua", "Bentrok Jadwal", "Switch Sesi"],
+                horizontal=True,
+                key="filter_kategori_audit",
+            )
+        else:
+            df_bentrok = df_bentrok_raw.copy()
+            filter_audit = "Semua"
+
     if df_bentrok.empty:
         st.info("Tidak ditemukan Sesi dengan Status Bentrok/Switch pada Filter Aktif.")
     else:
-        df_bentrok["Status Audit"] = df_bentrok.apply(_label_audit, axis=1)
-        df_bentrok = df_bentrok.sort_values(by=["tanggal", "slot_jam", "nama_ruangan", "nama_terapis"])
-
-        filter_audit = st.radio(
-            "Tampilkan Kategori Audit:",
-            ["Semua", "Bentrok Jadwal", "Switch Sesi"],
-            horizontal=True,
-            key="filter_kategori_audit",
-        )
         if filter_audit == "Bentrok Jadwal":
             df_bentrok = df_bentrok[df_bentrok["Status Audit"].str.startswith("Bentrok")]
         elif filter_audit == "Switch Sesi":
@@ -1680,15 +1905,19 @@ with tab4:
             bentrok_view = pd.DataFrame(data_tabel)
             _render_clean_table(bentrok_view, status_col="Status Audit")
 
-    st.markdown("#### Rekomendasi Pindah Ruangan")
     st.markdown(
-        '<div style="background-color:#FFFFFF; border:1px solid #DCE8F5; border-left:4px solid #0077B6; '
-        'border-radius:16px; padding:16px 20px; margin:6px 0 14px 0; color:#334155; font-size:0.86rem; '
-        'line-height:1.6; box-shadow: 0 8px 24px rgba(45, 34, 88, 0.05);">'
-        '<div style="font-weight:700; color:#2A2345; margin-bottom:6px;">Ketentuan Penggunaan Rekomendasi</div>'
+        '<div class="ln-section-card">'
+        '<div class="ln-section-head">'
+        '<div>'
+        '<div class="ln-section-overline">OPTIMASI KAPASITAS RUANGAN</div>'
+        '<h4 class="ln-section-title">Rekomendasi Pindah Ruangan</h4>'
+        '</div>'
+        '<span class="ln-card-pill ln-pill-blue" style="margin-bottom:0;">Berbasis Kapasitas</span>'
+        '</div>'
+        '<div style="font-weight:700; color:#2A2345; margin:12px 0 6px 0; font-size:0.84rem;">Ketentuan Penggunaan Rekomendasi</div>'
         '<ul style="margin:0; padding-left:18px;">'
         '<li style="margin-bottom:4px;"><b>Kapasitas Ruangan:</b> Menyediakan Saran Ruangan Pengganti untuk Sesi yang Melebihi Kapasitas Ruangan saat Ini.</li>'
-        '<li style="margin-bottom:4px;"><b>Batasan Bentrok Terapis:</b> Bentrok Jadwal Terapis tidak dapat diselesaikan hanya dengan Pindah Ruangan (perlu penyesuaian jam atau terapis).</li>'
+        '<li style="margin-bottom:4px;"><b>Batasan Bentrok Terapis:</b> Bentrok Jadwal Terapis tidak dapat diselesaikan hanya dengan Pindah Ruangan (perlu Penyesuaian Jam atau Terapis).</li>'
         '<li><b>Wewenang Admin:</b> Rekomendasi dihitung berdasarkan Sumber Data Aktif dan Keputusan Akhir tetap berada di tangan Admin.</li>'
         '</ul>'
         '</div>',
@@ -1708,26 +1937,28 @@ with tab4:
             tgl_rek = pd.to_datetime(rek["tanggal_sesi"])
             rek = rek[(tgl_rek >= df["tanggal"].min()) & (tgl_rek <= df["tanggal"].max())]
     except Exception as exc:
-        st.info(f"Rekomendasi ruangan belum dapat dihitung: {exc}")
+        st.info(f"Rekomendasi Ruangan belum dapat dihitung: {exc}")
 
     if rek is not None:
         if rek.empty:
-            st.success("Tidak ada sesi yang melebihi kapasitas ruangan pada rentang tanggal aktif.")
+            st.success("Tidak ada Sesi yang Melebihi Kapasitas Ruangan pada Rentang Tanggal Aktif.")
         else:
-            st.dataframe(
+            rek_view = (
                 rek[[
                     "tanggal_sesi", "jam_mulai", "jam_selesai", "ruangan_asal",
                     "jenis_terapi", "rekomendasi_nama_ruangan", "alternatif_lain",
                     "alasan", "catatan",
-                ]].rename(columns={
+                ]]
+                .fillna("-")
+                .replace("", "-")
+                .rename(columns={
                     "tanggal_sesi": "Tanggal", "jam_mulai": "Mulai", "jam_selesai": "Selesai",
                     "ruangan_asal": "Ruangan Saat Ini", "jenis_terapi": "Layanan",
                     "rekomendasi_nama_ruangan": "Rekomendasi Ruangan",
                     "alternatif_lain": "Alternatif (ID)", "alasan": "Alasan", "catatan": "Catatan",
-                }),
-                use_container_width=True,
-                hide_index=True,
+                })
             )
+            _render_clean_table(rek_view)
 
     top_therapist = therapist_df.iloc[-1]
     low_therapist = therapist_df.iloc[0]
