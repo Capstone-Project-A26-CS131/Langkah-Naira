@@ -92,9 +92,8 @@ Integrasi antarmuka antara Frontend, Backend, dan AI Service sepenuhnya mengacu 
 
 - **Dokumentasi Kontrak API**:  [Lihat docs/api-contract.md](./docs/api-contract.md)
 - **Interactive Swagger UI**:  [Buka Backend Swagger Docs](https://langkah-naira-backend.vercel.app/api/docs) (atau endpoint lokal `http://localhost:5001/api/docs`)
-  > **Catatan:** Dokumentasi API dilindungi oleh autentikasi untuk alasan keamanan. Kredensial akses untuk pengujian telah dilampirkan secara pribadi pada catatan penyerahan tugas (submission form). Jika menjalankan secara lokal tanpa mensetting kredensial pada `.env`, sistem menggunakan kredensial default (`admin` / `password123`).
-
 - **Modul Utama API**:
+
   - `/api/auth`: Autentikasi pengguna (Registrasi & Login JWT).
   - `/api/students`: Manajemen data siswa, pendaftaran formulir, *soft delete*, & verifikasi status.
   - `/api/therapists`: Manajemen profil karyawan, jadwal layanan, & kuota slot.
