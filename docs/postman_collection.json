@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1f7b539-78f9-4d2a-a5c9-langkahnaira02",
     "name": "Langkah Naira — Backend API Collection (Full Test Suite)",
-    "description": "Koleksi Postman REST API Langkah Naira dengan variasi pengujian komprehensif:\n- Happy Path (Auth, Create Staff User, Submit Form, Upload Foto S3, Search & Filter, Update/Resubmit, Verifikasi Formulir oleh Admin, Soft Delete, Manajemen Terapis & Slot Kuota, Pemesanan & Siklus Status Booking)\n- Negative & Edge Cases (Validasi Joi, Role Restriction, Password Complexity, Validasi Kondisional & Rentang Nilai, Empty String Enum, Params/Query Invalid, Email/NIP Duplikat, Unauthorized, RBAC Forbidden, Status Locked, Reject tanpa catatan, Slot Lampau, Bentrok Jadwal, Transisi Status Ilegal, Proteksi Hapus Terapis Aktif).",
+    "description": "Koleksi Postman REST API Langkah Naira dengan variasi pengujian komprehensif:\n- Happy Path (Auth, Create Staff User, Submit Form, Upload Foto S3, Search & Filter, Update/Resubmit, Verifikasi Formulir oleh Admin, Soft Delete, Manajemen Terapis & Slot Kuota, Pemesanan & Siklus Status Booking, AI Features)\n- Negative & Edge Cases (Validasi Joi, Role Restriction, Password Complexity, Validasi Kondisional & Rentang Nilai, Empty String Enum, Params/Query Invalid, Email/NIP Duplikat, Unauthorized, RBAC Forbidden, Status Locked, Reject tanpa catatan, Slot Lampau, Bentrok Jadwal, Transisi Status Ilegal, Proteksi Hapus Terapis Aktif).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -54,6 +54,11 @@
     {
       "key": "future_slot_date",
       "value": "2026-12-20",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
       "type": "string"
     }
   ],
@@ -652,6 +657,151 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"SalahPassword123\",\n  \"new_password\": \"NewPassword123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[+] Admin Reset Password User (PATCH /api/auth/users/:id/password)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('user_id', json.data.id);",
+                  "        console.log('user_id saved for password reset:', json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users/{{user_id}}/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users",
+                "{{user_id}}",
+                "password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"NewAdminPass123!\",\n  \"confirm_password\": \"NewAdminPass123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[-] Admin Reset Password Gagal: Password Mismatch (Expect 400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users/{{user_id}}/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users",
+                "{{user_id}}",
+                "password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"NewAdminPass123!\",\n  \"confirm_password\": \"DifferentPass123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[+] Admin Create Staff with Account (POST /api/auth/staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/staff",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "staff"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Staff Baru\",\n  \"email\": \"staff.postman@lknaira.id\",\n  \"password\": \"StaffPass123!\",\n  \"phone\": \"081234567892\",\n  \"nip\": \"STF-2026-001\",\n  \"role\": \"admin\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[+] Admin Create Parent (POST /api/auth/parents)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/parents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "parents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Parent Admin Created\",\n  \"email\": \"parent.admin@lknaira.id\",\n  \"password\": \"ParentPass123!\",\n  \"phone\": \"081234567893\"\n}"
             }
           }
         }
@@ -1255,6 +1405,29 @@
                 "api",
                 "students",
                 "{{student_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] List Siswa Tanpa Akun Orang Tua (GET /api/students/unlinked)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/students/unlinked",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "unlinked"
               ]
             }
           }
@@ -1994,7 +2167,225 @@
       ]
     },
     {
-      "name": "8. Pemesanan Jadwal Terapi (Bookings & Lifecycle)",
+      "name": "8. AI Features (Ekstraksi & Follow-up)",
+      "item": [
+        {
+          "name": "[+] AI Ekstraksi Data Pendaftaran (POST /api/ai/extract-registration)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raw_text\": \"Nama anak saya Naufal Rizky Ramadhan, lahir di Bekasi tanggal 12 Mei 2019. Anak laki-laki, agama Islam. Dia punya speech delay jadi butuh terapi wicara. Alergi debu dan suhu dingin. Hobby olahraga dan menggambar. Tinggi 112.5 cm, berat 18.3 kg. Anak tinggal dengan kedua orang tua. Kakaknya 1, adik 0. Goldar A. Riwayat kelahiran normal. Personality aktif tapi pemalu awal. Ekspresi emosi menangis dan diam. Jarang sosial. TV 1-2 jam, gadget 1-2 jam. Suka main balok rapi. Makan mandiri B, toilet mandiri A, bangun mandiri B, baju mandiri A, persiapan sekolah A, barang sendiri A. Aktivitas keluarga makan main. Preferensi jadwal pagi. Kontak darurat bibi 08199999001, paman 08199999002.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/extract-registration",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "extract-registration"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] AI Ekstraksi Gagal: raw_text Kosong (Expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raw_text\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/extract-registration",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "extract-registration"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] AI Ekstraksi Gagal: Tanpa Auth (Expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raw_text\": \"Test teks pendaftaran\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/extract-registration",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "extract-registration"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] AI Buat Pesan Follow-up Field Kosong (POST /api/ai/suggest-followup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"missing_fields\": [\"child_name\", \"birth_place\", \"birth_date\", \"special_needs_diagnosis\", \"living_with\", \"parent_phone\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/suggest-followup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "suggest-followup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] AI Follow-up Gagal: missing_fields Kosong (Expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"missing_fields\": []\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/suggest-followup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "suggest-followup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] AI Follow-up Gagal: Field Tidak Valid (Expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"missing_fields\": [\"invalid_field\", \"another_invalid\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/suggest-followup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "suggest-followup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] AI Follow-up Gagal: Parent Akses (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"missing_fields\": [\"child_name\", \"birth_date\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ai/suggest-followup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "suggest-followup"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Pemesanan Jadwal Terapi (Bookings & Lifecycle)",
       "item": [
         {
           "name": "[+] Buat Booking Jadwal - Parent Pemilik (Auto-Save booking_id)",
@@ -2369,11 +2760,139 @@
               ]
             }
           }
+        },
+        {
+          "name": "[+] Switch Siswa pada Booking - Admin / Therapist (POST /api/bookings/:id/switch)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_student_id\": \"{{student_id}}\",\n  \"reason\": \"Ganti jadwal dengan siswa lain yang menunggu\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/switch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "switch"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Switch Booking Gagal: Parent Akses (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_student_id\": \"{{student_id}}\",\n  \"reason\": \"Coba ganti siswa\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/switch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "switch"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[+] Update Detail Booking - Admin (PATCH /api/bookings/:id/detail)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_type\": \"Terapi Wicara Individual (Updated)\",\n  \"notes\": \"Catatan diperbarui oleh admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/detail",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "detail"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[-] Update Detail Booking Gagal: Parent Akses (Expect 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{parent_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_type\": \"Coba ubah\",\n  \"notes\": \"Parent coba edit detail\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/bookings/{{booking_id}}/detail",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_id}}",
+                "detail"
+              ]
+            }
+          }
         }
       ]
     },
     {
-      "name": "9. Analytics",
+      "name": "10. Analytics",
       "item": [
         {
           "name": "[+] Analytics Overview - Admin (Happy Path)",
