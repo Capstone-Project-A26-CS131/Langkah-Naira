@@ -91,6 +91,7 @@ Anda dapat mengakses dokumentasi teknis lengkap dari masing-masing role tim mela
 Integrasi antarmuka antara Frontend, Backend, dan AI Service sepenuhnya mengacu pada dokumen kontrak API resmi serta spesifikasi Swagger:
 
 - **Dokumentasi Kontrak API**:  [Lihat docs/api-contract.md](./docs/api-contract.md)
+- **Dokumentasi Database (ERD)**: [Lihat docs/ERD.md](./docs/ERD.md)
 - **Interactive Swagger UI**:  [Buka Backend Swagger Docs](https://langkah-naira-backend.vercel.app/api/docs) (atau endpoint lokal `http://localhost:5001/api/docs`)
 - **Modul Utama API**:
 
