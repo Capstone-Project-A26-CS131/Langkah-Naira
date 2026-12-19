@@ -1,9 +1,12 @@
-# Langkah Naira
+# **Langkah Naira**
 
-> **Capstone Project Asah 2026 led by Dicoding supported by GoTo**
-> **ID Tim:** A26-CS131
-> **Mitra UMKM:** LK Naira Kencana (Pusat Layanan & Terapi Anak Berkebutuhan Khusus / ABK)
-> **Judul Use Case:** Langkah Naira (Sistem Pendaftaran Siswa Baru & Manajemen Jadwal Terapi Anti Double-Booking)
+## **Capstone Project Asah 2026 led by Dicoding supported by GoTo**
+
+**Mitra UMKM:** LK Naira Kencana (Pusat Layanan & Terapi Anak Berkebutuhan Khusus / ABK)
+
+**Judul Use Case:** Langkah Naira (Sistem Pendaftaran Siswa Baru & Manajemen Jadwal Terapi Anti Double-Booking)
+
+**LK Naira Kencana** adalah pusat layanan pendidikan nonformal dan terapi khusus bagi anak berkebutuhan khusus (ABK) seperti *Autism, ADHD, Cerebral Palsy,* dan *Speech Delay*.
 
 ---
 
@@ -29,7 +32,7 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 | Backend (BE)       | [Backend API](https://langkah-naira-backend.vercel.app)                 | Publik; root API merespons.                                                                                                  |
 | API Docs (Swagger) | [Backend Swagger UI](https://langkah-naira-backend.vercel.app/api/docs) | Publik; dokumentasi interaktif REST API.                                                                                     |
 | Database BE        | [Neon PostgreSQL](https://neon.tech/)                                   | Diakses melalui BE. [Health check BE](https://langkah-naira-backend.vercel.app/api/health) melaporkan database `connected`. |
-| AI Service         | [AI Microservice (FastAPI)](https://langkah-naira-ai.vercel.app/)      | Publik; terintegrasi dengan backend wrapper (`/api/ai`).                                                                     |
+| AI Service         | [AI Microservice (FastAPI)](https://langkah-naira-ai.vercel.app/)       | Publik; terintegrasi dengan backend wrapper (`/api/ai`).                                                                   |
 | Data Science (DS)  | [Dashboard Streamlit](https://langkah-naira-dashboard.streamlit.app/)   | Publik; interaktif live di Streamlit Cloud.                                                                                  |
 
 ---
