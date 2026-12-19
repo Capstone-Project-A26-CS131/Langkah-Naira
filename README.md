@@ -84,6 +84,14 @@ Anda dapat mengakses dokumentasi teknis lengkap dari masing-masing role tim mela
 - **Fokus Frontend (`frontend/`)**: Portal Orang Tua (pendaftaran, riwayat, status verifikasi, edit formulir *null-safe*), Portal Karyawan, serta Portal Admin (manajemen karyawan & metadata layanan dinamis dari database, jadwal terapi Senin–Rabu terkelompok per spesialisasi dengan *skeleton loading*, verifikasi siswa, draf follow-up WhatsApp, analitik real-time, dan *embed* live Streamlit).
 - **Fokus Backend (`backend/`)**: REST API modular Node.js/Express, autentikasi JWT, validasi Joi, analitik `/api/analytics/overview`, generate slot mingguan dinamis (`ensure-week-slots`), serta sinkronisasi roster karyawan & jadwal layanan langsung dari CSV Data Science (`npm run db:import-ds-employees`).
 
+## Dokumentasi Teknis Tambahan
+
+Untuk detail lebih lanjut mengenai operasional dan keamanan sistem, silakan merujuk pada dokumen berikut di folder `docs/`:
+
+- **[Strategi Deployment](./docs/DEPLOYMENT.md)**: Panduan mengenai strategi *deployment* dan integrasi CI/CD.
+- **[Keamanan Sistem](./docs/SECURITY.md)**: Kebijakan keamanan, pengelolaan akses, dan praktik *best practice* keamanan data.
+- **[Panduan Testing](./docs/TESTING.md)**: Prosedur pengujian aplikasi (Unit Testing, Integration Testing, & E2E).
+
 ---
 
 ## Dokumentasi REST API & Kontrak Integrasi
