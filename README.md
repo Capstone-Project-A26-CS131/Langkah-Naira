@@ -10,7 +10,7 @@
 
 ---
 
-## 📌 Ringkasan Proyek
+## Ringkasan Proyek
 
 **LK Naira Kencana** adalah pusat layanan pendidikan nonformal dan terapi khusus bagi anak berkebutuhan khusus (ABK) seperti *Autism, ADHD, Cerebral Palsy,* dan *Speech Delay*.
 
@@ -24,7 +24,7 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 
 ---
 
-## 🌐 Deployment Publik per Area Kerja
+## Deployment Publik per Area Kerja
 
 | Area               | Tautan                                                                 | Status                                                                                                                       |
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 
 ---
 
-## 👥 Tim Pengembang (A26-CS131)
+## Tim Pengembang (A26-CS131)
 
 | No | ID Peserta   | Nama                                | Role                    | Fokus Area                                                                                                                    |
 | -- | ------------ | ----------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -49,7 +49,7 @@ Aplikasi **Langkah Naira** adalah platform web (*Minimum Viable Product*) yang d
 
 ---
 
-## 🏗️ Arsitektur & Struktur Direktori
+## Arsitektur & Struktur Direktori
 
 Repositori ini menggunakan arsitektur modular (*monorepo*):
 
@@ -65,28 +65,28 @@ langkah-naira/
 
 ---
 
-## 📑 Dokumentasi Rinci & Tautan Sub-Modul (Role-Based README)
+## Dokumentasi Rinci & Tautan Sub-Modul (Role-Based README)
 
 Anda dapat mengakses dokumentasi teknis lengkap dari masing-masing role tim melalui tautan di bawah ini:
 
-### 1. 🤖 AI Service Documentation
+### 1. AI Service Documentation
 
 - **Tautan Akses**:  [Baca README AI Service](./ai-service/README.md)
 - **Fokus**: Microservice berbasis FastAPI untuk ekstraksi teks pendaftaran (`/api/v1/extract-registration`) dan fitur generatif pesan pelengkap data (`/api/v1/suggest-followup`) dengan Pydantic guardrails & *local fallback*.
 
-### 2. 📊 Data Science & BI Documentation
+### 2. Data Science & BI Documentation
 
 - **Tautan Akses**:  [Baca README Data Science](./data-science/README.md)
 - **Fokus**: Analitik deskriptif dan diagnostik (BQ1–BQ5), Machine Learning forecasting, dan live dashboard publik di [Dashboard Streamlit](https://langkah-naira-dashboard.streamlit.app/).
 
-### 3. 💻 Full-Stack Application Documentation
+### 3. Full-Stack Application Documentation
 
 - **Fokus Frontend (`frontend/`)**: Portal Orang Tua (pendaftaran, riwayat, status verifikasi, edit formulir *null-safe*), Portal Karyawan, serta Portal Admin (manajemen karyawan & metadata layanan dinamis dari database, jadwal terapi Senin–Rabu terkelompok per spesialisasi dengan *skeleton loading*, verifikasi siswa, draf follow-up WhatsApp, analitik real-time, dan *embed* live Streamlit).
 - **Fokus Backend (`backend/`)**: REST API modular Node.js/Express, autentikasi JWT, validasi Joi, analitik `/api/analytics/overview`, generate slot mingguan dinamis (`ensure-week-slots`), serta sinkronisasi roster karyawan & jadwal layanan langsung dari CSV Data Science (`npm run db:import-ds-employees`).
 
 ---
 
-## 🔌 Dokumentasi REST API & Kontrak Integrasi
+## Dokumentasi REST API & Kontrak Integrasi
 
 Integrasi antarmuka antara Frontend, Backend, dan AI Service sepenuhnya mengacu pada dokumen kontrak API resmi serta spesifikasi Swagger:
 
@@ -104,7 +104,7 @@ Integrasi antarmuka antara Frontend, Backend, dan AI Service sepenuhnya mengacu 
 
 ---
 
-## 🚀 Panduan Memulai Cepat (Local Development)
+## Panduan Memulai Cepat (Local Development)
 
 ### 1. Prasyarat
 
@@ -166,7 +166,7 @@ streamlit run dashboard/app.py
 
 ---
 
-## 🔒 Catatan Keamanan Data & Privasi
+## Catatan Keamanan Data & Privasi
 
 Sesuai kepatuhan etika dan privasi data medis:
 

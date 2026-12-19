@@ -241,6 +241,123 @@ Memperbarui profil akun pengguna yang sedang login (nama, nomor telepon, serta g
 
 ---
 
+### `PATCH /api/auth/users/:id/password`
+Mengatur ulang password pengguna oleh admin.
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body:**
+```json
+{
+  "new_password": "<NEW_PASSWORD>",
+  "confirm_password": "<NEW_PASSWORD>"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Password pengguna berhasil direset.",
+  "data": {
+    "user": {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Terapis Contoh",
+      "email": "therapist@example.com",
+      "role": "therapist",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true
+    }
+  }
+}
+```
+
+**Error:**
+- `400 VALIDATION_ERROR` — Password tidak cocok (`confirm_password` berbeda)
+- `404 USER_NOT_FOUND` — User tidak ditemukan
+
+---
+
+### `POST /api/auth/staff`
+Membuat akun staf (employee) beserta profil karyawan oleh admin.
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body:**
+```json
+{
+  "name": "Staff Baru",
+  "email": "staff@lknaira.id",
+  "password": "<TEMPORARY_PASSWORD>",
+  "phone": "08XXXXXXXXXX",
+  "nip": "STF-2026-001",
+  "role": "admin"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Akun staff berhasil dibuat.",
+  "data": {
+    "user": {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "name": "Staff Baru",
+      "email": "staff@lknaira.id",
+      "role": "admin",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true,
+      "created_at": "2026-12-01T08:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### `POST /api/auth/parents`
+Membuat akun orang tua (parent) oleh admin.
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body:**
+```json
+{
+  "name": "Parent Admin Created",
+  "email": "parent.admin@lknaira.id",
+  "password": "<TEMPORARY_PASSWORD>",
+  "phone": "08XXXXXXXXXX"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Akun parent berhasil dibuat.",
+  "data": {
+    "user": {
+      "id": "d4e5f6a7-b8c9-0123-defg-234567890123",
+      "name": "Parent Admin Created",
+      "email": "parent.admin@lknaira.id",
+      "role": "parent",
+      "phone": "08XXXXXXXXXX",
+      "is_active": true,
+      "created_at": "2026-12-01T08:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
 ## 2. Modul Formulir Pendaftaran Siswa (`/api/students`)
 
 > **Catatan Umum:**
@@ -561,6 +678,33 @@ Menghapus pengajuan formulir siswa secara soft delete (`deleted_at = NOW()`).
     "full_name": "Naufal Rizky Ramadhan",
     "deleted_at": "2026-12-01T09:00:00.000Z"
   }
+}
+```
+
+---
+
+### `GET /api/students/unlinked`
+Melihat daftar siswa yang belum memiliki akun orang tua (belum terhubung ke `users`).  
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Daftar siswa tanpa akun orang tua berhasil diambil.",
+  "data": [
+    {
+      "id": "STU-2026-002",
+      "full_name": "Aisyah Putri Permata",
+      "gender": "P",
+      "birth_date": "2020-03-15T00:00:00.000Z",
+      "status": "approved",
+      "created_at": "2026-11-16T08:15:00.000Z"
+    }
+  ]
 }
 ```
 
@@ -1144,6 +1288,42 @@ Mengalihkan (*switch*) slot pemesanan berstatus `confirmed` secara langsung kepa
 - `400 SLOT_NOT_SWITCHABLE` / `SLOT_CLOSED` — Slot tidak mengizinkan switch atau sudah ditutup.
 - `400 STUDENT_NOT_APPROVED` — Siswa pengganti belum disetujui/aktif.
 - `409 STUDENT_SCHEDULE_CONFLICT` / `DUPLICATE_BOOKING` — Siswa pengganti sudah memiliki jadwal bentrok pada slot/jam tersebut.
+
+---
+
+### `PATCH /api/bookings/:id/detail`
+Memperbarui detail booking (service_type, notes) oleh admin.  
+**Otorisasi:** `admin`
+
+**Headers:**
+- `Authorization: Bearer <ADMIN_TOKEN>`
+
+**Request Body:**
+```json
+{
+  "service_type": "Terapi Wicara Individual (Updated)",
+  "notes": "Catatan diperbarui oleh admin"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Detail booking berhasil diperbarui.",
+  "data": {
+    "id": "8e44b190-51d2-4d32-991a-9876543210ff",
+    "service_type": "Terapi Wicara Individual (Updated)",
+    "notes": "Catatan diperbarui oleh admin",
+    "updated_at": "2026-12-03T05:45:00.000Z"
+  }
+}
+```
+
+**Error:**
+- `403 FORBIDDEN` — Parent/therapist mencoba mengubah detail booking
+- `404 BOOKING_NOT_FOUND` — Booking tidak ditemukan
+- `400 NO_DATA_TO_UPDATE` — Tidak ada field yang dikirim
 
 ---
 

@@ -121,8 +121,6 @@ erDiagram
         TEXT switch_policy
         TIMESTAMP created_at
         TIMESTAMP updated_at
-        UNIQUE(therapist_id, slot_date, start_time)
-        CHECK(booked_count <= max_quota)
     }
 
     THERAPIST_SERVICE_SCHEDULES {
@@ -136,8 +134,6 @@ erDiagram
         SMALLINT session_duration_minutes
         TIMESTAMP created_at
         TIMESTAMP updated_at
-        UNIQUE(therapist_id, service_type, day_of_week)
-        CHECK(end_time > start_time)
     }
 
     BOOKINGS {
@@ -155,7 +151,6 @@ erDiagram
         TIMESTAMP switched_at
         TIMESTAMPTZ created_at
         TIMESTAMPTZ updated_at
-        UNIQUE(student_id, slot_id) WHERE status IN ('confirmed','completed')
     }
 ```
 
