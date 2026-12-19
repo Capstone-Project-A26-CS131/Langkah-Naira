@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const basicAuth = require('express-basic-auth');
 
 const pool = require('./config/db');
 const swaggerSpec = require('./config/swagger');
@@ -42,6 +43,12 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+const swaggerAuth = basicAuth({
+  users: { [process.env.SWAGGER_USER || 'admin']: process.env.SWAGGER_PASSWORD || 'password123' },
+  challenge: true,
+  unauthorizedResponse: 'Akses Ditolak',
+});
+
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 if (process.env.NODE_ENV !== 'test') {
@@ -62,7 +69,7 @@ app.get('/api/docs.json', (req, res) => {
   return res.status(200).json(swaggerSpec);
 });
 
-app.get(['/api/docs', '/api/docs/'], (req, res) => {
+app.get(['/api/docs', '/api/docs/'], swaggerAuth, (req, res) => {
   res.removeHeader('Content-Security-Policy');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   return res.status(200).send(renderSwaggerUiHtml());
